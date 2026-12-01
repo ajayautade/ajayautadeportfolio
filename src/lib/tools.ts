@@ -56,6 +56,24 @@ export const tools: Tool[] = [
     short: "AWS cost",
     summary: "Price an EKS cluster or EC2 instances per month, line by line, including NAT gateways, load balancers and public IPv4, from AWS's published on-demand prices.",
   },
+  {
+    slug: "github-actions-workflow-checker",
+    title: "GitHub Actions workflow checker",
+    short: "Workflow checker",
+    summary: "Paste a workflow file to find unpinned actions, missing permissions, script injection from event data, long-lived cloud keys and jobs with no timeout, with the fix for each.",
+  },
+  {
+    slug: "kubernetes-manifest-checker",
+    title: "Kubernetes manifest checker",
+    short: "Manifest checker",
+    summary: "Paste Kubernetes YAML to find latest image tags, missing requests and limits, missing probes, containers running as root and privileged settings, with the fix for each.",
+  },
+  {
+    slug: "terraform-plan-explainer",
+    title: "Terraform plan explainer",
+    short: "Plan explainer",
+    summary: "Paste the JSON from terraform show -json to see what will be created, changed, replaced or destroyed, with replacements and deletions of stateful resources flagged first.",
+  },
 ];
 
 export const toolPath = (slug: string) => `/tools/${slug}`;

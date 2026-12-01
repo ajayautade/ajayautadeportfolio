@@ -37,6 +37,46 @@ export const site = {
   github: "https://github.com/ajayautade",
   linkedin: "https://www.linkedin.com/in/ajayautadepatil",
   education: "B.Tech in Computer Science and Engineering",
+  /** WhatsApp chat for the phone number above (confirmed by the owner to be on WhatsApp). */
+  whatsappHref: `https://wa.me/919545034120?text=${encodeURIComponent("Hi Ajay, I found your website and would like to talk about ")}`,
+  /** How soon contact-form messages get an answer. A public promise: keep it true. Booking and policy emails use legal.replyWorkingDays. */
+  replyTime: "one working day",
+  /**
+   * One line about current capacity, e.g. "Taking on one new project from January".
+   * Shown beside the booking buttons. Must be true when published; empty hides it.
+   */
+  availability: "",
+  /**
+   * A live scheduling page (Cal.com, Calendly, or a Google Calendar appointment page).
+   * When set, every "Book a call" button opens it in a new tab instead of the request form,
+   * so people pick a real free slot and get an instant confirmation. Empty keeps the request form.
+   */
+  bookingUrl: "",
+  /**
+   * Buttondown username for the email newsletter (buttondown.com/<username>).
+   * Empty hides every sign-up form. Setting it also turns on the newsletter paragraph in the privacy policy.
+   */
+  newsletterUsername: "",
+  /**
+   * A short intro video, self-hosted in /public so no third-party player or tracking loads.
+   * src: e.g. "/intro.mp4" (H.264, under ~15 MB). poster: a still image, e.g. "/intro-poster.jpg".
+   * captions: a WebVTT file, e.g. "/intro.vtt" (strongly recommended). Empty src hides the video.
+   */
+  introVideo: { src: "", poster: "", captions: "" },
+  /**
+   * Working hours in India Standard Time, e.g. { days: "Monday to Friday", start: "10:00", end: "19:00" }.
+   * The contact page converts them into US, UK and European time for visitors (daylight saving included).
+   * Leave start empty to hide it.
+   */
+  workingHours: { days: "", start: "", end: "" },
+  /**
+   * Umami Cloud analytics (cookieless). Vercel Analytics records page views on every plan but custom
+   * events (bookings, WhatsApp clicks, shares…) only on paid plans; Umami's free plan records both.
+   * Paste the Website ID from Umami → Settings → Websites to switch it on. Empty keeps Vercel only.
+   */
+  umamiWebsiteId: "",
+  /** Profiles on freelance platforms, e.g. { label: "Contra", href: "https://contra.com/…" }. Shown in the footer and on Contact. */
+  profiles: [] as { label: string; href: string }[],
   /** Web3Forms public access key. It is designed to be exposed in the browser. */
   formAccessKey: "da2a32de-3577-47d5-aeda-d5322f125776",
 } as const;
@@ -56,6 +96,7 @@ export const footerNav = [
     links: [
       { label: "Services", href: "/services" },
       { label: "Pricing", href: "/pricing" },
+      { label: "Rough price", href: "/estimate" },
       { label: "Projects", href: "/projects" },
       { label: "Blog", href: "/blog" },
       { label: "Free tools", href: "/tools" },
