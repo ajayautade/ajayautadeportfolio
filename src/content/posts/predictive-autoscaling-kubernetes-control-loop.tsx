@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "docker-kubernetes",
   project: "k8s-predictscale",
   cta: "Pods that scale too late, or replicas set high just in case? I can tune requests, probes and autoscaling for your workloads.",
+  summary:
+    "Every 60 seconds by default, the controller forecasts load and sets replicas to the predicted peak divided by 0.7, kept between 2 and 50. It ignores forecasts below 0.7 confidence and one-replica changes, waits 120 seconds after scaling, and adds up to five pods or removes two at a time. It ships in dry-run mode, so this is a design, not a result.",
 };
 
 export const headings: Heading[] = [

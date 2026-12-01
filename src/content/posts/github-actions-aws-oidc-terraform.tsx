@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "ci-cd-automation",
   project: "end-to-end-cicd-pipeline",
   cta: "Still storing AWS access keys as CI secrets? I can move your pipelines to short-lived OIDC credentials.",
+  summary:
+    "Create three things in AWS with Terraform: one GitHub OIDC identity provider per account, an IAM role whose trust policy limits the token's sub claim to one repository and branch, and a policy that only allows pushing to one ECR repository. The workflow needs id-token: write, and STS returns credentials that last one hour by default.",
 };
 
 export const headings: Heading[] = [

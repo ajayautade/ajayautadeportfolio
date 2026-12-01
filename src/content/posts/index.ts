@@ -12,6 +12,11 @@ import EksCost, { headings as eksCostHeadings } from "./eks-cluster-cost-per-mon
 import PredictScale, { headings as predictScaleHeadings } from "./predictive-autoscaling-kubernetes-control-loop";
 import HelmValues, { headings as helmValuesHeadings } from "./helm-chart-dev-prod-values";
 import EcsFargate, { headings as ecsFargateHeadings } from "./ecs-fargate-github-actions-terraform";
+import NeedKubernetes, { headings as needKubernetesHeadings } from "./do-you-need-kubernetes-small-team";
+import FreelanceCost, { headings as freelanceCostHeadings } from "./freelance-devops-engineer-cost";
+import EcsOrEks, { headings as ecsOrEksHeadings } from "./ecs-or-eks-small-team";
+import LaunchChecklist, { headings as launchChecklistHeadings } from "./production-launch-checklist";
+import SiteBuild, { headings as siteBuildHeadings } from "./how-this-site-is-built";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
@@ -27,4 +32,9 @@ export const postBodies: Record<string, { Body: ComponentType; headings: Heading
   "predictive-autoscaling-kubernetes-control-loop": { Body: PredictScale, headings: predictScaleHeadings },
   "helm-chart-dev-prod-values": { Body: HelmValues, headings: helmValuesHeadings },
   "ecs-fargate-github-actions-terraform": { Body: EcsFargate, headings: ecsFargateHeadings },
+  "do-you-need-kubernetes-small-team": { Body: NeedKubernetes, headings: needKubernetesHeadings },
+  "freelance-devops-engineer-cost": { Body: FreelanceCost, headings: freelanceCostHeadings },
+  "ecs-or-eks-small-team": { Body: EcsOrEks, headings: ecsOrEksHeadings },
+  "production-launch-checklist": { Body: LaunchChecklist, headings: launchChecklistHeadings },
+  "how-this-site-is-built": { Body: SiteBuild, headings: siteBuildHeadings },
 };

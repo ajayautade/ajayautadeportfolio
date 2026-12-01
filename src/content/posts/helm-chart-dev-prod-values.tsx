@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "docker-kubernetes",
   project: "moviesmonkey",
   cta: "Running the same app in more than one environment by copy and paste? I can turn it into one Helm chart with per-environment values.",
+  summary:
+    "Keep one chart: values.yaml holds the shared defaults, and values-dev.yaml and values-prod.yaml hold only what differs, such as 1 replica with autoscaling off in dev and 3 replicas scaling to 20 pods at 60% CPU in prod. The article also covers four template fixes, including a latest image tag, and a lint step that always passed because of || true.",
 };
 
 export const headings: Heading[] = [

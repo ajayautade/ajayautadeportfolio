@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "docker-kubernetes",
   project: "kind-voting-app",
   cta: "Moving an app onto Kubernetes? I can get it running locally with kind first, then on a managed cluster.",
+  summary:
+    "A nine-line kind config gives one control-plane node and two workers on kindest/node:v1.30.0, on a single EC2 instance or a laptop with Docker. NodePorts open inside the node containers, so services are reached with kubectl port-forward. A five-service voting app goes on first, then Argo CD and the kube-prometheus-stack Helm chart.",
 };
 
 export const headings: Heading[] = [

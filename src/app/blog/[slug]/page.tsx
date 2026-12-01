@@ -8,7 +8,8 @@ import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import BookCallButton from "@/components/site/BookCallButton";
-import JsonLd from "@/components/site/JsonLd";
+import NewsletterSignup from "@/components/site/NewsletterSignup";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import PostRow from "@/components/blog/PostRow";
 import { TocDisclosure, TocRail } from "@/components/blog/TableOfContents";
 import { formatPostDate } from "@/components/blog/date";
@@ -68,12 +69,13 @@ export default async function BlogPostPage({ params }: Params) {
     "@type": "BlogPosting",
     headline: post.title,
     description: post.description,
+    ...(post.summary ? { abstract: post.summary } : {}),
     datePublished: post.date,
     dateModified: lastModified(post),
     inLanguage: "en",
     keywords: post.tags.join(", "),
-    author: { "@id": `${site.url}/#person` },
-    publisher: { "@id": `${site.url}/#person` },
+    author: personRef,
+    publisher: personRef,
     mainEntityOfPage: { "@type": "WebPage", "@id": absoluteUrl(path) },
     image: absoluteUrl(`${path}/opengraph-image`),
   };
@@ -132,6 +134,14 @@ export default async function BlogPostPage({ params }: Params) {
           <div className="section-container py-14 sm:py-20">
             <div className="grid gap-x-16 lg:grid-cols-[minmax(0,1fr)_15rem]">
               <div className="min-w-0">
+                {post.summary && (
+                  <section aria-labelledby="in-short-heading" className="mb-10 max-w-[68ch] border-l-2 border-primary pl-5">
+                    <h2 id="in-short-heading" className="type-eyebrow text-text-primary">
+                      In short
+                    </h2>
+                    <p className="mt-2 type-body-lg text-text-primary text-pretty">{post.summary}</p>
+                  </section>
+                )}
                 <TocDisclosure headings={headings} />
                 <Body />
                 <aside aria-labelledby="service-cta-heading" className="mt-16 max-w-[68ch] border-t-2 border-text-primary pt-6">
@@ -148,6 +158,7 @@ export default async function BlogPostPage({ params }: Params) {
                     <BookCallButton source={`post-${post.slug}`} className="btn-outline" />
                   </div>
                 </aside>
+                <NewsletterSignup source="article" className="mt-16 max-w-[68ch]" />
               </div>
               <aside className="hidden lg:block">
                 <TocRail headings={headings} />

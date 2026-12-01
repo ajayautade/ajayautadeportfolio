@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "infrastructure-as-code",
   project: "aws-3tier-architecture",
   cta: "Want your AWS network in Terraform like this, so it can be reviewed, rebuilt and torn down from a repository?",
+  summary:
+    "One 10.0.0.0/16 VPC across two availability zones, with a pair of subnets per tier: public for the ALB and NAT gateway, private for an EC2 Auto Scaling group of 2 to 6 instances, and private for RDS MySQL 8.0. Each security group accepts traffic only from the tier in front of it, and Terraform state sits in S3 with DynamoDB locking.",
 };
 
 export const headings: Heading[] = [

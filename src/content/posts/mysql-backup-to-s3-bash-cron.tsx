@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "cloud-optimization-reliability",
   project: "s3-database-backup-automation",
   cta: "Have backups you have never restored? I can set them up off-site and test the restore.",
+  summary:
+    "A Bash script run by cron at 02:00 every day pipes mysqldump --single-transaction through gzip and uploads the file to S3, with set -euo pipefail so a failed dump is not reported as success. Credentials sit in a chmod 600 option file, the IAM role can only call s3:PutObject, and a lifecycle rule expires backups after 7 days.",
 };
 
 export const headings: Heading[] = [

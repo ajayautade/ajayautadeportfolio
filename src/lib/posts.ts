@@ -10,6 +10,11 @@ import { meta as eksCost } from "@/content/posts/eks-cluster-cost-per-month";
 import { meta as predictScale } from "@/content/posts/predictive-autoscaling-kubernetes-control-loop";
 import { meta as helmValues } from "@/content/posts/helm-chart-dev-prod-values";
 import { meta as ecsFargate } from "@/content/posts/ecs-fargate-github-actions-terraform";
+import { meta as needKubernetes } from "@/content/posts/do-you-need-kubernetes-small-team";
+import { meta as freelanceCost } from "@/content/posts/freelance-devops-engineer-cost";
+import { meta as ecsOrEks } from "@/content/posts/ecs-or-eks-small-team";
+import { meta as launchChecklist } from "@/content/posts/production-launch-checklist";
+import { meta as siteBuild } from "@/content/posts/how-this-site-is-built";
 
 export interface PostMeta {
   slug: string;
@@ -26,10 +31,21 @@ export interface PostMeta {
   project?: string;
   /** One sentence for the call to action: the reader's problem, and what I'd do about it. No results or guarantees. */
   cta: string;
+  /**
+   * The answer, first: 2–3 sentences shown at the top of the article and used in /llms.txt.
+   * Search snippets and AI assistants quote the first clear answer on a page. Every figure
+   * in it must appear in the article itself.
+   */
+  summary?: string;
 }
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  siteBuild,
+  launchChecklist,
+  ecsOrEks,
+  freelanceCost,
+  needKubernetes,
   ecsFargate,
   helmValues,
   predictScale,

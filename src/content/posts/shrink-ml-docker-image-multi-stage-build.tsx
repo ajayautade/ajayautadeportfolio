@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "docker-kubernetes",
   project: "mlops-sentiment-analyzer",
   cta: "Images that take ages to build and pull? I can rework your Dockerfiles into small multi-stage builds.",
+  summary:
+    "The sentiment analyzer image went from around 3 GB to about 800 MB, mostly from three changes: CPU-only PyTorch (2.6.0+cpu) installed from PyTorch's own index, a two-stage build on python:3.12-slim that copies only the virtualenv, and downloading the DistilBERT model at build time. Both figures come from one project, not a benchmark.",
 };
 
 export const headings: Heading[] = [
