@@ -1,0 +1,255 @@
+import { describe, expect, it } from "vitest";
+import { type CheckResult, checkDockerfile, type Finding, parseDockerfile } from "./dockerfile";
+
+const lines = (...rows: string[]) => rows.join("\n");
+
+function check(text: string): CheckResult {
+  const result = checkDockerfile(text);
+  if ("error" in result) throw new Error(`expected a check result: ${result.error}`);
+  return result;
+}
+
+/** Findings with one id, as [line] pairs, so line numbers are checked too. */
+const found = (text: string, id: string) => check(text).findings.filter((f) => f.id === id).map((f) => f.line);
+const ids = (findings: Finding[]) => findings.map((f) => f.id);
+
+/** A multi-stage Node build with none of the problems the checker knows about. */
+const CLEAN = lines(
+  "# syntax=docker/dockerfile:1",
+  "FROM node:20-alpine AS build",
+  "WORKDIR /app",
+  "COPY package.json package-lock.json ./",
+  "RUN npm ci",
+  "COPY src ./src",
+  "RUN npm run build",
+  "",
+  "FROM node:20-alpine",
+  "WORKDIR /app",
+  "COPY --from=build /app/dist ./dist",
+  "USER node",
+  'CMD ["node", "dist/index.js"]',
+);
+
+/** Wraps a few lines in an otherwise clean single-stage file: FROM is line 1, the extra lines start at line 3. */
+const withLines = (...rows: string[]) => lines("FROM debian:12-slim", "WORKDIR /app", ...rows, "USER app", 'CMD ["/app/run"]');
+
+describe("parseDockerfile", () => {
+  it("joins continuation lines and keeps the line each instruction starts on", () => {
+    const text = lines("# comment", "", "FROM ubuntu:22.04", "RUN apt-get update && \\", "    # inside", "    apt-get install -y curl", "cmd echo hi");
+    expect(parseDockerfile(text)).toEqual([
+      { line: 3, op: "FROM", args: "ubuntu:22.04" },
+      { line: 4, op: "RUN", args: "apt-get update &&  apt-get install -y curl" },
+      { line: 7, op: "CMD", args: "echo hi" },
+    ]);
+  });
+
+  it("handles Windows line endings and a trailing continuation", () => {
+    expect(parseDockerfile("FROM alpine:3.20\r\nRUN echo a \\")).toEqual([
+      { line: 1, op: "FROM", args: "alpine:3.20" },
+      { line: 2, op: "RUN", args: "echo a" },
+    ]);
+  });
+});
+
+describe("checkDockerfile input errors", () => {
+  it("asks for a Dockerfile when empty", () => {
+    expect(checkDockerfile("  \n ")).toEqual({ error: "Paste a Dockerfile." });
+  });
+
+  it("requires a FROM", () => {
+    expect(checkDockerfile("RUN echo hi")).toEqual({ error: expect.stringMatching(/^No FROM instruction/) });
+  });
+});
+
+describe("a clean Dockerfile", () => {
+  it("has no findings and lists what passed", () => {
+    const r = check(CLEAN);
+    expect(r.findings).toEqual([]);
+    expect(r.stages).toBe(2);
+    expect(r.passed).toEqual([
+      "Multi-stage build (2 stages)",
+      "Runs as a non-root user",
+      "CMD / ENTRYPOINT in exec form",
+      "No HEALTHCHECK: fine on Kubernetes, which ignores it and uses probes instead",
+      "Base images are pinned to a tag",
+    ]);
+  });
+
+  it("is also clean as the wrapper used below", () => {
+    expect(check(withLines()).findings).toEqual([]);
+  });
+});
+
+describe("base image tags", () => {
+  it("flags an untagged image and :latest on their lines", () => {
+    const text = lines("FROM python AS build", "WORKDIR /app", "FROM python:latest", "USER app", 'CMD ["x"]');
+    expect(found(text, "untagged")).toEqual([1]);
+    expect(found(text, "latest")).toEqual([3]);
+    expect(check(text).passed).not.toContain("Base images are pinned to a tag");
+  });
+
+  it("treats a registry port as not a tag", () => {
+    expect(found(lines("FROM registry.local:5000/app", "WORKDIR /a", "USER a", 'CMD ["x"]'), "untagged")).toEqual([1]);
+  });
+
+  it("accepts digests, scratch, build args, earlier stage names and --platform", () => {
+    const text = lines(
+      "FROM --platform=$BUILDPLATFORM golang:1.22 AS build",
+      "WORKDIR /src",
+      "FROM python@sha256:0123456789abcdef",
+      "FROM $BASE_IMAGE",
+      "FROM build AS test",
+      "FROM scratch",
+      "USER 65532",
+      'ENTRYPOINT ["/app"]',
+    );
+    const r = check(text);
+    expect(ids(r.findings)).not.toContain("untagged");
+    expect(ids(r.findings)).not.toContain("latest");
+  });
+});
+
+describe("user", () => {
+  it("flags a final stage with no USER (no line, since nothing is there)", () => {
+    const r = check(lines("FROM alpine:3.20", "WORKDIR /a", 'CMD ["x"]'));
+    const root = r.findings.filter((f) => f.id === "root");
+    expect(root).toHaveLength(1);
+    expect(root[0]).toMatchObject({ severity: "high", title: "The container runs as root" });
+    expect(root[0].line).toBeUndefined();
+  });
+
+  it("flags a USER only in the build stage", () => {
+    expect(found(lines("FROM node:20 AS b", "USER node", "FROM node:20-slim", "WORKDIR /a", 'CMD ["x"]'), "root")).toEqual([undefined]);
+  });
+
+  it("flags switching back to root on that line", () => {
+    expect(found(lines("FROM alpine:3.20", "WORKDIR /a", "USER app", "USER root", 'CMD ["x"]'), "root")).toEqual([4]);
+    expect(found(lines("FROM alpine:3.20", "WORKDIR /a", "USER 0:0", 'CMD ["x"]'), "root")).toEqual([3]);
+  });
+
+  it("trusts distroless nonroot images without a USER", () => {
+    expect(found(lines("FROM gcr.io/distroless/static-debian12:nonroot", "WORKDIR /a", 'CMD ["/app"]'), "root")).toEqual([]);
+  });
+});
+
+describe("RUN checks", () => {
+  it("flags apt-get install without -y, --no-install-recommends or list cleanup on the RUN's first line", () => {
+    const text = withLines("RUN apt-get update && \\", "    apt-get install curl");
+    expect(found(text, "apt-yes")).toEqual([3]);
+    expect(found(text, "apt-recommends")).toEqual([3]);
+    expect(found(text, "apt-lists")).toEqual([3]);
+    expect(found(text, "apt-update-alone")).toEqual([]);
+  });
+
+  it("does not flag a well-formed apt-get install", () => {
+    const text = withLines("RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*");
+    expect(check(text).findings).toEqual([]);
+  });
+
+  // Regression test, fixed 2026-11-30. Was: the -y check is /\s-y\b|--yes|--assume-yes/, so combined short flags such as -yq or -qy
+  // (both mean "assume yes, quiet") are reported as "apt-get install without -y".
+  it("accepts -y combined with other short flags such as -yq", () => {
+    const text = withLines("RUN apt-get update && apt-get install -yq --no-install-recommends curl && rm -rf /var/lib/apt/lists/*");
+    expect(found(text, "apt-yes")).toEqual([]);
+  });
+
+  it("flags apt-get update in its own RUN and apt instead of apt-get", () => {
+    const text = withLines("RUN apt-get update", "RUN apt install -y curl");
+    expect(found(text, "apt-update-alone")).toEqual([3]);
+    expect(found(text, "apt-cli")).toEqual([4]);
+  });
+
+  it("flags pip without --no-cache-dir unless PIP_NO_CACHE_DIR is set", () => {
+    expect(found(withLines("RUN pip install flask"), "pip-cache")).toEqual([3]);
+    expect(found(withLines("RUN pip3 install --no-cache-dir flask"), "pip-cache")).toEqual([]);
+    expect(found(withLines("ENV PIP_NO_CACHE_DIR=1", "RUN pip install flask"), "pip-cache")).toEqual([]);
+  });
+
+  it("flags apk add without --no-cache", () => {
+    expect(found(withLines("RUN apk add curl"), "apk-cache")).toEqual([3]);
+    expect(found(withLines("RUN apk add --no-cache curl"), "apk-cache")).toEqual([]);
+  });
+
+  it("flags piping a download into a shell", () => {
+    expect(found(withLines("RUN curl -fsSL https://example.com/install.sh | bash"), "curl-pipe")).toEqual([3]);
+    expect(found(withLines("RUN wget -qO- https://example.com/i | sh"), "curl-pipe")).toEqual([3]);
+    expect(found(withLines("RUN curl -fsSLo /tmp/i.sh https://example.com/i.sh"), "curl-pipe")).toEqual([]);
+  });
+
+  it("flags sudo, chmod 777, chown -R and a lone cd", () => {
+    const text = withLines("RUN sudo make install", "RUN chmod -R 777 /app", "RUN chown -R app:app /app", "RUN cd /app");
+    expect(found(text, "sudo")).toEqual([3]);
+    expect(found(text, "chmod-777")).toEqual([4]);
+    expect(found(text, "chown-r")).toEqual([5]);
+    expect(found(text, "cd")).toEqual([6]);
+    expect(found(withLines("RUN cd /app && make"), "cd")).toEqual([]);
+    expect(found(withLines("RUN chmod 755 /app/run"), "chmod-777")).toEqual([]);
+  });
+
+  it("flags a single-stage build that installs build tools", () => {
+    expect(found(withLines("RUN apt-get update && apt-get install -y --no-install-recommends gcc && rm -rf /var/lib/apt/lists/*"), "single-stage")).toEqual([undefined]);
+    expect(found(withLines("RUN echo hello"), "single-stage")).toEqual([]);
+  });
+});
+
+describe("ADD, secrets and copy order", () => {
+  it("flags ADD for plain files but not URLs or archives", () => {
+    const text = withLines("ADD app.py /app/", "ADD https://example.com/tool /usr/local/bin/tool", "ADD rootfs.tar.gz /");
+    expect(found(text, "add")).toEqual([3]);
+  });
+
+  it("flags secrets in ENV and ARG values", () => {
+    const text = withLines("ENV API_KEY=abc123", "ARG GITHUB_TOKEN=ghp_x", "ENV NODE_ENV=production", "ARG NPM_TOKEN");
+    expect(found(text, "secret")).toEqual([3, 4]);
+  });
+
+  it("flags COPY . . before a dependency install, and COPY . . itself", () => {
+    const text = withLines("COPY . .", "RUN pip install --no-cache-dir -r requirements.txt");
+    expect(found(text, "cache-order")).toEqual([3]);
+    expect(found(text, "dockerignore")).toEqual([3]);
+  });
+
+  it("does not flag copy order when the lockfile is installed first", () => {
+    const text = withLines("COPY requirements.txt .", "RUN pip install --no-cache-dir -r requirements.txt", "COPY . .");
+    expect(found(text, "cache-order")).toEqual([]);
+    expect(found(text, "dockerignore")).toEqual([5]);
+  });
+});
+
+describe("structure", () => {
+  it("flags a missing WORKDIR and a missing CMD", () => {
+    const r = check(lines("FROM alpine:3.20", "USER app"));
+    expect(ids(r.findings)).toEqual(expect.arrayContaining(["workdir", "no-cmd"]));
+    expect(r.passed).not.toContain("CMD / ENTRYPOINT in exec form");
+  });
+
+  it("only counts CMD in the final stage", () => {
+    expect(found(lines("FROM node:20 AS b", 'CMD ["x"]', "FROM node:20-slim", "WORKDIR /a", "USER node"), "no-cmd")).toEqual([undefined]);
+  });
+
+  it("flags shell-form CMD and ENTRYPOINT on their lines", () => {
+    const text = lines("FROM alpine:3.20", "WORKDIR /a", "USER app", "ENTRYPOINT /app/run", "CMD node server.js");
+    expect(found(text, "shell-form")).toEqual([4, 5]);
+    expect(check(text).passed).not.toContain("CMD / ENTRYPOINT in exec form");
+  });
+
+  it("flags MAINTAINER", () => {
+    expect(found(lines("FROM alpine:3.20", "MAINTAINER me@example.com", "WORKDIR /a", "USER a", 'CMD ["x"]'), "maintainer")).toEqual([2]);
+  });
+
+  it("drops the HEALTHCHECK note when one is present", () => {
+    const r = check(withLines("HEALTHCHECK CMD wget -q -O- http://localhost/ || exit 1"));
+    expect(r.passed.some((p) => p.startsWith("No HEALTHCHECK"))).toBe(false);
+  });
+
+  it("sorts findings by severity, then line", () => {
+    const text = lines("FROM python", "ADD app.py /app/", "ENV SECRET_KEY=x", "CMD python app.py");
+    const severities = check(text).findings.map((f) => f.severity);
+    expect(severities).toEqual([...severities].sort((a, b) => ["high", "medium", "low"].indexOf(a) - ["high", "medium", "low"].indexOf(b)));
+    expect(check(text).findings.filter((f) => f.severity === "high").map((f) => [f.id, f.line])).toEqual([
+      ["root", undefined],
+      ["untagged", 1],
+      ["secret", 3],
+    ]);
+  });
+});
