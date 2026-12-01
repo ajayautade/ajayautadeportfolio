@@ -4,8 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import CodeBlock from "@/components/site/CodeBlock";
 import { buildTrust, type SubjectKind, type TrustSubject } from "@/lib/oidc-trust";
+import { cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
 
 const KINDS: { value: SubjectKind; label: string; placeholder?: string }[] = [
   { value: "branch", label: "Branch", placeholder: "main" },
@@ -24,6 +26,9 @@ const OUTPUTS = [
 
 type OutputId = (typeof OUTPUTS)[number]["id"];
 
+const SHARE_KEYS = ["account", "owner", "repo", "role", "sub", "out"];
+const MAX_SUBJECTS = 10;
+
 export default function OidcTrustGenerator() {
   const [accountId, setAccountId] = useState("123456789012");
   const [owner, setOwner] = useState("my-org");
@@ -37,6 +42,42 @@ export default function OidcTrustGenerator() {
     () => buildTrust({ accountId, owner, repo, roleName, subjects }),
     [accountId, owner, repo, roleName, subjects],
   );
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const account = cleanText(params.get("account"), 64);
+    if (account !== null) setAccountId(account);
+    const nextOwner = cleanText(params.get("owner"), 100);
+    if (nextOwner !== null) setOwner(nextOwner);
+    const nextRepo = cleanText(params.get("repo"), 100);
+    if (nextRepo !== null) setRepo(nextRepo);
+    const role = cleanText(params.get("role"), 100);
+    if (role !== null) setRoleName(role);
+    // Each subject is "kind:value", for example "branch:main" or "pull_request:".
+    const shared = params
+      .getAll("sub")
+      .slice(0, MAX_SUBJECTS)
+      .map((item): TrustSubject | null => {
+        const colon = item.indexOf(":");
+        const kind = item.slice(0, colon) as SubjectKind;
+        const value = cleanText(item.slice(colon + 1), 200);
+        return colon > 0 && value !== null && KINDS.some((k) => k.value === kind) ? { kind, value } : null;
+      })
+      .filter((item): item is TrustSubject => item !== null);
+    if (shared.length > 0) setSubjects(shared);
+    const out = params.get("out");
+    const known = OUTPUTS.find((o) => o.id === out);
+    if (known) setOutput(known.id);
+  });
+
+  const summary =
+    "error" in result
+      ? ""
+      : [
+          `GitHub Actions OIDC trust policy for the role ${roleName} (repository ${owner}/${repo}).`,
+          "Allowed subjects:",
+          ...result.subjects.map((sub) => `- ${sub}`),
+          ...(result.warnings.length > 0 ? ["Warnings:", ...result.warnings.map((warning) => `- ${warning}`)] : []),
+        ].join("\n");
 
   function touch() {
     if (!used.current) {
@@ -217,6 +258,21 @@ export default function OidcTrustGenerator() {
                 This only decides who may assume the role. Attach a separate permissions policy for what the role can do.
               </p>
             )}
+
+            <ResultActions
+              tool="oidc-trust"
+              title="GitHub OIDC trust policy"
+              params={() => ({
+                account: accountId,
+                owner,
+                repo,
+                role: roleName,
+                sub: subjects.map((subject) => `${subject.kind}:${subject.value}`),
+                out: output,
+              })}
+              topic="CI/CD automation"
+              summary={summary}
+            />
           </>
         )}
       </section>

@@ -3,8 +3,9 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
-import { absoluteUrl, site } from "@/lib/site";
+import NewsletterSignup from "@/components/site/NewsletterSignup";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
+import { absoluteUrl } from "@/lib/site";
 import { getTool, toolPath, tools } from "@/lib/tools";
 
 interface ToolShellProps {
@@ -66,6 +67,7 @@ export default function ToolShell({ slug, lead, description, children, notes, no
 
         <section aria-labelledby="other-tools-heading" className="py-16 sm:py-20">
           <div className="section-container">
+            <NewsletterSignup source={`tool-${slug}`} className="mb-16" />
             <h2 id="other-tools-heading" className="type-eyebrow text-text-tertiary">
               Other free tools
             </h2>
@@ -102,7 +104,7 @@ export default function ToolShell({ slug, lead, description, children, notes, no
           browserRequirements: "Requires JavaScript",
           isAccessibleForFree: true,
           offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
-          author: { "@id": `${site.url}/#person` },
+          author: personRef,
         }}
       />
     </>

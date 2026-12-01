@@ -2,8 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nextRuns, parseCron } from "@/lib/cron";
+import { cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { Examples, FieldLabel, inputClass, Row } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
+
+const SHARE_KEYS = ["cron", "clock"];
 
 const EXAMPLES = ["0 2 * * *", "*/15 * * * *", "0 9-17 * * 1-5", "30 4 1,15 * *", "0 0 * * 0", "@hourly"];
 
@@ -21,6 +25,22 @@ export default function CronExplainer() {
 
   const parsed = useMemo(() => parseCron(input), [input]);
   const runs = useMemo(() => (now && !("error" in parsed) ? nextRuns(parsed, now, 5, utc) : []), [parsed, now, utc]);
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const cron = cleanText(params.get("cron"), 200);
+    if (cron !== null && !("error" in parseCron(cron))) setInput(cron);
+    const clock = params.get("clock");
+    if (clock === "utc" || clock === "local") setUtc(clock === "utc");
+  });
+
+  const summary =
+    "error" in parsed
+      ? ""
+      : [
+          `Cron expression ${input.trim()}: ${parsed.summary}`,
+          ...parsed.fields.map((field) => `- ${field.label} (${field.raw}): ${field.meaning}`),
+          `Server clock: ${utc ? "UTC" : "my local time zone"}.`,
+        ].join("\n");
 
   function change(value: string) {
     setInput(value);
@@ -143,6 +163,14 @@ export default function CronExplainer() {
               Cron uses the server&rsquo;s clock. Many servers and most CI schedulers run on UTC; check with{" "}
               <code className="font-mono text-text-secondary">timedatectl</code> before trusting either column.
             </p>
+
+            <ResultActions
+              tool="cron"
+              title={`Cron: ${parsed.summary}`}
+              params={() => ({ cron: input.trim(), clock: utc ? "utc" : "local" })}
+              topic="Something else"
+              summary={summary}
+            />
           </section>
         </>
       )}

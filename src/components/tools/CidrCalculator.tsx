@@ -3,10 +3,14 @@
 import { useMemo, useRef, useState } from "react";
 import CopyButton from "@/components/site/CopyButton";
 import { describeCidr, parseCidr, splitCidr } from "@/lib/cidr";
+import { cleanInt, cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { Examples, FieldLabel, inputClass, Row } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
 
 const number = (n: number) => n.toLocaleString("en-US");
+
+const SHARE_KEYS = ["cidr", "prefix"];
 
 export default function CidrCalculator() {
   const [input, setInput] = useState("10.0.0.0/16");
@@ -21,6 +25,24 @@ export default function CidrCalculator() {
   const options = ok ? Array.from({ length: Math.min(8, 32 - parsed.prefix) }, (_, i) => parsed.prefix + i + 1) : [];
   const chosen = options.includes(newPrefix) ? newPrefix : options[Math.min(1, options.length - 1)];
   const split = ok && chosen ? splitCidr(parsed, chosen) : null;
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const cidr = cleanText(params.get("cidr"), 50);
+    if (cidr !== null && !("error" in parseCidr(cidr))) setInput(cidr);
+    const prefix = cleanInt(params.get("prefix"), 1, 32);
+    if (prefix !== null) setNewPrefix(prefix);
+  });
+
+  const summary =
+    ok && info
+      ? [
+          `CIDR ${info.cidr}: network ${info.network}, broadcast ${info.broadcast}, usable range ${info.firstHost} – ${info.lastHost}.`,
+          `${number(info.usable)} usable hosts${info.awsUsable === null ? "" : ` (${number(info.awsUsable)} in an AWS subnet)`}. Address type: ${info.scope}.`,
+          split && chosen ? `Split into ${number(split.count)} subnets of /${chosen}, ${number(split.subnets[0].usable)} usable hosts each.` : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
 
   function change(value: string) {
     setInput(value);
@@ -157,6 +179,14 @@ export default function CidrCalculator() {
                 </div>
               </section>
             )}
+
+            <ResultActions
+              tool="cidr"
+              title={`${info.cidr} subnet calculation`}
+              params={() => ({ cidr: input.trim(), ...(chosen ? { prefix: String(chosen) } : {}) })}
+              topic="Cloud infrastructure on AWS"
+              summary={summary}
+            />
           </>
         )
       )}

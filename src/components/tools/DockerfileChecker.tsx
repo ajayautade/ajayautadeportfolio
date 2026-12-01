@@ -2,8 +2,10 @@
 
 import { useMemo, useRef, useState } from "react";
 import { checkDockerfile, type Severity } from "@/lib/dockerfile";
+import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
   {
@@ -48,6 +50,8 @@ CMD npm start`,
   },
 ];
 
+const SHARE_KEYS = ["dockerfile"];
+
 const SEVERITY: Record<Severity, { label: string; className: string }> = {
   high: { label: "Fix", className: "bg-text-primary text-bg" },
   medium: { label: "Should fix", className: "" },
@@ -67,11 +71,25 @@ export default function DockerfileChecker() {
     }
   }
 
+  useSharedHash(SHARE_KEYS, (params) => {
+    const encoded = params.get("dockerfile");
+    const text = encoded === null ? null : fromBase64Url(encoded);
+    if (text !== null && text.trim() !== "" && text.length <= 20_000) setInput(text);
+  });
+
   const counts = "error" in result ? null : {
     high: result.findings.filter((f) => f.severity === "high").length,
     medium: result.findings.filter((f) => f.severity === "medium").length,
     low: result.findings.filter((f) => f.severity === "low").length,
   };
+
+  const summary =
+    "error" in result || !counts
+      ? ""
+      : [
+          `Dockerfile check: ${result.findings.length === 0 ? "nothing to flag" : `${result.findings.length} to look at (${counts.high} fix, ${counts.medium} should fix, ${counts.low} consider)`}; ${result.instructions.length} instructions, ${result.stages} ${result.stages === 1 ? "stage" : "stages"}.`,
+          ...result.findings.map((f) => `- ${SEVERITY[f.severity].label}: ${f.title}${f.line ? ` (line ${f.line})` : ""}`),
+        ].join("\n");
 
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -153,6 +171,14 @@ export default function DockerfileChecker() {
                 </ul>
               </>
             )}
+
+            <ResultActions
+              tool="dockerfile"
+              title="Dockerfile check"
+              params={() => ({ dockerfile: toBase64Url(input) })}
+              topic="Docker & Kubernetes"
+              summary={summary}
+            />
           </>
         )}
       </section>

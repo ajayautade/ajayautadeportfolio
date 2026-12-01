@@ -5,6 +5,7 @@ import CopyButton from "@/components/site/CopyButton";
 import { calculate, formatCpu, formatMem } from "@/lib/k8s-resources";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, Row } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
 
 type Values = Record<string, string>;
 
@@ -30,6 +31,19 @@ const FIELDS: { id: string; label: string; hint: string; group: "pod" | "node" }
   { id: "reservedPercent", label: "Reserved for the system", hint: "% of the node", group: "node" },
 ];
 
+/** Hash keys for a shared result. */
+const HASH_KEYS: Record<string, string> = {
+  replicas: "replicas",
+  cpuRequest: "cpureq",
+  cpuLimit: "cpulim",
+  memRequest: "memreq",
+  memLimit: "memlim",
+  nodeCpu: "nodecpu",
+  nodeMemGiB: "nodemem",
+  reservedPercent: "reserved",
+};
+const SHARE_KEYS = Object.values(HASH_KEYS);
+
 const optional = (value: string) => (value.trim() === "" ? null : Math.max(0, Math.round(Number(value))));
 
 export default function K8sResourceCalculator() {
@@ -50,6 +64,26 @@ export default function K8sResourceCalculator() {
       reservedPercent: Math.min(90, Math.max(0, Number(values.reservedPercent) || 0)),
     });
   }, [values, invalid.length]);
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const next: Values = { ...DEFAULTS };
+    for (const field of FIELDS) {
+      const value = params.get(HASH_KEYS[field.id]);
+      // Same rule as the form: blank (no request or limit) or a finite number.
+      if (value !== null && value.length <= 20 && (value.trim() === "" || Number.isFinite(Number(value)))) next[field.id] = value.trim();
+    }
+    setValues(next);
+  });
+
+  const describe = (value: string, unit: string) => (value.trim() === "" ? "none" : `${value.trim()}${unit}`);
+  const summary = result
+    ? [
+        `Kubernetes resources: ${values.replicas.trim() || "1"} replicas; CPU request ${describe(values.cpuRequest, "m")}, limit ${describe(values.cpuLimit, "m")}; memory request ${describe(values.memRequest, " MiB")}, limit ${describe(values.memLimit, " MiB")}.`,
+        `Nodes: ${describe(values.nodeCpu, " vCPU")}, ${describe(values.nodeMemGiB, " GiB")}, ${describe(values.reservedPercent, "%")} reserved for the system.`,
+        `Result: QoS ${result.qos}; requests reserve ${formatCpu(result.totalCpuRequest)} and ${formatMem(result.totalMemRequest)}; ${result.podsPerNode === null ? "no per-node limit from requests" : `${result.podsPerNode} pods fit per node`}; ${result.nodes === null ? "nodes needed: n/a" : `${result.nodes} ${result.nodes === 1 ? "node" : "nodes"} needed`}.`,
+        ...result.warnings.map((warning) => `- ${warning}`),
+      ].join("\n")
+    : "";
 
   function change(id: string, value: string) {
     setValues((current) => ({ ...current, [id]: value }));
@@ -151,6 +185,14 @@ export default function K8sResourceCalculator() {
             <pre tabIndex={0} className="mt-2 overflow-x-auto font-mono text-[13px] leading-[1.6] text-text-primary">
               <code>{result.yaml}</code>
             </pre>
+
+            <ResultActions
+              tool="k8s-resources"
+              title={`Kubernetes resources: ${result.qos}`}
+              params={() => Object.fromEntries(FIELDS.map((field) => [HASH_KEYS[field.id], values[field.id]]))}
+              topic="Docker & Kubernetes"
+              summary={summary}
+            />
           </>
         )}
       </section>

@@ -2,8 +2,10 @@
 
 import { useMemo, useRef, useState } from "react";
 import { explainPolicy } from "@/lib/iam-policy";
+import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, Row } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; policy: object }[] = [
   {
@@ -77,10 +79,30 @@ const KIND_LABEL = {
 
 const pretty = (o: object) => JSON.stringify(o, null, 2);
 
+const SHARE_KEYS = ["policy"];
+
+const KIND_SHORT = { identity: "identity policy", resource: "resource policy", trust: "trust policy" };
+
 export default function IamPolicyExplainer() {
   const [input, setInput] = useState(() => pretty(EXAMPLES[0].policy));
   const used = useRef(false);
   const result = useMemo(() => explainPolicy(input), [input]);
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const encoded = params.get("policy");
+    const text = encoded === null ? null : fromBase64Url(encoded);
+    if (text !== null && text.trim() !== "" && text.length <= 20_000) setInput(text);
+  });
+
+  // Built from the explanation's warnings only, never the pasted policy (it can hold ARNs and account IDs).
+  const summary =
+    "error" in result
+      ? ""
+      : [
+          `IAM policy explained: ${KIND_SHORT[result.kind]}, ${result.statements.length} ${result.statements.length === 1 ? "statement" : "statements"} (${result.statements.filter((st) => st.effect === "Allow").length} Allow, ${result.statements.filter((st) => st.effect === "Deny").length} Deny).`,
+          ...result.statements.flatMap((st) => st.warnings.map((w) => `- Statement ${st.index}: ${w}`)),
+          ...result.warnings.map((w) => `- ${w}`),
+        ].join("\n");
 
   function change(value: string) {
     setInput(value);
@@ -170,6 +192,14 @@ export default function IamPolicyExplainer() {
                 ))}
               </ul>
             )}
+
+            <ResultActions
+              tool="iam-policy"
+              title="IAM policy explained"
+              params={() => ({ policy: toBase64Url(input) })}
+              topic="Cloud infrastructure on AWS"
+              summary={summary}
+            />
           </>
         )}
       </section>

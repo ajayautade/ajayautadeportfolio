@@ -3,7 +3,7 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import InfraCheckup from "@/components/tools/InfraCheckup";
 import { checkupQuestions } from "@/lib/checkup";
 import { posts } from "@/lib/posts";
@@ -110,7 +110,7 @@ export default function InfrastructureCheckupPage() {
           browserRequirements: "Requires JavaScript",
           isAccessibleForFree: true,
           offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
-          author: { "@id": `${site.url}/#person` },
+          author: personRef,
         }}
       />
     </>

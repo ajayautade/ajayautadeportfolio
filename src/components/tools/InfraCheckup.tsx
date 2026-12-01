@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Copy, RotateCcw } from "lucide-react";
 import { trackEvent } from "@/lib/track";
 import { checkupQuestions, priorityLabels, type Priority } from "@/lib/checkup";
+import { ShareButton, useSharedHash } from "./ResultActions";
 
 type Answer = "yes" | "no" | "unsure";
 
@@ -13,6 +14,10 @@ const OPTIONS: { value: Answer; label: string }[] = [
   { value: "no", label: "No" },
   { value: "unsure", label: "Not sure" },
 ];
+
+/** Answers in a shared link: one letter per question, in question order. */
+const CODE: Record<Answer, string> = { yes: "y", no: "n", unsure: "u" };
+const SHARE_KEYS = ["answers"];
 
 interface Props {
   /** Display names, resolved on the server so this component ships no service or post data. */
@@ -50,6 +55,19 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
   }, [answers, gaps, inPlace.length, total]);
 
   const contactHref = `/contact?topic=${encodeURIComponent("Something else")}&summary=${encodeURIComponent(`${summary}\n\n`)}`;
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const code = params.get("answers");
+    // Only a complete set for the current question list; a link from an older list is ignored.
+    if (code === null || !new RegExp(`^[ynu]{${total}}$`).test(code)) return;
+    const restored: Record<string, Answer> = {};
+    checkupQuestions.forEach((q, i) => {
+      restored[q.id] = code[i] === "y" ? "yes" : code[i] === "n" ? "no" : "unsure";
+    });
+    setAnswers(restored);
+  });
+
+  const shareParams = () => ({ answers: checkupQuestions.map((q) => CODE[answers[q.id]] ?? "u").join("") });
 
   function answer(id: string, value: Answer) {
     const next = { ...answers, [id]: value };
@@ -197,6 +215,7 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
                 {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
                 {copied ? "Copied" : "Copy as text"}
               </button>
+              <ShareButton tool="checkup" title="Infrastructure checkup results" params={shareParams} />
               <button type="button" onClick={reset} className="btn-ghost">
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 Start again

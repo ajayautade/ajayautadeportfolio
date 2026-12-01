@@ -1,0 +1,363 @@
+"use client";
+
+import { useDeferredValue, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { describeOrder, explainPlan, summaryLine, type ChangeKind, type PlannedChange } from "@/lib/tf-plan";
+import { contactHref } from "@/lib/share";
+import { trackEvent } from "@/lib/track";
+import { FieldLabel, inputClass } from "./fields";
+
+/** Small plans in the documented `terraform show -json` format. Values are dummies; the tool never reads them. */
+const EXAMPLES: { label: string; plan: object }[] = [
+  {
+    label: "Database replaced",
+    plan: {
+      format_version: "1.2",
+      terraform_version: "1.9.5",
+      resource_changes: [
+        {
+          address: "aws_db_instance.main",
+          mode: "managed",
+          type: "aws_db_instance",
+          name: "main",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: {
+            actions: ["delete", "create"],
+            before: { identifier: "app-db", engine: "postgres", db_subnet_group_name: "app-db-old" },
+            after: { identifier: "app-db", engine: "postgres", db_subnet_group_name: "app-db" },
+            after_unknown: { id: true, endpoint: true },
+            replace_paths: [["db_subnet_group_name"]],
+          },
+          action_reason: "replace_because_cannot_update",
+        },
+        {
+          address: "aws_db_subnet_group.app",
+          mode: "managed",
+          type: "aws_db_subnet_group",
+          name: "app",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["create"], before: null, after: { name: "app-db" }, after_unknown: { id: true, arn: true } },
+        },
+        {
+          address: "aws_security_group.db",
+          mode: "managed",
+          type: "aws_security_group",
+          name: "db",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["update"], before: { description: "db" }, after: { description: "db" }, after_unknown: {} },
+        },
+        {
+          address: 'module.web.aws_ecs_service.app["api"]',
+          module_address: "module.web",
+          mode: "managed",
+          type: "aws_ecs_service",
+          name: "app",
+          index: "api",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["update"], before: { desired_count: 2 }, after: { desired_count: 3 }, after_unknown: {} },
+        },
+        {
+          address: "aws_cloudwatch_metric_alarm.db_cpu",
+          mode: "managed",
+          type: "aws_cloudwatch_metric_alarm",
+          name: "db_cpu",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["create"], before: null, after: { alarm_name: "db-cpu-high" }, after_unknown: { id: true } },
+        },
+        {
+          address: "aws_s3_bucket.old_reports",
+          mode: "managed",
+          type: "aws_s3_bucket",
+          name: "old_reports",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["delete"], before: { bucket: "example-old-reports" }, after: null, after_unknown: {} },
+          action_reason: "delete_because_no_resource_config",
+        },
+        {
+          address: "aws_instance.bastion",
+          mode: "managed",
+          type: "aws_instance",
+          name: "bastion",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: {
+            actions: ["create", "delete"],
+            before: { ami: "ami-0aaa1111bbbb2222c" },
+            after: { ami: "ami-0ddd3333eeee4444f" },
+            after_unknown: { id: true },
+            replace_paths: [["ami"]],
+          },
+          action_reason: "replace_because_cannot_update",
+        },
+        {
+          address: "data.aws_iam_policy_document.assume",
+          mode: "data",
+          type: "aws_iam_policy_document",
+          name: "assume",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["read"], before: null, after: {}, after_unknown: { json: true } },
+          action_reason: "read_because_config_unknown",
+        },
+      ],
+      output_changes: {
+        db_endpoint: { actions: ["update"], before: "app-db.example.us-east-1.rds.amazonaws.com:5432", after_unknown: true },
+      },
+    },
+  },
+  {
+    label: "New network",
+    plan: {
+      format_version: "1.2",
+      terraform_version: "1.9.5",
+      resource_changes: [
+        {
+          address: "aws_vpc.main",
+          mode: "managed",
+          type: "aws_vpc",
+          name: "main",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["create"], before: null, after: { cidr_block: "10.0.0.0/16" }, after_unknown: { id: true } },
+        },
+        ...[0, 1].map((index) => ({
+          address: `aws_subnet.public[${index}]`,
+          mode: "managed",
+          type: "aws_subnet",
+          name: "public",
+          index,
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["create"], before: null, after: { cidr_block: `10.0.${index}.0/24` }, after_unknown: { id: true, vpc_id: true } },
+        })),
+        {
+          address: "aws_internet_gateway.main",
+          mode: "managed",
+          type: "aws_internet_gateway",
+          name: "main",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["create"], before: null, after: {}, after_unknown: { id: true, vpc_id: true } },
+        },
+        {
+          address: "aws_route_table.public",
+          mode: "managed",
+          type: "aws_route_table",
+          name: "public",
+          provider_name: "registry.terraform.io/hashicorp/aws",
+          change: { actions: ["create"], before: null, after: {}, after_unknown: { id: true, vpc_id: true } },
+        },
+      ],
+      output_changes: {
+        vpc_id: { actions: ["create"], before: null, after_unknown: true },
+        public_subnet_ids: { actions: ["create"], before: null, after_unknown: true },
+      },
+    },
+  },
+];
+
+const pretty = (o: object) => JSON.stringify(o, null, 2);
+
+const KIND_LABEL: Record<ChangeKind, string> = {
+  create: "Create",
+  update: "Update in place",
+  replace: "Replace",
+  destroy: "Destroy",
+  read: "Read data source",
+  forget: "Forget (removed from state, not destroyed)",
+  other: "Other",
+};
+
+const OUTPUT_LABEL: Partial<Record<ChangeKind, string>> = { create: "new", update: "changes", destroy: "removed" };
+
+function ChangeList({ title, items }: { title: string; items: PlannedChange[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-8">
+      <h3 className="type-eyebrow text-text-secondary">
+        {title} <span className="text-text-tertiary">({items.length})</span>
+      </h3>
+      <ul className="mt-3 border-t border-border">
+        {items.map((c) => (
+          <li key={`${c.address}-${c.deposed}`} className="border-b border-border py-3">
+            <span className="block break-all font-mono text-sm text-text-primary">{c.address}</span>
+            <span className="mt-0.5 block text-sm text-text-tertiary">
+              {c.mode === "data" ? "data source " : ""}
+              <span className="font-mono">{c.type}</span>
+              {c.previousAddress && (
+                <>
+                  , moved from <span className="break-all font-mono">{c.previousAddress}</span>
+                </>
+              )}
+              {c.kind === "other" && <>, actions {c.actions.join(", ")}</>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function PlanExplainer() {
+  const [input, setInput] = useState(() => pretty(EXAMPLES[0].plan));
+  const deferred = useDeferredValue(input);
+  const used = useRef(false);
+  const result = useMemo(() => explainPlan(deferred), [deferred]);
+
+  function change(value: string) {
+    setInput(value);
+    if (!used.current) {
+      used.current = true;
+      trackEvent("tool_used", { tool: "tf-plan" });
+    }
+  }
+
+  // Counts and flagged addresses only. Never attribute values, which can hold secrets.
+  const summary =
+    "counts" in result
+      ? [
+          `Terraform plan explained: ${summaryLine(result)}`,
+          ...result.flagged.map(
+            (c) => `- ${c.kind === "replace" ? "Replace" : "Destroy"}${c.highRisk ? " (high risk, stateful)" : ""}: ${c.address}`,
+          ),
+        ].join("\n")
+      : "";
+
+  return (
+    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <FieldLabel htmlFor="plan-input" hint="from terraform show -json plan.out">
+          Plan JSON
+        </FieldLabel>
+        <textarea
+          id="plan-input"
+          value={input}
+          onChange={(event) => change(event.target.value)}
+          spellCheck={false}
+          autoComplete="off"
+          rows={20}
+          aria-invalid={"error" in result}
+          aria-describedby={"error" in result ? "plan-error plan-privacy" : "plan-privacy"}
+          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+        />
+        <p id="plan-privacy" className="mt-3 text-sm text-text-tertiary">
+          Only addresses, types, actions and attribute names are shown. Attribute values are never displayed or
+          included in links, because plans can contain passwords and keys.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-sm text-text-tertiary">Try:</span>
+          {EXAMPLES.map((example) => (
+            <button
+              key={example.label}
+              type="button"
+              onClick={() => change(pretty(example.plan))}
+              className="tech-pill min-h-8 hover:text-text-primary transition-colors"
+            >
+              {example.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <section aria-labelledby="plan-result" aria-live="polite" className="min-w-0 self-start">
+        <h2 id="plan-result" className="type-eyebrow text-text-tertiary">
+          What this plan does
+        </h2>
+        {"error" in result ? (
+          <p id="plan-error" role="alert" className="mt-4 text-primary">
+            {result.error}
+          </p>
+        ) : "empty" in result ? (
+          <p className="mt-4 type-card-title text-text-primary">{result.empty}</p>
+        ) : (
+          <>
+            <p className="mt-3 type-card-title text-text-primary text-pretty">{summaryLine(result)}</p>
+            <p className="mt-2 font-mono text-xs text-text-tertiary">
+              Terraform would print: {result.terraformLine}
+              {result.terraformVersion ? ` (Terraform ${result.terraformVersion})` : ""}
+            </p>
+
+            {result.notes.length > 0 && (
+              <ul className="mt-4 space-y-2 border-l-2 border-primary pl-4 text-sm text-text-secondary">
+                {result.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            )}
+
+            {result.flagged.length > 0 ? (
+              <div className="mt-8">
+                <h3 className="type-eyebrow text-text-secondary">
+                  Flagged first <span className="text-text-tertiary">({result.flagged.length})</span>
+                </h3>
+                <ol className="mt-3 space-y-4">
+                  {result.flagged.map((c) => (
+                    <li key={`${c.address}-${c.deposed}`} className="panel p-5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`tech-pill ${c.highRisk ? "bg-text-primary text-bg" : ""}`}>
+                          {c.highRisk ? "High risk" : c.kind === "replace" ? "Replace" : "Destroy"}
+                        </span>
+                        {c.highRisk && <span className="tech-pill">{KIND_LABEL[c.kind]}</span>}
+                        <span className="font-mono text-xs text-text-tertiary">{c.type}</span>
+                      </div>
+                      <p className="mt-3 break-all font-mono text-sm text-text-primary">{c.address}</p>
+                      <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                        {c.kind === "replace" && <li>{describeOrder(c.order)}</li>}
+                        {c.replacePaths.length > 0 && (
+                          <li>
+                            Forced by a change to{" "}
+                            {c.replacePaths.map((p, i) => (
+                              <span key={p}>
+                                {i > 0 && ", "}
+                                <code className="font-mono text-text-primary">{p}</code>
+                              </span>
+                            ))}
+                            .
+                          </li>
+                        )}
+                        {c.reason && <li>{c.reason}</li>}
+                        {c.deposed && <li>This is a deposed object: the old copy left over from an earlier create before destroy.</li>}
+                        {c.highRisk && (
+                          <li className="text-text-primary">
+                            This type holds data. {c.kind === "replace" ? "Replacing" : "Destroying"} it loses that data
+                            unless you have a backup or snapshot.
+                          </li>
+                        )}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              <p className="mt-6 text-sm text-text-secondary">Nothing is destroyed or replaced.</p>
+            )}
+
+            <ChangeList title="Create" items={result.creates} />
+            <ChangeList title="Update in place" items={result.updates} />
+            <ChangeList title="Read data source" items={result.reads} />
+            <ChangeList title={KIND_LABEL.forget} items={result.forgets} />
+            <ChangeList title="Other" items={result.others} />
+
+            {result.outputs.length > 0 && (
+              <div className="mt-8">
+                <h3 className="type-eyebrow text-text-secondary">
+                  Outputs <span className="text-text-tertiary">({result.outputs.length})</span>
+                </h3>
+                <ul className="mt-3 space-y-1 text-sm text-text-secondary">
+                  {result.outputs.map((o) => (
+                    <li key={o.name}>
+                      <span className="font-mono text-text-primary">{o.name}</span>: {OUTPUT_LABEL[o.kind] ?? "other change"}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link href={contactHref("Infrastructure as Code", summary)} className="btn-outline">
+                Discuss this result
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
