@@ -6,7 +6,7 @@ import { services } from "@/lib/services";
 import { toolPath, tools } from "@/lib/tools";
 
 // Bump when the static pages change in a way worth re-crawling.
-const SITE_UPDATED = "2026-11-22";
+const SITE_UPDATED = "2026-11-30";
 
 /** Newest "last changed" date among the articles: the blog index changes whenever one does. */
 const BLOG_UPDATED = posts.map(lastModified).sort().at(-1) ?? SITE_UPDATED;
@@ -30,6 +30,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/tools",
     "/certifications",
     "/deep-dives",
+    "/sample-deliverables",
+    "/estimate",
     "/privacy",
     "/terms",
     "/refund-policy",
