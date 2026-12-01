@@ -8,10 +8,16 @@ Built with Next.js 16 (App Router), React 19, TypeScript and Tailwind CSS 4. Eve
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev            # http://localhost:3000
 npm run lint
+npm run typecheck
+npm test               # unit tests for the calculators, checkers and content (Vitest)
 npm run build && npm start
+npm run audit:mobile   # every sitemap page at 320, 375 and 414px; needs the site running (BASE_URL, default :3000)
+npm run indexnow       # after a deploy: tell Bing which pages changed (--since YYYY-MM-DD, --dry-run)
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, types, tests, the build and the phone-layout check on every push and pull request.
 
 Requires Node.js 20 or newer. A `Dockerfile` builds the standalone output for container hosting.
 
@@ -21,12 +27,14 @@ Requires Node.js 20 or newer. A `Dockerfile` builds the standalone output for co
 |---|---|
 | `/` | Home |
 | `/services`, `/services/[id]` | Overview and one page per service |
-| `/pricing` | Prices in INR |
+| `/pricing`, `/estimate` | Prices in USD, and a rough-price page that matches needs to them |
+| `/sample-deliverables` | An example scope, review and handover README |
 | `/projects`, `/projects/[slug]` | Case studies, written from each repo's README |
 | `/blog`, `/blog/[slug]`, `/blog/tag/[tag]`, `/feed.xml` | Articles, topic pages and RSS |
-| `/tools`, `/tools/[tool]` | Free browser tools: infrastructure checkup, CIDR calculator, cron explainer, Kubernetes resource calculator |
+| `/tools`, `/tools/[tool]` | Eleven free browser tools, listed in `src/lib/tools.ts`, each with a shareable result link |
 | `/about`, `/contact`, `/certifications`, `/deep-dives`, `/resume` | Background and contact |
 | `/privacy`, `/terms`, `/refund-policy`, `/shipping-policy` | Policies |
+| `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` | Generated from the data files for search engines and AI assistants |
 
 ## Where content lives
 
