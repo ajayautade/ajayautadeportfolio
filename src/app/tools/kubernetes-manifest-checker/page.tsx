@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import ToolShell from "@/components/tools/ToolShell";
+import ManifestChecker from "@/components/tools/ManifestChecker";
+import { site } from "@/lib/site";
+
+const title = "Kubernetes Manifest Checker: Tags, Resources, Probes, Security";
+const description =
+  "Free Kubernetes manifest checker: paste YAML to find latest image tags, missing requests and limits, missing probes, containers running as root and privileged settings, with the fix for each.";
+const path = "/tools/kubernetes-manifest-checker";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  alternates: { canonical: path },
+  openGraph: { title: `${title} | ${site.name}`, description, url: path },
+};
+
+export default function ManifestCheckerPage() {
+  return (
+    <ToolShell
+      slug="kubernetes-manifest-checker"
+      lead="Paste Deployments, StatefulSets, Jobs or any other workload YAML to find what makes it fragile or less safe than it needs to be."
+      description={description}
+      notesHeading="What the checks look for"
+      notes={[
+        {
+          title: "Pin the image",
+          body: (
+            <>
+              <code>:latest</code> and an untagged image both move, so two pods of the same Deployment can run different
+              code. Pin a version tag, or a digest (<code>@sha256:...</code>) for the exact bytes.{" "}
+              <code>imagePullPolicy: Always</code> on a pinned tag is fine and is not flagged.
+            </>
+          ),
+        },
+        {
+          title: "Requests, limits and QoS",
+          body: (
+            <>
+              Requests are what the scheduler reserves; the memory limit is where the container is killed. With neither the
+              pod is BestEffort and evicted first. If you set only a limit, Kubernetes copies it into the request. The{" "}
+              <Link href="/tools/kubernetes-resource-calculator">resource calculator</Link> helps pick the numbers.
+            </>
+          ),
+        },
+        {
+          title: "Probes and security context",
+          body: (
+            <>
+              Long-running workloads need a <code>readinessProbe</code> so traffic waits for the app, and usually a{" "}
+              <code>livenessProbe</code>. Jobs and CronJobs are not asked for probes. Every container should set{" "}
+              <code>allowPrivilegeEscalation: false</code> and run as non-root, with no <code>privileged</code>, host
+              namespaces or <code>hostPath</code> unless it is a node agent that needs them.
+            </>
+          ),
+        },
+        {
+          title: "What this tool does not cover",
+          body: (
+            <>
+              It reads the YAML text. It does not render Helm templates, apply Kustomize overlays, or know about
+              LimitRanges and admission policies that change the object in the cluster. Services, ConfigMaps and other
+              non-workload objects are listed but not checked. Run <code>helm template</code> or{" "}
+              <code>kubectl kustomize</code> first and paste the output.
+            </>
+          ),
+        },
+        {
+          title: "Values per environment",
+          body: (
+            <>
+              My <Link href="/blog/helm-chart-dev-prod-values">article on Helm values for dev and prod</Link> shows how to
+              split one chart into dev and prod values, including the <code>latest</code> tag and the replica count this
+              checker flags.
+            </>
+          ),
+        },
+      ]}
+    >
+      <ManifestChecker />
+    </ToolShell>
+  );
+}

@@ -2,8 +2,10 @@
 
 import { useMemo, useRef, useState } from "react";
 import { estimate, formatUsd, HOURS_PER_MONTH, instanceTypes, PRICES_AS_OF, regions, type CostInput, type Region } from "@/lib/aws-cost";
+import { cleanInt } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
 
 type NumberField = "count" | "volumeGB" | "natGateways" | "natDataGB" | "loadBalancers" | "publicIps";
 
@@ -21,6 +23,17 @@ const NUMBER_FIELDS: { id: NumberField; label: string; hint: string; max: number
   { id: "loadBalancers", label: "Load balancers", hint: "ALB", max: 50 },
   { id: "publicIps", label: "Public IPv4 addresses", hint: "incl. ALB and NAT", max: 500 },
 ];
+
+/** Hash keys for a shared estimate. */
+const HASH_KEYS: Record<NumberField, string> = {
+  count: "count",
+  volumeGB: "disk",
+  natGateways: "nat",
+  natDataGB: "natgb",
+  loadBalancers: "alb",
+  publicIps: "ips",
+};
+const SHARE_KEYS = ["mode", "region", "type", "ext", ...Object.values(HASH_KEYS)];
 
 export default function AwsCostEstimator() {
   const [input, setInput] = useState<CostInput>(PRESETS.eks);
@@ -52,6 +65,36 @@ export default function AwsCostEstimator() {
     setInput(next);
     setRaw(toRaw(next));
   }
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const mode = params.get("mode");
+    const next: CostInput = { ...(mode === "eks" || mode === "ec2" ? PRESETS[mode] : input) };
+    const region = params.get("region");
+    if (regions.some((r) => r.id === region)) next.region = region as Region;
+    const type = params.get("type");
+    if (instanceTypes.some((t) => t.name === type)) next.instanceType = type as string;
+    for (const field of NUMBER_FIELDS) {
+      const n = cleanInt(params.get(HASH_KEYS[field.id]), 0, field.max);
+      if (n !== null) next[field.id] = n;
+    }
+    const ext = params.get("ext");
+    if (ext === "1" || ext === "0") next.extendedSupport = ext === "1";
+    setInput(next);
+    setRaw(toRaw(next));
+  });
+
+  const shareParams = () => ({
+    mode: input.mode,
+    region: input.region,
+    type: input.instanceType,
+    ...Object.fromEntries(NUMBER_FIELDS.map((field) => [HASH_KEYS[field.id], String(input[field.id])])),
+    ext: input.extendedSupport ? "1" : "0",
+  });
+
+  const summary = [
+    `AWS cost estimate (${input.mode === "eks" ? "EKS cluster" : "EC2 instances"}, ${input.region}): ${formatUsd(result.total)} a month, on-demand (prices as of ${PRICES_AS_OF}).`,
+    ...result.lines.map((line) => `- ${line.item}: ${formatUsd(line.monthly)}`),
+  ].join("\n");
 
   const invalid = (id: NumberField) => raw[id].trim() !== "" && !(Number(raw[id]) >= 0);
 
@@ -179,6 +222,14 @@ export default function AwsCostEstimator() {
           </a>{" "}
           before you commit to a budget.
         </p>
+
+        <ResultActions
+          tool="aws-cost"
+          title="AWS cost estimate"
+          params={shareParams}
+          topic="Cloud infrastructure on AWS"
+          summary={summary}
+        />
       </section>
     </div>
   );

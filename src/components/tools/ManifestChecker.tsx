@@ -1,0 +1,320 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { checkManifest, type Severity } from "@/lib/k8s-manifest";
+import { fromBase64Url, toBase64Url } from "@/lib/share";
+import { trackEvent } from "@/lib/track";
+import { FieldLabel, inputClass } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
+
+const EXAMPLES: { label: string; text: string }[] = [
+  {
+    label: "Needs work",
+    text: `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      hostNetwork: true
+      containers:
+        - name: api
+          image: myorg/api:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_PASSWORD
+              value: "hunter2"
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: docker
+              mountPath: /var/run/docker.sock
+        - name: log-shipper
+          image: fluent/fluent-bit
+          resources:
+            limits:
+              cpu: 200m
+      volumes:
+        - name: docker
+          hostPath:
+            path: /var/run/docker.sock
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 80
+      targetPort: 8080`,
+  },
+  {
+    label: "Clean Deployment",
+    text: `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: web
+          image: ghcr.io/myorg/web:1.4.2
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: web-secrets
+                  key: api-token
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]`,
+  },
+  {
+    label: "CronJob",
+    text: `apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-backup
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: amazon/aws-cli
+              args: ["s3", "sync", "/data", "s3://backups/nightly"]
+              env:
+                - name: AWS_SECRET_ACCESS_KEY
+                  value: changeme`,
+  },
+];
+
+const SHARE_KEYS = ["manifest"];
+
+const SEVERITY: Record<Severity, { label: string; className: string }> = {
+  high: { label: "Fix", className: "bg-text-primary text-bg" },
+  medium: { label: "Should fix", className: "" },
+  low: { label: "Consider", className: "bg-transparent border border-border-strong" },
+};
+
+export default function ManifestChecker() {
+  const [input, setInput] = useState(EXAMPLES[0].text);
+  const used = useRef(false);
+  const result = useMemo(() => checkManifest(input), [input]);
+
+  function change(value: string) {
+    setInput(value);
+    if (!used.current) {
+      used.current = true;
+      trackEvent("tool_used", { tool: "k8s-manifest" });
+    }
+  }
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const encoded = params.get("manifest");
+    const text = encoded === null ? null : fromBase64Url(encoded);
+    if (text !== null && text.trim() !== "" && text.length <= 20_000) setInput(text);
+  });
+
+  const counts = "error" in result ? null : {
+    high: result.findings.filter((f) => f.severity === "high").length,
+    medium: result.findings.filter((f) => f.severity === "medium").length,
+    low: result.findings.filter((f) => f.severity === "low").length,
+  };
+
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  const summary =
+    "error" in result || !counts
+      ? ""
+      : [
+          `Kubernetes manifest check: ${result.findings.length === 0 ? "nothing to flag" : `${result.findings.length} to look at (${counts.high} fix, ${counts.medium} should fix, ${counts.low} consider)`}; ${plural(result.workloads.length, "workload", "workloads")}, ${plural(result.containers, "container", "containers")}.`,
+          ...result.findings.map(
+            (f) => `- ${SEVERITY[f.severity].label}: ${f.title} [${f.resource}${f.container ? `, ${f.container}` : ""}]${f.line ? ` (line ${f.line})` : ""}`,
+          ),
+        ].join("\n");
+
+  return (
+    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <FieldLabel htmlFor="manifest-input">Kubernetes YAML</FieldLabel>
+        <textarea
+          id="manifest-input"
+          value={input}
+          onChange={(event) => change(event.target.value)}
+          spellCheck={false}
+          autoComplete="off"
+          rows={24}
+          aria-invalid={"error" in result}
+          aria-describedby={"error" in result ? "manifest-error" : undefined}
+          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-sm text-text-tertiary">Try:</span>
+          {EXAMPLES.map((example) => (
+            <button
+              key={example.label}
+              type="button"
+              onClick={() => change(example.text)}
+              className="tech-pill min-h-8 hover:text-text-primary transition-colors"
+            >
+              {example.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <section aria-labelledby="manifest-result" aria-live="polite" className="min-w-0 self-start">
+        <h2 id="manifest-result" className="type-eyebrow text-text-tertiary">
+          Result
+        </h2>
+        {"error" in result || !counts ? (
+          <p id="manifest-error" role="alert" className="mt-4 text-primary">
+            {"error" in result ? result.error : ""}
+          </p>
+        ) : (
+          <>
+            <p className="mt-3 type-display-md text-text-primary">
+              {result.workloads.length === 0
+                ? "No workloads to check."
+                : result.findings.length === 0
+                  ? "Nothing to flag."
+                  : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
+            </p>
+            <p className="mt-2 font-mono text-sm text-text-tertiary">
+              {counts.high} fix · {counts.medium} should fix · {counts.low} consider ·{" "}
+              {plural(result.workloads.length, "workload", "workloads")} · {plural(result.containers, "container", "containers")}
+            </p>
+
+            {result.warnings.length > 0 && (
+              <ul className="mt-4 space-y-1 text-sm text-primary">
+                {result.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            )}
+
+            {result.findings.length > 0 && (
+              <ol className="mt-6 border-t border-text-primary">
+                {result.findings.map((f, i) => (
+                  <li key={`${f.id}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
+                      {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                      <span className="font-mono text-xs text-text-tertiary">
+                        {f.resource}
+                        {f.container ? ` · ${f.container}` : ""}
+                      </span>
+                    </div>
+                    <p className="mt-2 type-card-title text-text-primary">{f.title}</p>
+                    <p className="mt-1 text-sm text-text-secondary">
+                      {f.detail}
+                      {(f.id === "no-resources" || f.id === "no-requests" || f.id === "no-memory-limit") && (
+                        <>
+                          {" "}
+                          <Link href="/tools/kubernetes-resource-calculator">Work out the numbers</Link>.
+                        </>
+                      )}
+                    </p>
+                    {f.fix && (
+                      <pre tabIndex={0} className="panel mt-3 overflow-x-auto px-3 py-2 font-mono text-[13px] leading-[1.6] text-text-primary">
+                        <code>{f.fix}</code>
+                      </pre>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            {result.skipped.length > 0 && (
+              <>
+                <h3 className="mt-8 type-eyebrow text-text-tertiary">Not checked</h3>
+                <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                  {result.skipped.map((s) => (
+                    <li key={`${s.kind}-${s.name}-${s.line}`}>
+                      <span className="font-mono text-text-primary">
+                        {s.kind}/{s.name}
+                      </span>{" "}
+                      <span className="text-text-tertiary">(line {s.line}): not a workload</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {result.passed.length > 0 && (
+              <>
+                <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
+                <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                  {result.passed.map((p) => (
+                    <li key={p} className="flex gap-2">
+                      <span aria-hidden="true" className="text-text-primary">
+                        ✓
+                      </span>
+                      {p}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            <ResultActions
+              tool="k8s-manifest"
+              title="Kubernetes manifest check"
+              params={() => ({ manifest: toBase64Url(input) })}
+              topic="Docker & Kubernetes"
+              summary={summary}
+            />
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
