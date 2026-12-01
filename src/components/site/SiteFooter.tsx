@@ -45,6 +45,11 @@ export default function SiteFooter() {
                 </a>
               </li>
               <li>
+                <a href={site.whatsappHref} target="_blank" rel="noopener noreferrer" className="tap text-sm text-text-secondary hover:text-text-primary transition-colors">
+                  WhatsApp
+                </a>
+              </li>
+              <li>
                 <a href={site.github} target="_blank" rel="noopener noreferrer" className="tap text-sm text-text-secondary hover:text-text-primary transition-colors">
                   GitHub
                 </a>
@@ -67,6 +72,13 @@ export default function SiteFooter() {
                   LinkedIn
                 </a>
               </li>
+              {site.profiles.map((profile) => (
+                <li key={profile.href}>
+                  <a href={profile.href} target="_blank" rel="noopener noreferrer" className="tap text-sm text-text-secondary hover:text-text-primary transition-colors">
+                    {profile.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </div>

@@ -8,6 +8,7 @@ import { Menu, X, Terminal as TerminalIcon } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import BookCallButton from "@/components/site/BookCallButton";
 import { mainNav, site } from "@/lib/site";
+import { trackEvent } from "@/lib/track";
 
 // The terminal is an extra; it only loads when someone opens it.
 const TerminalModal = dynamic(() => import("@/components/TerminalModal"), { ssr: false });
@@ -136,7 +137,18 @@ export default function SiteHeader() {
               Open terminal
             </button>
             <div className="mt-8 border-t border-border pt-8">
-              <BookCallButton source="mobile-menu" />
+              <div className="flex flex-col gap-3">
+                <BookCallButton source="mobile-menu" />
+                <a
+                  href={site.whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent("whatsapp_click", { source: "mobile-menu" })}
+                  className="btn-outline"
+                >
+                  Message on WhatsApp
+                </a>
+              </div>
               <a href={`mailto:${site.email}`} className="tap mt-4 text-text-secondary">
                 {site.email}
               </a>

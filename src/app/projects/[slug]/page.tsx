@@ -7,7 +7,7 @@ import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CodeBlock from "@/components/site/CodeBlock";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import FlowDiagram from "@/components/projects/FlowDiagram";
 import { absoluteUrl, site } from "@/lib/site";
 import { getProject, projects } from "@/lib/projects";
@@ -313,7 +313,7 @@ export default async function ProjectPage({ params }: Params) {
           codeRepository: project.repoUrl,
           programmingLanguage: project.languages,
           keywords: project.stack.join(", "),
-          author: { "@id": `${site.url}/#person` },
+          author: personRef,
         }}
       />
     </>

@@ -6,13 +6,13 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import PostRow from "@/components/blog/PostRow";
 import { posts } from "@/lib/posts";
-import { currency, formatInr, priceForService } from "@/lib/pricing";
+import { currency, formatInr, formatRupees, priceForService } from "@/lib/pricing";
 import { getProject } from "@/lib/projects";
 import { getService, process, services } from "@/lib/services";
-import { absoluteUrl, site } from "@/lib/site";
+import { absoluteUrl } from "@/lib/site";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -122,6 +122,9 @@ export default async function ServicePage({ params }: Params) {
                   <span className="mr-2 font-sans text-sm text-text-tertiary">from</span>
                   {formatInr(price.amount)}
                 </p>
+                {price.amountInr !== undefined && (
+                      <span className="mt-1 block font-mono text-sm text-text-tertiary">{formatRupees(price.amountInr)} in India</span>
+                    )}
                 <p className="mt-3 text-text-secondary">{price.covers}</p>
                 <p className="mt-3 text-text-secondary">
                   The final amount is fixed in a written scope before you pay anything.{" "}
@@ -225,7 +228,7 @@ export default async function ServicePage({ params }: Params) {
           serviceType: service.title,
           description: service.intro,
           url: absoluteUrl(path),
-          provider: { "@id": `${site.url}/#person` },
+          provider: personRef,
           areaServed: "Worldwide",
           ...(price
             ? {

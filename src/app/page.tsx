@@ -6,7 +6,11 @@ import SiteFooter from "@/components/site/SiteFooter";
 import PipelineArt, { PipelineArtCompact } from "@/components/site/PipelineArt";
 import ContactForm from "@/components/site/ContactForm";
 import BookCallButton from "@/components/site/BookCallButton";
-import JsonLd, { personLd } from "@/components/site/JsonLd";
+import TrackedLink from "@/components/site/TrackedLink";
+import Availability from "@/components/site/Availability";
+import IntroVideo from "@/components/site/IntroVideo";
+import Testimonials from "@/components/site/Testimonials";
+import JsonLd, { personLd, personRef } from "@/components/site/JsonLd";
 import { site } from "@/lib/site";
 import { services } from "@/lib/services";
 import { projects } from "@/lib/projects";
@@ -14,9 +18,9 @@ import { posts } from "@/lib/posts";
 import { skillCategories } from "@/lib/data";
 
 export const metadata: Metadata = {
-  title: { absolute: "Ajay Autade — Cloud & DevOps Engineer (AWS, Kubernetes, CI/CD)" },
+  title: { absolute: "Ajay Autade — Freelance DevOps Engineer (AWS, Kubernetes, CI/CD)" },
   description:
-    "Cloud & DevOps Engineer in India. I help teams deploy on AWS, run Docker and Kubernetes, automate infrastructure with Terraform, and build CI/CD pipelines.",
+    "Freelance Cloud & DevOps Engineer in India. I help teams deploy on AWS, run Docker and Kubernetes, automate infrastructure with Terraform, and build CI/CD pipelines.",
   alternates: { canonical: "/" },
 };
 
@@ -87,6 +91,7 @@ export default function Home() {
                   <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
                   Open to DevOps roles and freelance projects. Remote, based in India.
                 </p>
+                <Availability className="mt-3" />
               </div>
               <PipelineArtCompact className="w-full max-w-sm lg:hidden" />
               <PipelineArt className="hidden w-full lg:block" />
@@ -120,6 +125,7 @@ export default function Home() {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </p>
+              <IntroVideo className="pt-4" />
             </div>
           </div>
         </section>
@@ -140,6 +146,9 @@ export default function Home() {
                 </Link>
                 <Link href="/pricing" className="btn-outline">
                   Pricing
+                </Link>
+                <Link href="/estimate" className="btn-outline">
+                  Get a rough price
                 </Link>
               </div>
             </div>
@@ -249,6 +258,8 @@ export default function Home() {
           </div>
         </section>
 
+        <Testimonials className="border-b border-border" />
+
         {/* ── Technical expertise: a table, not a cloud of logos ─── */}
         <section aria-labelledby="stack-heading" className="py-16 sm:py-28">
           <div className="section-container grid gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:gap-20">
@@ -346,8 +357,11 @@ export default function Home() {
               <p className="mt-5 type-body-lg text-text-secondary">
                 A sentence or two is enough to start. I reply by email. Or pick a time for a free 30-minute call.
               </p>
-              <div className="mt-6">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <BookCallButton source="home-contact" className="btn-outline" />
+                <TrackedLink href={site.whatsappHref} event="whatsapp_click" props={{ source: "home-contact" }} className="btn-outline">
+                  Message on WhatsApp
+                </TrackedLink>
               </div>
               <dl className="mt-10 space-y-5">
                 <div>
@@ -387,7 +401,7 @@ export default function Home() {
               name: site.name,
               description: site.description,
               inLanguage: "en",
-              publisher: { "@id": `${site.url}/#person` },
+              publisher: personRef,
             },
             personLd,
           ],

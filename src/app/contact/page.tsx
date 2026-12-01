@@ -5,8 +5,12 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import ContactForm, { ContactFormFromQuery } from "@/components/site/ContactForm";
-import JsonLd from "@/components/site/JsonLd";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
+import TrackedLink from "@/components/site/TrackedLink";
+import Availability from "@/components/site/Availability";
+import IntroVideo from "@/components/site/IntroVideo";
+import WorkingHours from "@/components/site/WorkingHours";
 import { absoluteUrl, addressLines, site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -24,7 +28,7 @@ const expectations = [
   },
   {
     title: "What happens next",
-    text: "I read every message myself and reply by email. If it looks like a fit, we set up a call.",
+    text: `I read every message myself and reply by email within ${site.replyTime}. If it looks like a fit, we set up a call.`,
   },
   {
     title: "If it is about a role",
@@ -40,7 +44,7 @@ export default function ContactPage() {
         <PageHero
           eyebrow="Contact"
           title="Let's talk about your infrastructure."
-          lead="For project inquiries, roles, or a question about something I wrote. The form goes straight to my inbox."
+          lead={`For project inquiries, roles, or a question about something I wrote. The form goes straight to my inbox, and I reply within ${site.replyTime}.`}
           crumbs={[{ name: "Contact", path: "/contact" }]}
         />
 
@@ -58,11 +62,20 @@ export default function ContactPage() {
 
             <aside aria-label="Other ways to reach me">
               <h2 className="type-eyebrow text-text-tertiary">Prefer to talk?</h2>
-              <p className="mt-3 text-text-secondary">A free 30-minute video call. Pick a time and I confirm by email.</p>
-              <div className="mt-4 mb-10">
+              <p className="mt-3 text-text-secondary">
+                {site.bookingUrl
+                  ? "A free 30-minute video call. Pick a free slot and it is confirmed straight away."
+                  : "A free 30-minute video call. Pick a time and I confirm by email."}
+              </p>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
                 <BookCallButton source="contact" />
+                <TrackedLink href={site.whatsappHref} event="whatsapp_click" props={{ source: "contact" }} className="btn-outline">
+                  Message on WhatsApp
+                </TrackedLink>
               </div>
-              <h2 className="type-eyebrow text-text-tertiary">Direct</h2>
+              <Availability className="mt-4" />
+              <IntroVideo className="mt-8" />
+              <h2 className="mt-10 type-eyebrow text-text-tertiary">Direct</h2>
               <ul className="mt-4 space-y-3 text-lg font-medium">
                 <li>
                   <a href={`mailto:${site.email}`} className="tap text-text-primary underline decoration-primary decoration-2 underline-offset-4 break-all">
@@ -84,6 +97,13 @@ export default function ContactPage() {
                     GitHub
                   </a>
                 </li>
+                {site.profiles.map((profile) => (
+                  <li key={profile.href}>
+                    <a href={profile.href} target="_blank" rel="noopener noreferrer" className="tap text-text-primary hover:text-primary transition-colors">
+                      {profile.label}
+                    </a>
+                  </li>
+                ))}
               </ul>
 
               <dl className="mt-12 border-t border-text-primary">
@@ -94,6 +114,8 @@ export default function ContactPage() {
                   </div>
                 ))}
               </dl>
+
+              <WorkingHours className="mt-10" />
 
               <h2 className="mt-10 type-eyebrow text-text-tertiary">Business details</h2>
               <address className="mt-4 not-italic text-text-secondary">
@@ -119,7 +141,7 @@ export default function ContactPage() {
           "@type": "ContactPage",
           url: absoluteUrl("/contact"),
           name: "Contact Ajay Autade",
-          about: { "@id": `${site.url}/#person` },
+          about: personRef,
         }}
       />
     </>
