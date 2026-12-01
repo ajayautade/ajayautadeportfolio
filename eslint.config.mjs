@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Other tools' working copies inside this folder (git-ignored, so CI never sees them)
+    ".kilo/**",
   ]),
 ]);
 
