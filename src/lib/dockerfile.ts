@@ -109,7 +109,8 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
         add({ id: "apt-recommends", severity: "low", line: run.line, title: "apt-get install without --no-install-recommends", detail: "Recommended packages are installed too, which often adds tens of megabytes you never use." });
       if (!/rm -rf \/var\/lib\/apt\/lists/.test(a))
         add({ id: "apt-lists", severity: "low", line: run.line, title: "apt lists are left in the layer", detail: "Add && rm -rf /var/lib/apt/lists/* in the same RUN. Deleting them in a later RUN does not shrink the image." });
-      if (!/\s-y\b|--yes|--assume-yes/.test(a))
+      // -y alone or combined with other short flags (-yq, -qy), or the long forms
+      if (!/\s-[a-zA-Z]*y[a-zA-Z]*\b|--yes|--assume-yes/.test(a))
         add({ id: "apt-yes", severity: "medium", line: run.line, title: "apt-get install without -y", detail: "The build waits for a yes that never comes and fails." });
     }
     if (/\bapt-get\s+update\b/.test(a) && !/\binstall\b/.test(a))
