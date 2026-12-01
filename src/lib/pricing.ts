@@ -8,6 +8,11 @@ export interface PriceItem {
   title: string;
   /** Amount in whole US dollars. */
   amount: number;
+  /**
+   * Optional price in whole Indian rupees for clients in India, set by the owner (not converted
+   * automatically, so it doesn't drift with the exchange rate). Shown beside the dollar price when set.
+   */
+  amountInr?: number;
   /** True when the amount is a starting price that depends on scope. */
   from: boolean;
   /** What the price covers, in one or two sentences. */
@@ -90,6 +95,24 @@ export const priceItems: PriceItem[] = [
     serviceId: "aws-cloud-infrastructure",
   },
 ];
+
+/**
+ * Ongoing work, priced per client. Kept out of priceItems because it has no published
+ * amount: it shows as "Quote", and it is not in the price structured data (an Offer needs a price).
+ * Add an amount here and move it into priceItems if a fixed monthly price is ever published.
+ */
+export const supportPlan = {
+  id: "monthly-support",
+  title: "Monthly support",
+  covers:
+    "Ongoing help after a project, or for infrastructure you already run: upgrades and patching, pipeline and alert fixes, and small changes, within a number of hours agreed each month. Priced after a call and written into a scope like any other work.",
+} as const;
+
+/** 14999 → "₹14,999", grouped the Indian way. */
+export const formatRupees = (amount: number) => (amount === 0 ? "Free" : `₹${amount.toLocaleString("en-IN")}`);
+
+/** True once any price has a rupee amount; the Pricing page then mentions rupee prices. */
+export const hasRupeePrices = () => priceItems.some((item) => item.amountInr !== undefined);
 
 /** 199 → "$199" */
 export const formatUsd = (amount: number) => (amount === 0 ? "Free" : `$${amount.toLocaleString("en-US")}`);

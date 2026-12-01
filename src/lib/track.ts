@@ -1,8 +1,16 @@
 import { track } from "@vercel/analytics";
 
+declare global {
+  interface Window {
+    /** Present when Umami is switched on (site.umamiWebsiteId); see src/app/layout.tsx. */
+    umami?: { track: (name: string, data?: Record<string, string | number | boolean>) => void };
+  }
+}
+
 /**
- * Conversion events sent to Vercel Analytics. Keep the list short and the
- * properties free of personal data: no names, emails or message text.
+ * Conversion events, sent to Vercel Analytics and, when it is switched on, to Umami.
+ * (Vercel records custom events only on its paid plans; Umami's free plan records them.)
+ * Keep the list short and the properties free of personal data: no names, emails or message text.
  */
 export type TrackEvent =
   | "contact_submitted"
@@ -11,12 +19,21 @@ export type TrackEvent =
   | "checkup_completed"
   | "pricing_click"
   | "tool_used"
-  | "code_copied";
+  | "tool_shared"
+  | "newsletter_submitted"
+  | "whatsapp_click"
+  | "code_copied"
+  | "estimate_completed";
 
 export function trackEvent(name: TrackEvent, props?: Record<string, string | number | boolean>) {
   try {
     track(name, props);
   } catch {
     // Analytics must never break the page.
+  }
+  try {
+    window.umami?.track(name, props);
+  } catch {
+    // Same: a blocked or failed analytics script is not the visitor's problem.
   }
 }

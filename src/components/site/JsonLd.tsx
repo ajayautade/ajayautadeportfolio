@@ -44,6 +44,18 @@ export const personLd = {
   ],
 };
 
+/**
+ * Points at the Person above from any other page. Search engines don't follow an @id
+ * to another URL, so a bare { "@id" } leaves an author or provider with no name on every
+ * page except / and /about. The type, name and url make it complete on its own.
+ */
+export const personRef = {
+  "@type": "Person",
+  "@id": `${site.url}/#person`,
+  name: site.name,
+  url: site.url,
+};
+
 export function breadcrumbLd(items: { name: string; path: string }[]) {
   return {
     "@context": "https://schema.org",
