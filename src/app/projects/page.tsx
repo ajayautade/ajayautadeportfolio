@@ -5,7 +5,7 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl, site } from "@/lib/site";
 import { projects } from "@/lib/projects";
 
@@ -104,7 +104,7 @@ export default function ProjectsPage() {
           name: title,
           description,
           url: absoluteUrl("/projects"),
-          author: { "@id": `${site.url}/#person` },
+          author: personRef,
           mainEntity: {
             "@type": "ItemList",
             itemListElement: projects.map((project, i) => ({

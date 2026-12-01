@@ -10,22 +10,23 @@ const isDev = process.env.NODE_ENV === "development";
  *   bootstrap scripts, and the alternative, a per-request nonce, would force every page to render
  *   on each request instead of being served from the CDN.
  * - Everything else is limited to what the site actually loads: its own files, self-hosted fonts
- *   (next/font), Web3Forms for the two forms, and Vercel Analytics.
+ *   (next/font), Web3Forms for the two forms, Vercel Analytics, Umami Cloud analytics (only loaded
+ *   when site.umamiWebsiteId is set) and Buttondown for the newsletter form.
  * If you add a third-party script, image host or API, add it to the matching directive here.
  */
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://cloud.umami.is${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' data:",
   // The resume page embeds its PDF with <object> and an <iframe> fallback, both same-origin.
   "object-src 'self'",
   "frame-src 'self'",
-  `connect-src 'self' https://api.web3forms.com https://vitals.vercel-insights.com https://va.vercel-scripts.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' https://api.web3forms.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://cloud.umami.is https://api-gateway.umami.dev${isDev ? " ws:" : ""}`,
   "frame-ancestors 'self'",
   "base-uri 'self'",
-  "form-action 'self' https://api.web3forms.com",
+  "form-action 'self' https://api.web3forms.com https://buttondown.com",
   "upgrade-insecure-requests",
 ].join("; ");
 

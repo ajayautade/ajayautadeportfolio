@@ -5,11 +5,12 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
+import Availability from "@/components/site/Availability";
 import TrackedLink from "@/components/site/TrackedLink";
 import { legal } from "@/lib/legal";
-import { currency, formatInr, priceItems } from "@/lib/pricing";
+import { currency, formatInr, formatRupees, hasRupeePrices, priceItems, supportPlan } from "@/lib/pricing";
 import { process } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
 
@@ -74,15 +75,27 @@ export default function PricingPage() {
         <PageHero
           eyebrow="Pricing"
           title="Prices, written down before any work starts."
-          lead="A free intro call, one fixed-price working session, and starting prices for the six kinds of project I take on. All amounts are in US Dollars."
+          lead={`A free intro call, one fixed-price working session, and starting prices for the six kinds of project I take on. All amounts are in US Dollars${hasRupeePrices() ? ", with rupee prices for clients in India" : ""}.`}
           crumbs={[{ name: "Pricing", path: "/pricing" }]}
-        />
+        >
+          {/* PageHero spaces its children, so pass the line only when there is one */}
+          {site.availability ? <Availability /> : undefined}
+        </PageHero>
 
         <section aria-labelledby="prices-heading" className="py-16 sm:py-24">
           <div className="section-container">
-            <h2 id="prices-heading" className="type-eyebrow text-text-tertiary">
-              {priceItems.length} items, prices in {currency}
-            </h2>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <h2 id="prices-heading" className="type-eyebrow text-text-tertiary">
+                {priceItems.length} items, prices in {currency}
+              </h2>
+              <Link
+                href="/estimate"
+                className="tap inline-flex items-center gap-1.5 font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
+              >
+                Not sure which? Get a rough price
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
             <ul className="mt-8 border-t border-text-primary">
               {priceItems.map((item) => (
                 <li
@@ -107,6 +120,9 @@ export default function PricingPage() {
                       {item.from && <span className="mr-2 font-sans text-sm text-text-tertiary">from</span>}
                       {formatInr(item.amount)}
                     </p>
+                    {item.amountInr !== undefined && (
+                      <span className="mt-1 block font-mono text-sm text-text-tertiary">{formatRupees(item.amountInr)} in India</span>
+                    )}
                     {item.id === "intro-call" ? (
                       <BookCallButton source="pricing" label="Pick a time" className="btn-primary mt-4" />
                     ) : (
@@ -131,6 +147,25 @@ export default function PricingPage() {
                   </div>
                 </li>
               ))}
+              <li
+                id={supportPlan.id}
+                className="grid scroll-mt-24 gap-x-10 gap-y-4 border-b border-border py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_12rem] lg:items-start"
+              >
+                <h3 className="type-headline text-text-primary">{supportPlan.title}</h3>
+                <p className="text-text-secondary text-pretty">{supportPlan.covers}</p>
+                <div className="lg:text-right">
+                  <p className="font-mono text-xl text-text-primary">Quote</p>
+                  <TrackedLink
+                    href={contactHref("Pricing or a quote", supportPlan.title)}
+                    event="pricing_click"
+                    props={{ item: supportPlan.id }}
+                    className="btn-outline mt-4"
+                  >
+                    Ask about support
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </TrackedLink>
+                </div>
+              </li>
               <li className="grid gap-x-10 gap-y-4 border-b border-border py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_12rem] lg:items-start">
                 <h3 className="type-headline text-text-primary">Something else</h3>
                 <p className="text-text-secondary text-pretty">
@@ -159,6 +194,13 @@ export default function PricingPage() {
                 Every project follows the same four steps. Nothing is paid until you have a written scope with the
                 final price in it.
               </p>
+              <Link
+                href="/sample-deliverables"
+                className="tap mt-4 inline-flex items-center gap-1.5 font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
+              >
+                See a sample scope, review and handover
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
             <ol className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
               {process.map((step, i) => (
@@ -239,7 +281,7 @@ export default function PricingPage() {
               priceCurrency: currency,
               ...(item.from ? { minPrice: item.amount } : { price: item.amount }),
             },
-            seller: { "@id": `${site.url}/#person` },
+            seller: personRef,
           })),
         }}
       />

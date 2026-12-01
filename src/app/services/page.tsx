@@ -5,13 +5,14 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
-import { absoluteUrl, site } from "@/lib/site";
+import Testimonials from "@/components/site/Testimonials";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
+import { absoluteUrl } from "@/lib/site";
 import { formatInr, priceForService } from "@/lib/pricing";
 import { faqs, process, services } from "@/lib/services";
 
 export const metadata: Metadata = {
-  title: "Cloud & DevOps Services: AWS, CI/CD, Kubernetes",
+  title: "Freelance DevOps Services: AWS, CI/CD, Kubernetes",
   description:
     "Freelance Cloud and DevOps services for startups and small teams: AWS infrastructure setup, CI/CD pipelines, Docker and Kubernetes, Terraform, and monitoring.",
   alternates: { canonical: "/services" },
@@ -132,6 +133,15 @@ export default function ServicesPage() {
                 </li>
               ))}
             </ol>
+            <p className="mt-10">
+              <Link
+                href="/sample-deliverables"
+                className="tap mt-4 inline-flex items-center gap-1.5 font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
+              >
+                See a sample scope, review and handover
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </p>
           </div>
         </section>
 
@@ -156,6 +166,7 @@ export default function ServicesPage() {
           </div>
         </section>
 
+        <Testimonials className="border-t border-border" />
         <CtaBand />
       </main>
       <SiteFooter />
@@ -183,7 +194,7 @@ export default function ServicesPage() {
               name: service.title,
               description: service.summary,
               url: absoluteUrl(`/services/${service.id}`),
-              provider: { "@id": `${site.url}/#person` },
+              provider: personRef,
               areaServed: "Worldwide",
             },
           })),

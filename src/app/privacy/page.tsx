@@ -75,13 +75,36 @@ export default function PrivacyPage() {
         <li>
           <strong>Vercel</strong> hosts the site and provides the cookieless page-view analytics.
         </li>
+        {site.umamiWebsiteId && (
+          <li>
+            <strong>Umami</strong> provides cookieless analytics: pages viewed and anonymous counts of actions such as
+            opening the booking form. It does not record who you are, and it honours your browser&rsquo;s Do Not Track
+            setting.
+          </li>
+        )}
         <li>
           <strong>{legal.paymentProcessor}</strong> processes payments. Your payment details are handled under{" "}
           {legal.paymentProcessor}&rsquo;s own terms and privacy policy.
         </li>
         <li>My email provider stores the messages we exchange.</li>
+        {site.newsletterUsername && (
+          <li>
+            <strong>Buttondown</strong> stores newsletter subscribers&rsquo; email addresses and sends the newsletter.
+          </li>
+        )}
       </ul>
       <p>I share information with authorities only when the law requires it.</p>
+
+      {site.newsletterUsername && (
+        <>
+          <H2 id="newsletter">Newsletter</H2>
+          <p>
+            If you subscribe, your email address is stored by Buttondown and used only to send you the newsletter. You
+            confirm the address before anything is sent, every email has an unsubscribe link, and unsubscribing removes
+            you from the list. I do not share the list with anyone or use it for advertising.
+          </p>
+        </>
+      )}
 
       <H2 id="cookies">Cookies and local storage</H2>
       <p>

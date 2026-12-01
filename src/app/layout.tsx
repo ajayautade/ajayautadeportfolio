@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Martian_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
-import { Analytics } from "@vercel/analytics/react";
+import Script from "next/script";
+import PrivateAnalytics from "@/components/site/PrivateAnalytics";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -84,7 +85,18 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           {children}
         </ThemeProvider>
-        <Analytics />
+        <PrivateAnalytics />
+        {site.umamiWebsiteId && (
+          // Cookieless analytics that also records the conversion events (see src/lib/track.ts).
+          <Script
+            src="https://cloud.umami.is/script.js"
+            data-website-id={site.umamiWebsiteId}
+            data-do-not-track="true"
+            data-exclude-search="true"
+            data-exclude-hash="true"
+            strategy="afterInteractive"
+          />
+        )}
       </body>
     </html>
   );
