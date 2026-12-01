@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "ci-cd-automation",
   project: "end-to-end-cicd-pipeline",
   cta: "Deploys that need someone at a laptop? I can set up a pipeline that ships every commit to ECS or Kubernetes, with rollbacks.",
+  summary:
+    "Terraform builds what rarely changes (network, load balancer, ECS cluster and service, ECR, IAM), and GitHub Actions ships each push to main as a new task definition revision tagged with the commit SHA. Three settings stop the two clashing: ignore_changes on the task definition, a minimum healthy percent of 100, and the deployment circuit breaker with rollback.",
 };
 
 export const headings: Heading[] = [

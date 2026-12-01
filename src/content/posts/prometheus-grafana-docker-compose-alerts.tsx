@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "monitoring-observability",
   project: "moviesmonkey",
   cta: "Want alerts you can trust to fire? I can set up Prometheus, Grafana and alert rules for what you run.",
+  summary:
+    "Two of the four alert rules could never fire: one filtered on a status label and one queried a request-duration histogram, and the nginx exporter, reading stub_status, publishes neither. Prometheus treats an empty result as not firing, so run each rule's selector by hand to confirm it returns data, and make each alert fire once on purpose.",
 };
 
 export const headings: Heading[] = [

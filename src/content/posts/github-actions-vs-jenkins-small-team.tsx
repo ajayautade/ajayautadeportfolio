@@ -13,6 +13,8 @@ export const meta: PostMeta = {
   service: "ci-cd-automation",
   project: "end-to-end-cicd-pipeline",
   cta: "Choosing a CI system, or moving off one? I can set up the pipeline and document how releases work.",
+  summary:
+    "Use GitHub Actions if your code is on GitHub and nobody's job is to run CI: private-repository plans include $12 to $18 of compute a month, which is 2,000 to 3,000 minutes on the standard Linux runner (checked 15 November 2026). Choose Jenkins when builds must stay on your own network, you already run Jenkins well, or you need hardware hosted runners do not offer.",
 };
 
 export const headings: Heading[] = [

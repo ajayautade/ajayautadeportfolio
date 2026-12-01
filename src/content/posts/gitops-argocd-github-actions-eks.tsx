@@ -14,6 +14,8 @@ export const meta: PostMeta = {
   service: "ci-cd-automation",
   project: "gitops-argocd-deployment",
   cta: "Want deployments that happen through Git, with Argo CD syncing the cluster? I can set up the same flow for your services.",
+  summary:
+    "GitHub Actions builds an image tagged with the commit SHA, pushes it to Docker Hub, and commits the new tag to k8s/deployment.yaml. Argo CD, running in the EKS cluster, syncs the cluster to Git with prune and selfHeal on. CI never holds cluster credentials, every release is a commit, and a rollback is a revert.",
 };
 
 export const headings: Heading[] = [

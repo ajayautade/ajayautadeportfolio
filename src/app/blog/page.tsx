@@ -3,12 +3,13 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
-import JsonLd from "@/components/site/JsonLd";
+import NewsletterSignup from "@/components/site/NewsletterSignup";
+import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BlogSearch from "@/components/blog/BlogSearch";
 import { postBodies } from "@/content/posts";
 import Link from "next/link";
 import { posts, tags } from "@/lib/posts";
-import { absoluteUrl, site } from "@/lib/site";
+import { absoluteUrl } from "@/lib/site";
 
 const title = "DevOps Blog: AWS, Docker, Kubernetes and CI/CD";
 const description =
@@ -30,14 +31,14 @@ const blogLd = {
   name: "Engineering Journal",
   description,
   inLanguage: "en",
-  author: { "@id": `${site.url}/#person` },
+  author: personRef,
   blogPost: posts.map((post) => ({
     "@type": "BlogPosting",
     headline: post.title,
     description: post.description,
     datePublished: post.date,
     url: absoluteUrl(`/blog/${post.slug}`),
-    author: { "@id": `${site.url}/#person` },
+    author: personRef,
   })),
 };
 
@@ -73,6 +74,7 @@ export default function BlogIndexPage() {
         <section aria-labelledby="articles-heading" className="py-16 sm:py-24">
           <div className="section-container">
             <BlogSearch posts={posts} headings={headings} suggestions={tags.slice(0, 6).map((tag) => tag.name)} />
+            <NewsletterSignup source="blog" className="mt-16" />
           </div>
         </section>
 

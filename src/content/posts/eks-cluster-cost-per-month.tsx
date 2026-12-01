@@ -13,6 +13,8 @@ export const meta: PostMeta = {
   service: "cloud-optimization-reliability",
   project: "gitops-argocd-deployment",
   cta: "Not sure where your own AWS bill goes? I can go through what you run and write up what each part costs and what can go.",
+  summary:
+    "A small EKS cluster (two t3.medium nodes, one NAT gateway, one Application Load Balancer) costs $197.16 a month in N. Virginia and $211.33 in Mumbai before traffic, at on-demand prices published on 15 November 2026. The control plane alone is $73.00, more than both nodes ($60.74), and rises to $438.00 once the Kubernetes version moves to extended support.",
 };
 
 export const headings: Heading[] = [
