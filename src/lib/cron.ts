@@ -71,7 +71,10 @@ function parseField(raw: string, spec: FieldSpec): number[] | string {
       start = spec.min;
       end = spec.name === "dow" ? 6 : spec.max;
     } else if (range.includes("-")) {
-      const [a, b] = range.split("-").map(toNumber);
+      const pieces = range.split("-");
+      // Exactly two ends: "1-2-3" is not a range.
+      if (pieces.length !== 2) return `${spec.label}: cannot read "${part}".`;
+      const [a, b] = pieces.map(toNumber);
       if (a === null || b === null || a === undefined || b === undefined) return `${spec.label}: cannot read "${part}".`;
       start = a;
       end = b;

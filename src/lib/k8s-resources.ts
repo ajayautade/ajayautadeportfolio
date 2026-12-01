@@ -59,9 +59,10 @@ export function calculate(input: ResourceInput): ResourceResult {
   if (memRequest === null && qos !== "BestEffort") warnings.push("No memory request: the scheduler assumes this container needs no memory when placing it.");
   if (cpuRequest === null && qos !== "BestEffort") warnings.push("No CPU request: the container gets the smallest CPU share when the node is busy.");
 
-  const keep = 1 - input.reservedPercent / 100;
-  const allocCpu = Math.floor(input.nodeCpu * 1000 * keep);
-  const allocMem = Math.floor(input.nodeMemGiB * 1024 * keep);
+  // Multiply before dividing: 1000 * (1 - 7/100) is 929.999… in floating point, which floor() turns into 929.
+  const keepPercent = 100 - input.reservedPercent;
+  const allocCpu = Math.floor((input.nodeCpu * 1000 * keepPercent) / 100);
+  const allocMem = Math.floor((input.nodeMemGiB * 1024 * keepPercent) / 100);
 
   const fits: number[] = [];
   if (cpuRequest) fits.push(Math.floor(allocCpu / cpuRequest));
