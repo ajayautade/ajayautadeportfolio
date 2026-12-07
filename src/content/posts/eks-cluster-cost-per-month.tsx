@@ -1,15 +1,17 @@
-// DRAFT: prices taken from the AWS Price List on 2026-11-15; review before publishing.
+// DRAFT: prices taken from the AWS Price List on 2026-11-15; pricing overview, free tier and EKS Anywhere
+// checked against aws.amazon.com/eks/pricing, /eks/eks-anywhere/pricing and /free on 2026-12-07. Review before publishing.
 import type { PostMeta } from "@/lib/posts";
 import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blog/Prose";
 
 export const meta: PostMeta = {
   slug: "eks-cluster-cost-per-month",
-  title: "What a small Amazon EKS cluster costs per month, line by line",
+  title: "Amazon EKS pricing explained: what a small cluster costs per month",
   description:
-    "A small EKS cluster with two nodes, a NAT gateway and a load balancer, priced line by line for N. Virginia and Mumbai, with what is left out and how to cut it.",
+    "Amazon EKS pricing in one place: the control plane, Auto Mode, Fargate, Hybrid Nodes and EKS Anywhere, then a small cluster priced line by line for N. Virginia and Mumbai, with how to cut it.",
   date: "2026-11-20",
+  updated: "2026-12-07",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],
-  readingMinutes: 8,
+  readingMinutes: 11,
   service: "cloud-optimization-reliability",
   project: "gitops-argocd-deployment",
   cta: "Not sure where your own AWS bill goes? I can go through what you run and write up what each part costs and what can go.",
@@ -18,12 +20,16 @@ export const meta: PostMeta = {
 };
 
 export const headings: Heading[] = [
+  { id: "at-a-glance", title: "EKS pricing at a glance" },
+  { id: "free-tier", title: "Is there an EKS free tier?" },
   { id: "the-setup", title: "The setup being priced" },
   { id: "the-bill", title: "The bill, line by line" },
   { id: "what-stands-out", title: "What stands out" },
   { id: "not-included", title: "What is not in the table" },
   { id: "extended-support", title: "The charge that catches people out" },
   { id: "fargate-and-auto-mode", title: "Fargate and Auto Mode" },
+  { id: "eks-anywhere", title: "EKS Anywhere pricing" },
+  { id: "why-expensive", title: "Why EKS feels expensive" },
   { id: "cutting-it", title: "Ways to cut it" },
   { id: "do-you-need-eks", title: "Do you need EKS yet?" },
 ];
@@ -45,6 +51,45 @@ export default function Article() {
         <A href="https://aws.amazon.com/vpc/pricing/">VPC</A> pricing pages before relying on any figure here.
         To price your own setup, change the numbers in the{" "}
         <A href="/tools/aws-cost-estimator">EC2 pricing and EKS cost calculator</A>, which uses the same unit prices.
+      </p>
+
+      <H2 id="at-a-glance">EKS pricing at a glance</H2>
+      <p>
+        EKS charges for the cluster itself, then for whatever runs your pods. These are the prices on the{" "}
+        <A href="https://aws.amazon.com/eks/pricing/">EKS pricing page</A> as of December 2026; monthly figures use
+        730 hours.
+      </p>
+      <DataTable
+        caption="Amazon EKS charges by type"
+        head={["Charge", "Price", "Per month"]}
+        rows={[
+          ["Cluster, Kubernetes version in standard support", "$0.10 / hour", "$73.00"],
+          ["Cluster, Kubernetes version in extended support", "$0.60 / hour", "$438.00"],
+          ["EC2 worker nodes", "The EC2 price of each instance", "Depends on size"],
+          ["EKS Auto Mode fee", "On top of each instance's EC2 price; 12% of it in AWS's examples", "Depends on size"],
+          ["Fargate pods (N. Virginia)", "$0.04048 per vCPU-hour, $0.004445 per GB-hour", "About $9.01 for 0.25 vCPU and 0.5 GB"],
+          ["Hybrid Nodes (your own servers)", "From $0.020 per vCPU-hour, lower at high volume", "Depends on vCPUs"],
+          ["Provisioned control plane (optional, very large clusters)", "From $1.65 / hour extra (XL tier)", "From $1,204.50 extra"],
+        ]}
+      />
+      <p>
+        Standard support covers a Kubernetes version for its first 14 months after release on EKS, and extended
+        support for the 12 months after that. Disks, public IPv4 addresses, NAT gateways, load balancers and data
+        transfer are billed separately, and on a small cluster they add up to more than the nodes, as the table
+        further down shows.
+      </p>
+
+      <H2 id="free-tier">Is there an EKS free tier?</H2>
+      <p>
+        No. The cluster fee starts with the first hour, and neither the EKS pricing page nor the{" "}
+        <A href="https://aws.amazon.com/free/">AWS Free Tier page</A> lists a free allowance for EKS. New AWS
+        accounts get $100 in credits up front, and up to $200 over six months, but the free plan is limited to
+        selected services, so check in your billing console whether the credits cover EKS before relying on them.
+      </p>
+      <p>
+        For learning, you do not need EKS at all: a{" "}
+        <A href="/blog/kind-multi-node-kubernetes-argocd">multi-node kind cluster</A> runs on a single machine and
+        has no cluster fee.
       </p>
 
       <H2 id="the-setup">The setup being priced</H2>
@@ -139,9 +184,52 @@ export default function Article() {
       </p>
       <p>
         <strong>EKS Auto Mode</strong> manages the nodes for you and adds a management fee per instance on top of
-        the EC2 price. For a <code>t3.medium</code> in N. Virginia the Price List shows $0.00499 an hour, about
-        $3.64 a month per node. You are paying AWS to do node upgrades and scaling you would otherwise do
-        yourself.
+        the EC2 price, billed per second with a one-minute minimum like EC2 itself. The fee depends on the instance
+        type; in every example on the pricing page it is 12% of the instance&rsquo;s on-demand price. For a{" "}
+        <code>t3.medium</code> in N. Virginia the Price List shows $0.00499 an hour, about $3.64 a month per node.
+        You are paying AWS to do node upgrades and scaling you would otherwise do yourself.
+      </p>
+      <p>
+        Fargate is also billed per second with a one-minute minimum, from when the image starts downloading until
+        the pod stops. <strong>Hybrid Nodes</strong>, for running pods on your own servers joined to an EKS
+        cluster, are charged per vCPU-hour from $0.020, with each node counted at no more than 32 vCPUs.
+      </p>
+
+      <H2 id="eks-anywhere">EKS Anywhere pricing</H2>
+      <p>
+        EKS Anywhere runs Kubernetes on your own hardware, in a data centre or at the edge, with no cluster in AWS.
+        The software is open source and free to use. What costs money is the optional{" "}
+        <A href="https://aws.amazon.com/eks/eks-anywhere/pricing/">Enterprise Subscription</A>, which adds AWS
+        support, curated add-on packages and extended Kubernetes version support:
+      </p>
+      <ul>
+        <li>
+          <strong>1-year term:</strong> $24,000 per cluster, billed $2,000 a month.
+        </li>
+        <li>
+          <strong>3-year term:</strong> $18,000 per cluster per year, billed $1,500 a month.
+        </li>
+      </ul>
+      <p>
+        The price is per cluster, whatever its size, and buying a subscription also requires an AWS Enterprise
+        Support or Enterprise On-Ramp plan, which is priced separately. Your hardware and its running costs are on
+        top.
+      </p>
+
+      <H2 id="why-expensive">Why EKS feels expensive</H2>
+      <p>Because most of a small cluster&rsquo;s bill is fixed, and none of it is the application:</p>
+      <ul>
+        <li>The cluster fee is the same $73.00 a month for two nodes or two hundred.</li>
+        <li>
+          Private nodes need a NAT gateway, which is billed by the hour and again for every GB that passes through
+          it.
+        </li>
+        <li>Every public IPv4 address is billed, including the ones on AWS&rsquo;s own load balancers.</li>
+        <li>An old Kubernetes version silently moves the cluster fee from $73.00 to $438.00 a month.</li>
+      </ul>
+      <p>
+        Spread over many nodes and teams these fixed costs become small. For one small service they dominate,
+        which is the case the section below on whether you need EKS yet is about.
       </p>
 
       <H2 id="cutting-it">Ways to cut it</H2>
