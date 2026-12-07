@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import CidrCalculator from "@/components/tools/CidrCalculator";
 import { site } from "@/lib/site";
 
-const title = "CIDR Subnet Calculator, with AWS Usable Addresses";
+const title = "AWS Subnet Calculator (CIDR): IP Range, Mask and Usable IPs";
 const description =
-  "Free CIDR calculator: enter an IPv4 block to get the network range, subnet mask and usable hosts, split it into equal subnets, and see how many addresses AWS leaves you.";
+  "Free CIDR and AWS VPC subnet calculator: enter a block like 10.0.0.0/16 to get the first and last IP, subnet mask and usable hosts (AWS reserves 5 per subnet), then split it into equal subnets. No sign-up.";
 const path = "/tools/cidr-subnet-calculator";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function CidrPage() {
   return (
     <ToolShell
       slug="cidr-subnet-calculator"
-      lead="Enter an IPv4 block to see its range, mask and usable addresses, then split it into equal subnets for a VPC."
+      lead="Enter an IPv4 CIDR block, such as 10.0.0.0/16, to see its IP range, subnet mask and usable addresses, including how many AWS leaves you in a VPC subnet, then split it into equal subnets."
       description={description}
       notesHeading="Reading CIDR notation"
       notes={[
