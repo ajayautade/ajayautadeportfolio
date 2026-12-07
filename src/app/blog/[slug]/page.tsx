@@ -74,6 +74,13 @@ export default async function BlogPostPage({ params }: Params) {
     dateModified: lastModified(post),
     inLanguage: "en",
     keywords: post.tags.join(", "),
+    articleSection: post.tags[0],
+    timeRequired: `PT${post.readingMinutes}M`,
+    url: absoluteUrl(path),
+    isPartOf: { "@type": "Blog", "@id": `${absoluteUrl("/blog")}#blog`, name: "Engineering Journal", url: absoluteUrl("/blog") },
+    ...(project
+      ? { about: { "@type": "SoftwareSourceCode", name: project.title, url: absoluteUrl(`/projects/${project.slug}`), codeRepository: project.repoUrl } }
+      : {}),
     author: personRef,
     publisher: personRef,
     mainEntityOfPage: { "@type": "WebPage", "@id": absoluteUrl(path) },

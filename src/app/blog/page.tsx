@@ -8,7 +8,7 @@ import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BlogSearch from "@/components/blog/BlogSearch";
 import { postBodies } from "@/content/posts";
 import Link from "next/link";
-import { posts, tags } from "@/lib/posts";
+import { lastModified, posts, tags } from "@/lib/posts";
 import { absoluteUrl } from "@/lib/site";
 
 const title = "DevOps Blog: AWS, Docker, Kubernetes and CI/CD";
@@ -37,6 +37,7 @@ const blogLd = {
     headline: post.title,
     description: post.description,
     datePublished: post.date,
+    dateModified: lastModified(post),
     url: absoluteUrl(`/blog/${post.slug}`),
     author: personRef,
   })),
