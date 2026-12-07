@@ -156,7 +156,8 @@ export default function Article() {
         <p>
           AWS bills by the hour, and the VPC&apos;s NAT gateway and the EKS cluster cost money even when
           nothing runs on them. When you are trying a template out, <code>terraform destroy</code> is the
-          last step, not an optional one.
+          last step, not an optional one. To see what they cost before you apply, use the{" "}
+          <A href="/tools/aws-cost-estimator">EC2 pricing and EKS cost calculator</A>.
         </p>
       </Callout>
 

@@ -181,6 +181,13 @@ export default function Home() {
                   The infrastructure checkup asks twelve yes-or-no questions and gives you a list of what to fix
                   first. It runs in your browser and nothing is stored.
                 </p>
+                <p className="mt-2 max-w-2xl text-text-secondary">
+                  Pricing a new setup? The{" "}
+                  <Link href="/tools/aws-cost-estimator" className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                    EC2 pricing and EKS cost calculator
+                  </Link>{" "}
+                  shows the monthly bill line by line, NAT gateways and public IPs included.
+                </p>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link href="/tools/infrastructure-checkup" className="btn-primary">

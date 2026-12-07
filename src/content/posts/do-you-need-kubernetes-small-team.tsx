@@ -62,7 +62,7 @@ export default function Article() {
         control plane while its Kubernetes version is in standard support, which is {eksMonthly} a month before a
         single node runs. I price a small cluster line by line in{" "}
         <A href="/blog/eks-cluster-cost-per-month">What a small Amazon EKS cluster costs per month</A>, and the{" "}
-        <A href="/tools/aws-cost-estimator">cost estimator</A> lets you change the numbers.
+        <A href="/tools/aws-cost-estimator">EKS cost calculator</A> lets you change the numbers.
       </p>
       <p>The larger cost is attention. A cluster brings its own list of jobs:</p>
       <ul>

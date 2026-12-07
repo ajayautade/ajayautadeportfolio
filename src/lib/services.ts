@@ -22,11 +22,14 @@ export interface Service {
   postTags: string[];
   /** Slug of a public project that shows this kind of work. */
   relatedProject?: { slug: string; label: string };
+  /** Slugs of free tools (src/lib/tools.ts) that help with this kind of work, linked from the service page. */
+  freeTools?: string[];
 }
 
 export const services: Service[] = [
   {
     id: "aws-cloud-infrastructure",
+    freeTools: ["aws-cost-estimator", "cidr-subnet-calculator"],
     seoTitle: "AWS Infrastructure Setup: VPC, EC2, EKS and IAM in Terraform",
     seoDescription:
       "Freelance AWS infrastructure setup for startups and small teams: VPC design, EC2 or EKS, S3 and least-privilege IAM, built in Terraform in a repository you own.",
@@ -97,6 +100,7 @@ export const services: Service[] = [
   },
   {
     id: "docker-kubernetes",
+    freeTools: ["aws-cost-estimator", "kubernetes-resource-calculator"],
     seoTitle: "Docker and Kubernetes Consulting: Containerise and Deploy",
     seoDescription:
       "Freelance Docker and Kubernetes work: multi-stage Dockerfiles, Compose for local development, Kubernetes manifests or Helm charts, health probes and autoscaling.",
@@ -203,6 +207,7 @@ export const services: Service[] = [
   },
   {
     id: "cloud-optimization-reliability",
+    freeTools: ["aws-cost-estimator"],
     seoTitle: "AWS Cost and Reliability Review, with Backups",
     seoDescription:
       "A written review of an existing AWS setup: unused resources, weak points and missing backups, ordered by impact, with fixes implemented on request.",
