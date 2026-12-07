@@ -11,7 +11,7 @@ import { toolPath, tools } from "@/lib/tools";
 
 const title = "Free DevOps Tools: AWS, Kubernetes, Docker and CI/CD";
 const description =
-  "Free browser-based tools for cloud and DevOps work: an EC2 pricing and EKS cost calculator, IAM policy explainer, GitHub OIDC trust policy generator, Dockerfile checker, CIDR, cron and Kubernetes calculators, and an infrastructure checkup.";
+  "Free browser-based tools for cloud and DevOps work: Docker Compose to Kubernetes and Helm chart converters, an EC2 and EKS cost calculator, S3 bucket policy and Prometheus alert generators, an error budget calculator, IAM, Dockerfile and Kubernetes checkers, and more.";
 
 export const metadata: Metadata = {
   title,

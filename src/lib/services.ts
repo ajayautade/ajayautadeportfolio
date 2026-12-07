@@ -29,7 +29,7 @@ export interface Service {
 export const services: Service[] = [
   {
     id: "aws-cloud-infrastructure",
-    freeTools: ["aws-cost-estimator", "cidr-subnet-calculator"],
+    freeTools: ["aws-cost-estimator", "s3-bucket-policy-generator", "cidr-subnet-calculator"],
     seoTitle: "AWS Infrastructure Setup: VPC, EC2, EKS and IAM in Terraform",
     seoDescription:
       "Freelance AWS infrastructure setup for startups and small teams: VPC design, EC2 or EKS, S3 and least-privilege IAM, built in Terraform in a repository you own.",
@@ -65,6 +65,7 @@ export const services: Service[] = [
   },
   {
     id: "ci-cd-automation",
+    freeTools: ["github-actions-workflow-checker", "github-oidc-trust-policy"],
     seoTitle: "CI/CD Pipeline Setup with GitHub Actions and Jenkins",
     seoDescription:
       "Freelance CI/CD pipeline setup: build, test, image scanning and automated deployment with GitHub Actions, Jenkins and Argo CD, using short-lived cloud credentials.",
@@ -100,7 +101,7 @@ export const services: Service[] = [
   },
   {
     id: "docker-kubernetes",
-    freeTools: ["aws-cost-estimator", "kubernetes-resource-calculator"],
+    freeTools: ["docker-compose-to-kubernetes", "kubernetes-yaml-to-helm-chart", "kubernetes-resource-calculator", "aws-cost-estimator"],
     seoTitle: "Docker and Kubernetes Consulting: Containerise and Deploy",
     seoDescription:
       "Freelance Docker and Kubernetes work: multi-stage Dockerfiles, Compose for local development, Kubernetes manifests or Helm charts, health probes and autoscaling.",
@@ -137,6 +138,7 @@ export const services: Service[] = [
   },
   {
     id: "infrastructure-as-code",
+    freeTools: ["terraform-plan-explainer", "iam-policy-explainer", "s3-bucket-policy-generator"],
     seoTitle: "Terraform and Ansible Consulting: Infrastructure as Code",
     seoDescription:
       "Freelance Terraform and Ansible work: modules, remote state, plans in CI, server configuration playbooks, and bringing hand-made resources under code.",
@@ -172,6 +174,7 @@ export const services: Service[] = [
   },
   {
     id: "monitoring-observability",
+    freeTools: ["prometheus-alert-rule-builder", "uptime-error-budget-calculator"],
     seoTitle: "Prometheus and Grafana Setup: Monitoring and Alerting",
     seoDescription:
       "Freelance monitoring setup with Prometheus, Grafana and Alertmanager: application metrics, one dashboard per service, and alert rules stored as code.",
@@ -207,7 +210,7 @@ export const services: Service[] = [
   },
   {
     id: "cloud-optimization-reliability",
-    freeTools: ["aws-cost-estimator"],
+    freeTools: ["aws-cost-estimator", "uptime-error-budget-calculator"],
     seoTitle: "AWS Cost and Reliability Review, with Backups",
     seoDescription:
       "A written review of an existing AWS setup: unused resources, weak points and missing backups, ordered by impact, with fixes implemented on request.",
