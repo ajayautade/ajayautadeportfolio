@@ -1,0 +1,425 @@
+import { describe, expect, it } from "vitest";
+import { convertCompose, cpuQuantity, dnsName, durationSeconds, looksSecret, memoryQuantity, shellSplit, type ConvertResult } from "./compose-k8s";
+import { parsePlainDocuments, isMap, type Plain, type PlainMap } from "./yaml";
+
+function ok(text: string, opts?: Parameters<typeof convertCompose>[1]): ConvertResult {
+  const r = convertCompose(text, opts);
+  if ("error" in r) throw new Error(r.error);
+  return r;
+}
+
+/** The generated YAML, parsed back, so tests check structure rather than formatting. */
+function docs(r: ConvertResult): PlainMap[] {
+  const p = parsePlainDocuments(r.yaml);
+  if ("error" in p) throw new Error(p.error);
+  return p.docs.filter(isMap);
+}
+
+const find = (r: ConvertResult, kind: string, name: string) => {
+  const d = docs(r).find((x) => x.kind === kind && isMap(x.metadata) && x.metadata.name === name);
+  if (!d) throw new Error(`${kind}/${name} not generated`);
+  return d;
+};
+
+const get = (v: Plain | undefined, ...path: (string | number)[]): Plain | undefined => {
+  let cur: Plain | undefined = v;
+  for (const p of path) {
+    if (typeof p === "number") cur = Array.isArray(cur) ? cur[p] : undefined;
+    else cur = isMap(cur) ? cur[p] : undefined;
+  }
+  return cur;
+};
+
+const container = (r: ConvertResult, name: string) => get(find(r, "Deployment", name), "spec", "template", "spec", "containers", 0) as PlainMap;
+
+const CHAT = `version: '3.8'
+services:
+  mongodb:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=mongoadmin
+      - MONGO_INITDB_ROOT_PASSWORD=secret
+    ports:
+      - "27017:27017"
+    networks:
+      - chat
+
+  backend:
+    build: ./backend
+    container_name: chat_backend
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongoadmin:secret@mongodb:27017/db?authSource=admin
+      JWT_SECRET: abc123
+      PORT: "5001"
+    depends_on:
+      - mongodb
+    networks:
+      - chat
+
+  frontend:
+    image: myorg/chat-frontend:1.2.0
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
+
+networks:
+  chat:
+    driver: bridge
+
+volumes:
+  mongo-data:
+`;
+
+const NOTES = `services:
+  nginx:
+    build: ./nginx
+    ports:
+      - "80:80"
+    depends_on:
+      django_app:
+        condition: service_healthy
+  django_app:
+    build:
+      context: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    command: sh -c "python manage.py migrate --noinput && gunicorn notesapp.wsgi --bind 0.0.0.0:8000"
+    env_file:
+      - ".env"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/admin || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=test_db
+    volumes:
+      - ./data/mysql/db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      start_period: 1m
+`;
+
+describe("helpers", () => {
+  it("makes DNS-1123 names", () => {
+    expect(dnsName("django_app")).toBe("django-app");
+    expect(dnsName("My.Service")).toBe("my-service");
+    expect(dnsName("--x--")).toBe("x");
+    expect(dnsName("___")).toBe("app");
+    expect(dnsName("a".repeat(80))).toHaveLength(63);
+  });
+
+  it("splits commands like a shell", () => {
+    expect(shellSplit(`sh -c "python manage.py migrate && gunicorn app"`)).toEqual(["sh", "-c", "python manage.py migrate && gunicorn app"]);
+    expect(shellSplit(`echo 'a b' c\\ d ""`)).toEqual(["echo", "a b", "c d", ""]);
+    expect(shellSplit("  npm   start ")).toEqual(["npm", "start"]);
+  });
+
+  it("reads Compose durations", () => {
+    expect(durationSeconds("10s")).toBe(10);
+    expect(durationSeconds("1m30s")).toBe(90);
+    expect(durationSeconds("500ms")).toBe(1);
+    expect(durationSeconds("2h")).toBe(7200);
+    expect(durationSeconds("30")).toBe(30);
+    expect(durationSeconds("soon")).toBeUndefined();
+    expect(durationSeconds(undefined)).toBeUndefined();
+  });
+
+  it("converts CPU and memory", () => {
+    expect(cpuQuantity("0.5")).toBe("500m");
+    expect(cpuQuantity("2")).toBe("2");
+    expect(cpuQuantity("0.25")).toBe("250m");
+    expect(cpuQuantity("x")).toBeUndefined();
+    expect(memoryQuantity("512M")).toBe("512Mi");
+    expect(memoryQuantity("1g")).toBe("1Gi");
+    expect(memoryQuantity("1gb")).toBe("1Gi");
+    expect(memoryQuantity("64k")).toBe("64Ki");
+    expect(memoryQuantity("1048576")).toBe("1048576");
+    expect(memoryQuantity("lots")).toBeUndefined();
+  });
+
+  it("spots secret-looking variables", () => {
+    for (const [k, v] of [["DB_PASSWORD", "x"], ["JWT_SECRET", "x"], ["API_KEY", "x"], ["GITHUB_TOKEN", "x"], ["DB_PASS", "x"], ["MONGODB_URI", "mongodb://u:p@h/db"]])
+      expect(looksSecret(k, v), k).toBe(true);
+    for (const [k, v] of [["NODE_ENV", "production"], ["PORT", "5001"], ["PASSENGER_COUNT", "3"], ["DB_HOST", "db"], ["URL", "https://example.com"]])
+      expect(looksSecret(k, v), k).toBe(false);
+  });
+});
+
+describe("convertCompose: errors", () => {
+  it("rejects empty input, non-Compose YAML and broken YAML", () => {
+    expect(convertCompose("")).toHaveProperty("error");
+    expect(convertCompose("- a\n- b\n")).toHaveProperty("error");
+    expect(convertCompose("version: '3'\n")).toHaveProperty("error");
+    expect(convertCompose("services:\n\tweb:\n\t\timage: x\n")).toHaveProperty("error");
+  });
+});
+
+describe("convertCompose: the chat app", () => {
+  const r = ok(CHAT);
+
+  it("creates a Deployment for each service and Services for those with ports", () => {
+    expect(r.resources).toEqual([
+      { kind: "Secret", name: "mongodb-secrets" },
+      { kind: "Secret", name: "backend-secrets" },
+      { kind: "PersistentVolumeClaim", name: "mongo-data" },
+      { kind: "Deployment", name: "mongodb" },
+      { kind: "Service", name: "mongodb" },
+      { kind: "Deployment", name: "backend" },
+      { kind: "Deployment", name: "frontend" },
+      { kind: "Service", name: "frontend" },
+    ]);
+  });
+
+  it("keeps Service names equal to Compose names so URLs like mongodb:27017 still resolve", () => {
+    const svc = find(r, "Service", "mongodb");
+    expect(get(svc, "spec", "ports")).toEqual([{ port: "27017", targetPort: "27017" }]);
+    expect(get(svc, "spec", "selector")).toEqual({ app: "mongodb" });
+    expect(get(svc, "spec", "type")).toBeUndefined();
+  });
+
+  it("writes ports as numbers and env values as strings", () => {
+    expect(r.yaml).toContain("containerPort: 27017\n");
+    expect(r.yaml).toContain('value: "5001"');
+    expect(r.yaml).not.toMatch(/value: 5001\b/);
+  });
+
+  it("moves passwords, secrets and credential URLs into a Secret", () => {
+    const secret = find(r, "Secret", "backend-secrets");
+    expect(get(secret, "stringData")).toEqual({ MONGODB_URI: "mongodb://mongoadmin:secret@mongodb:27017/db?authSource=admin", JWT_SECRET: "abc123" });
+    const env = container(r, "backend").env as PlainMap[];
+    expect(env).toContainEqual({ name: "NODE_ENV", value: "production" });
+    expect(env).toContainEqual({ name: "JWT_SECRET", valueFrom: { secretKeyRef: { name: "backend-secrets", key: "JWT_SECRET" } } });
+    expect(get(find(r, "Secret", "mongodb-secrets"), "stringData")).toEqual({ MONGO_INITDB_ROOT_PASSWORD: "secret" });
+    expect(container(r, "mongodb").env).toContainEqual({ name: "MONGO_INITDB_ROOT_USERNAME", value: "mongoadmin" });
+    expect(r.warnings.some((w) => w.service === "backend" && /Don't commit/.test(w.detail))).toBe(true);
+  });
+
+  it("turns named volumes into claims and uses the Recreate strategy", () => {
+    expect(get(find(r, "PersistentVolumeClaim", "mongo-data"), "spec", "accessModes")).toEqual(["ReadWriteOnce"]);
+    const dep = find(r, "Deployment", "mongodb");
+    expect(get(dep, "spec", "strategy", "type")).toBe("Recreate");
+    expect(get(dep, "spec", "template", "spec", "volumes")).toEqual([{ name: "mongo-data", persistentVolumeClaim: { claimName: "mongo-data" } }]);
+    expect(container(r, "mongodb").volumeMounts).toEqual([{ name: "mongo-data", mountPath: "/data/db" }]);
+    expect(r.warnings.some((w) => /looks like a database/.test(w.detail))).toBe(true);
+    expect(r.warnings.some((w) => /placeholder/.test(w.detail) && /1Gi/.test(w.detail))).toBe(true);
+  });
+
+  it("uses a placeholder image for build-only services", () => {
+    expect(container(r, "backend").image).toBe("REGISTRY/backend:TAG");
+    expect(r.warnings.some((w) => w.service === "backend" && w.key === "image")).toBe(true);
+  });
+
+  it("lists what did not carry over", () => {
+    const keys = (svc: string) => r.notCarried.filter((n) => n.service === svc).map((n) => n.key);
+    expect(keys("backend")).toEqual(expect.arrayContaining(["build", "container_name", "depends_on", "networks"]));
+    expect(keys("frontend")).toEqual(expect.arrayContaining(["depends_on", "restart"]));
+    expect(r.notCarried.find((n) => n.service === "frontend" && n.key === "depends_on")?.detail).toMatch(/^Waits for backend\./);
+  });
+
+  it("asks for resources when none are set", () => {
+    expect(r.warnings.filter((w) => w.key === "resources")).toHaveLength(3);
+  });
+});
+
+describe("convertCompose: the notes app", () => {
+  const r = ok(NOTES);
+
+  it("renames services to DNS-safe names and says so", () => {
+    expect(r.services.map((s) => s.name)).toEqual(["nginx", "django-app", "db"]);
+    expect(r.warnings.some((w) => w.service === "django_app" && w.key === "name")).toBe(true);
+  });
+
+  it("maps command to args, split like a shell", () => {
+    expect(container(r, "django-app").args).toEqual(["sh", "-c", "python manage.py migrate --noinput && gunicorn notesapp.wsgi --bind 0.0.0.0:8000"]);
+    expect(container(r, "django-app").command).toBeUndefined();
+  });
+
+  it("turns a curl healthcheck into an httpGet readiness probe with the timings", () => {
+    expect(container(r, "django-app").readinessProbe).toEqual({
+      httpGet: { path: "/admin", port: "8000" },
+      initialDelaySeconds: "30",
+      periodSeconds: "10",
+      timeoutSeconds: "5",
+      failureThreshold: "5",
+    });
+  });
+
+  it("turns other healthchecks into exec probes", () => {
+    expect(container(r, "db").readinessProbe).toEqual({
+      exec: { command: ["mysqladmin", "ping", "-h", "localhost"] },
+      initialDelaySeconds: "60",
+      periodSeconds: "10",
+    });
+  });
+
+  it("flags env_file, bind mounts, host-bound ports and untagged images", () => {
+    const find = (svc: string, key: string) => r.notCarried.find((n) => n.service === svc && n.key === key);
+    expect(find("django_app", "env_file")?.detail).toMatch(/\.env/);
+    expect(find("django_app", "env_file")?.detail).toMatch(/--from-env-file=\.env/);
+    expect(find("db", "volumes")?.detail).toMatch(/bind mount \.\/data\/mysql\/db/);
+    expect(find("django_app", "ports")?.detail).toMatch(/127\.0\.0\.1/);
+    expect(r.warnings.some((w) => w.service === "db" && /no tag/.test(w.detail))).toBe(true);
+    expect(container(r, "db").volumeMounts).toBeUndefined();
+  });
+
+  it("handles depends_on written as a map with conditions", () => {
+    expect(r.notCarried.find((n) => n.service === "nginx" && n.key === "depends_on")?.detail).toMatch(/^Waits for django_app\./);
+  });
+
+  it("keeps the db internal: no port means no Service", () => {
+    expect(r.resources.some((x) => x.kind === "Service" && x.name === "db")).toBe(false);
+  });
+});
+
+describe("convertCompose: details", () => {
+  it("adds a namespace to every object and a Namespace first", () => {
+    const r = ok("services:\n  web:\n    image: nginx:1.27\n    ports: ['8080:80']\n", { namespace: "My App" });
+    const all = docs(r);
+    expect(all[0]).toEqual({ apiVersion: "v1", kind: "Namespace", metadata: { name: "my-app" } });
+    for (const d of all.slice(1)) expect(get(d, "metadata", "namespace")).toBe("my-app");
+  });
+
+  it("uses the chosen Service type only for published ports", () => {
+    const text = "services:\n  web:\n    image: nginx:1.27\n    ports: ['8080:80']\n  api:\n    image: api:1\n    expose: ['3000']\n";
+    const lb = ok(text, { exposure: "LoadBalancer" });
+    expect(get(find(lb, "Service", "web"), "spec", "type")).toBe("LoadBalancer");
+    expect(get(find(lb, "Service", "api"), "spec", "type")).toBeUndefined();
+    expect(lb.warnings.some((w) => /billed separately/.test(w.detail))).toBe(true);
+    const np = ok(text, { exposure: "NodePort" });
+    expect(get(find(np, "Service", "web"), "spec", "type")).toBe("NodePort");
+    expect(np.notCarried.some((n) => /host port 8080/.test(n.detail))).toBe(true);
+  });
+
+  it("reads long-syntax and UDP ports, skips ranges and names multiple ports", () => {
+    const r = ok(`services:
+  dns:
+    image: coredns/coredns:1.11.1
+    ports:
+      - target: 53
+        published: "53"
+        protocol: udp
+      - "9153:9153"
+      - "6000-6005:6000-6005"
+`);
+    expect(get(find(r, "Service", "dns"), "spec", "ports")).toEqual([
+      { name: "udp-53", port: "53", targetPort: "53", protocol: "UDP" },
+      { name: "tcp-9153", port: "9153", targetPort: "9153" },
+    ]);
+    expect(r.notCarried.some((n) => /port range/.test(n.detail))).toBe(true);
+  });
+
+  it("maps entrypoint to command, list commands, workdir, user and resources", () => {
+    const r = ok(`services:
+  worker:
+    image: python:3.12-slim
+    entrypoint: ["python", "-u"]
+    command: ["worker.py", "--queue", "default"]
+    working_dir: /app
+    user: "1000:1000"
+    stop_grace_period: 1m
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+`);
+    const c = container(r, "worker");
+    expect(c.command).toEqual(["python", "-u"]);
+    expect(c.args).toEqual(["worker.py", "--queue", "default"]);
+    expect(c.workingDir).toBe("/app");
+    expect(c.securityContext).toEqual({ runAsUser: "1000", runAsGroup: "1000" });
+    expect(c.resources).toEqual({ requests: { cpu: "250m", memory: "256Mi" }, limits: { cpu: "500m", memory: "512Mi" } });
+    const dep = find(r, "Deployment", "worker");
+    expect(get(dep, "spec", "replicas")).toBe("3");
+    expect(get(dep, "spec", "template", "spec", "terminationGracePeriodSeconds")).toBe("60");
+    expect(r.warnings.some((w) => w.key === "resources")).toBe(false);
+  });
+
+  it("handles anonymous, tmpfs, read-only and long-syntax volumes, and shared claims", () => {
+    const r = ok(`services:
+  app:
+    image: app:1
+    volumes:
+      - /cache
+      - shared:/srv/shared:ro
+      - type: tmpfs
+        target: /run
+      - type: bind
+        source: ./config.yml
+        target: /etc/app/config.yml
+        read_only: true
+  other:
+    image: other:1
+    volumes:
+      - type: volume
+        source: shared
+        target: /data
+volumes:
+  shared:
+`);
+    expect(container(r, "app").volumeMounts).toEqual([
+      { name: "scratch-1", mountPath: "/cache" },
+      { name: "shared", mountPath: "/srv/shared", readOnly: "true" },
+      { name: "tmp-2", mountPath: "/run" },
+    ]);
+    expect(get(find(r, "Deployment", "app"), "spec", "template", "spec", "volumes")).toEqual([
+      { name: "scratch-1", emptyDir: {} },
+      { name: "shared", persistentVolumeClaim: { claimName: "shared" } },
+      { name: "tmp-2", emptyDir: { medium: "Memory" } },
+    ]);
+    expect(r.resources.filter((x) => x.kind === "PersistentVolumeClaim")).toHaveLength(1);
+    expect(r.warnings.some((w) => /shared by app and other/.test(w.detail))).toBe(true);
+    expect(r.notCarried.some((n) => n.service === "app" && /bind mount \.\/config\.yml/.test(n.detail))).toBe(true);
+    expect(r.notCarried.some((n) => /anonymous volume/.test(n.detail))).toBe(true);
+  });
+
+  it("notes environment values Compose would fill in", () => {
+    const r = ok("services:\n  web:\n    image: web:1\n    environment:\n      - FROM_SHELL\n      - URL=${BASE_URL}/api\n");
+    expect(r.notCarried.some((n) => /FROM_SHELL has no value/.test(n.detail))).toBe(true);
+    expect(r.warnings.some((w) => /variable substitution/.test(w.detail))).toBe(true);
+    expect(container(r, "web").env).toEqual([{ name: "URL", value: "${BASE_URL}/api" }]);
+  });
+
+  it("notes disabled healthchecks, restart: no and unknown keys", () => {
+    const r = ok(`services:
+  job:
+    image: job:1
+    restart: "no"
+    healthcheck:
+      disable: true
+    platform: linux/amd64
+    cap_add: [NET_ADMIN]
+secrets:
+  db_password:
+    file: ./db_password.txt
+`);
+    const keys = r.notCarried.map((n) => n.key);
+    expect(keys).toEqual(expect.arrayContaining(["restart", "healthcheck", "platform", "cap_add", "secrets"]));
+    expect(r.notCarried.find((n) => n.key === "restart")?.detail).toMatch(/Job/);
+    expect(container(r, "job").readinessProbe).toBeUndefined();
+  });
+
+  it("produces YAML that parses back into the same number of documents", () => {
+    const r = ok(CHAT, { namespace: "chat" });
+    expect(docs(r)).toHaveLength(r.resources.length);
+    expect(r.yaml.split("\n---\n")).toHaveLength(r.resources.length);
+  });
+});
