@@ -8,7 +8,7 @@ export const meta: PostMeta = {
   title: "Predictive autoscaling on Kubernetes: the control loop behind the forecast",
   description:
     "A forecast is only half of a predictive autoscaler. This is the other half from K8s PredictScale: turning a prediction into replicas, the guard rails around it, the RBAC it needs, and two bugs I'd fix.",
-  date: "2026-11-22",
+  date: "2026-11-21",
   tags: ["Kubernetes", "Autoscaling", "Python", "MLOps"],
   readingMinutes: 7,
   service: "docker-kubernetes",

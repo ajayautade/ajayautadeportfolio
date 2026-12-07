@@ -61,6 +61,15 @@ describe("posts: metadata", () => {
     }
   });
 
+  it("gives every post its own publication date", () => {
+    expect(dupes(posts.map((p) => p.date))).toEqual([]);
+  });
+
+  it("never dates a post in the future", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const p of posts) expect(p.date <= today, `${p.slug} is dated ${p.date}`).toBe(true);
+  });
+
   it("is sorted newest first", () => {
     for (let i = 1; i < posts.length; i++) expect(posts[i - 1].date >= posts[i].date).toBe(true);
   });

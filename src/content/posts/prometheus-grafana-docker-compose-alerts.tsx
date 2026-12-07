@@ -8,7 +8,7 @@ export const meta: PostMeta = {
   title: "Prometheus and Grafana with Docker Compose, and the alerts that could never fire",
   description:
     "A five-container monitoring stack for an nginx app: Prometheus, Grafana, Alertmanager and two exporters. Plus how to check that an alert rule can actually fire.",
-  date: "2026-11-15",
+  date: "2026-11-16",
   tags: ["Prometheus", "Grafana", "Monitoring", "Docker"],
   readingMinutes: 8,
   service: "monitoring-observability",

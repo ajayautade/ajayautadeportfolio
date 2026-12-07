@@ -20,7 +20,7 @@ export const meta: PostMeta = {
   title: "ECS or EKS for a small team: operations, cost and skills",
   description:
     "Amazon ECS and EKS both run containers on AWS. How they differ in day-to-day operations, cost structure and the skills your team needs, and when I would pick each one.",
-  date: "2026-11-30",
+  date: "2026-11-26",
   tags: ["AWS", "ECS", "EKS", "Kubernetes", "Comparison"],
   readingMinutes: 6,
   service: "aws-cloud-infrastructure",

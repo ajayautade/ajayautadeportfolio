@@ -8,7 +8,7 @@ export const meta: PostMeta = {
   title: "Deploying to ECS Fargate from GitHub Actions, and keeping Terraform out of the way",
   description:
     "A FastAPI service on ECS Fargate behind an ALB: Terraform builds the platform, GitHub Actions ships each commit. How the pieces fit, and the three settings that cause drift, downtime and stuck deploys.",
-  date: "2026-11-22",
+  date: "2026-11-23",
   tags: ["AWS", "ECS", "Terraform", "GitHub Actions", "CI/CD"],
   readingMinutes: 7,
   service: "ci-cd-automation",

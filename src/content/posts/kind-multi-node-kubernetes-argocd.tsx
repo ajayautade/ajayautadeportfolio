@@ -8,7 +8,7 @@ export const meta: PostMeta = {
   title: "A three-node Kubernetes cluster on one machine with kind, Argo CD and Prometheus",
   description:
     "Set up a multi-node Kubernetes cluster with kind on a single EC2 instance or laptop, deploy a five-service app, then add Argo CD and the kube-prometheus-stack.",
-  date: "2026-11-15",
+  date: "2026-11-17",
   tags: ["Kubernetes", "kind", "Argo CD", "GitOps", "Prometheus"],
   readingMinutes: 7,
   service: "docker-kubernetes",
