@@ -44,7 +44,7 @@ export default function Article() {
         <A href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</A> and{" "}
         <A href="https://aws.amazon.com/vpc/pricing/">VPC</A> pricing pages before relying on any figure here.
         To price your own setup, change the numbers in the{" "}
-        <A href="/tools/aws-cost-estimator">EKS and EC2 cost estimator</A>, which uses the same unit prices.
+        <A href="/tools/aws-cost-estimator">EC2 pricing and EKS cost calculator</A>, which uses the same unit prices.
       </p>
 
       <H2 id="the-setup">The setup being priced</H2>

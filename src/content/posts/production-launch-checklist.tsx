@@ -174,7 +174,7 @@ export default function Article() {
       <p>
         A launch often adds resources quickly, and some of them are temporary. The{" "}
         <A href="/blog/eks-cluster-cost-per-month">EKS cost article</A> shows how quickly fixed charges add up on a
-        small setup, and the <A href="/tools/aws-cost-estimator">cost estimator</A> lets you price your own before
+        small setup, and the <A href="/tools/aws-cost-estimator">EC2 and EKS cost calculator</A> lets you price your own before
         you create it.
       </p>
 

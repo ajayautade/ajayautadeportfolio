@@ -13,6 +13,7 @@ import { currency, formatInr, formatRupees, priceForService } from "@/lib/pricin
 import { getProject } from "@/lib/projects";
 import { getService, process, services } from "@/lib/services";
 import { absoluteUrl } from "@/lib/site";
+import { getTool, toolPath } from "@/lib/tools";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -62,6 +63,11 @@ export default async function ServicePage({ params }: Params) {
   const project = service.relatedProject ? getProject(service.relatedProject.slug) : undefined;
   const articles = posts.filter((post) => post.tags.some((tag) => service.postTags.includes(tag))).slice(0, 3);
   const others = services.filter((other) => other.id !== service.id);
+  const freeTools = (service.freeTools ?? []).map((slug) => {
+    const tool = getTool(slug);
+    if (!tool) throw new Error(`Service ${service.id} names an unknown tool: ${slug}`);
+    return tool;
+  });
   const contactHref = `/contact?topic=${encodeURIComponent("Pricing or a quote")}&summary=${encodeURIComponent(
     `I'd like to ask about: ${service.title}.\n\n`,
   )}`;
@@ -132,6 +138,24 @@ export default async function ServicePage({ params }: Params) {
                     All prices
                   </Link>
                 </p>
+              </div>
+            )}
+            {freeTools.length > 0 && (
+              <div className="sm:col-span-2">
+                <h2 className="type-eyebrow text-text-tertiary">Free tools for this</h2>
+                <ul className="mt-4 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+                  {freeTools.map((tool) => (
+                    <li key={tool.slug} className="border-t border-border pt-4">
+                      <Link
+                        href={toolPath(tool.slug)}
+                        className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
+                      >
+                        {tool.title}
+                      </Link>
+                      <p className="mt-1 text-text-secondary text-pretty">{tool.summary}</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

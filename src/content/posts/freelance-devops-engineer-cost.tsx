@@ -89,7 +89,7 @@ export default function Article() {
         <p>
           Your cloud bill. Everything I build runs in your account and is billed to you by AWS or whoever your
           provider is. A good scope says roughly what the new resources will cost to run, and the{" "}
-          <A href="/tools/aws-cost-estimator">cost estimator</A> can help you check.
+          <A href="/tools/aws-cost-estimator">EC2 pricing calculator</A> can help you check.
         </p>
       </Callout>
 

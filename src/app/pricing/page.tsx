@@ -181,6 +181,14 @@ export default function PricingPage() {
                 </div>
               </li>
             </ul>
+            <p className="mt-8 max-w-3xl text-text-secondary text-pretty">
+              These are my fees. Your AWS bill is separate: to see what the infrastructure itself would cost each
+              month, try the{" "}
+              <Link href="/tools/aws-cost-estimator" className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                EC2 pricing and EKS cost calculator
+              </Link>
+              .
+            </p>
           </div>
         </section>
 

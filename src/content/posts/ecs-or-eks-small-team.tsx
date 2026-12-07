@@ -121,7 +121,7 @@ export default function Article() {
         The extended support row is the one to watch: a cluster left on an old version costs more for doing nothing
         differently. I break a whole small cluster down line by line in{" "}
         <A href="/blog/eks-cluster-cost-per-month">What a small Amazon EKS cluster costs per month</A>, and you can
-        price your own with the <A href="/tools/aws-cost-estimator">cost estimator</A>.
+        price your own with the <A href="/tools/aws-cost-estimator">EKS cost calculator</A>.
       </p>
       <Callout title="The cost that is not on the bill">
         <p>
