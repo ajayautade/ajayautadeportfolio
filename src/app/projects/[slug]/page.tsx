@@ -11,6 +11,8 @@ import JsonLd, { personRef } from "@/components/site/JsonLd";
 import FlowDiagram from "@/components/projects/FlowDiagram";
 import { absoluteUrl, site } from "@/lib/site";
 import { getProject, projects } from "@/lib/projects";
+import { posts } from "@/lib/posts";
+import { formatPostDate } from "@/components/blog/date";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -65,6 +67,7 @@ export default async function ProjectPage({ params }: Params) {
   const previous = projects[index - 1];
   const next = projects[index + 1];
   const path = `/projects/${project.slug}`;
+  const articles = posts.filter((post) => post.project === project.slug);
 
   const sections = [
     { id: "overview", label: "Overview" },
@@ -74,6 +77,7 @@ export default async function ProjectPage({ params }: Params) {
     { id: "decisions", label: "Infrastructure decisions" },
     { id: "build", label: "How it was built" },
     ...(project.challenges ? [{ id: "challenges", label: "Challenges and fixes" }] : []),
+    ...(articles.length ? [{ id: "articles", label: "Articles" }] : []),
     { id: "links", label: "Links" },
   ];
 
@@ -221,6 +225,25 @@ export default async function ProjectPage({ params }: Params) {
                 </Section>
               )}
 
+              {articles.length > 0 && (
+                <Section id="articles" title="Written up on the blog">
+                  <ul className="space-y-5">
+                    {articles.map((post) => (
+                      <li key={post.slug}>
+                        <Link href={`/blog/${post.slug}`} className={`${linkClass} type-body-lg`}>
+                          {post.title}
+                        </Link>
+                        <p className="mt-1 text-sm text-text-tertiary">
+                          <time dateTime={post.date}>{formatPostDate(post.date)}</time>
+                          <span aria-hidden="true"> · </span>
+                          {post.readingMinutes} min read
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
+
               <Section id="links" title="Links">
                 <ul className="space-y-3 type-body-lg">
                   <li>
@@ -314,6 +337,9 @@ export default async function ProjectPage({ params }: Params) {
           programmingLanguage: project.languages,
           keywords: project.stack.join(", "),
           author: personRef,
+          ...(articles.length
+            ? { subjectOf: articles.map((post) => ({ "@type": "BlogPosting", headline: post.title, url: absoluteUrl(`/blog/${post.slug}`) })) }
+            : {}),
         }}
       />
     </>
