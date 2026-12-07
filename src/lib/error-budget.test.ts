@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import {
+  allowedDowntime,
+  allowedSeconds,
+  budgetConsumed,
+  budgetStatus,
+  combinedAvailability,
+  formatDuration,
+  formatPercent,
+  monthlyDowntime,
+  MONTH_VARIANTS,
+  nines,
+  parseTarget,
+  PERIODS,
+  TARGET_PRESETS,
+  withRedundancy,
+  type Target,
+} from "./error-budget";
+
+const t = (s: string): Target => {
+  const r = parseTarget(s);
+  if ("error" in r) throw new Error(r.error);
+  return r;
+};
+const period = (id: string) => PERIODS.find((p) => p.id === id)!.seconds;
+
+describe("parseTarget", () => {
+  it("reads plain numbers and percentages", () => {
+    expect(t("99.9").percent).toBe(99.9);
+    expect(t(" 99.95 % ").percent).toBe(99.95);
+    expect(t("99.999%").num).toBe(1);
+    expect(t("99.999%").den).toBe(100_000);
+    expect(t("99").unavailable).toBe(0.01);
+  });
+
+  it("accepts 100% with no downtime at all", () => {
+    const full = t("100");
+    expect(full.num).toBe(0);
+    expect(allowedSeconds(full, period("year"))).toBe(0);
+    expect(nines(full)).toBeNull();
+  });
+
+  it("rejects what is not a usable target", () => {
+    for (const bad of ["", "abc", "0", "0.000", "100.1", "101", "-5", "99.9.9", "1e2", "99.1234567"]) {
+      expect(parseTarget(bad), bad).toHaveProperty("error");
+    }
+  });
+
+  it("parses every preset", () => {
+    for (const p of TARGET_PRESETS) expect(parseTarget(p)).not.toHaveProperty("error");
+  });
+});
+
+describe("allowed downtime", () => {
+  it("matches the well-known figures exactly", () => {
+    expect(allowedSeconds(t("99.9"), period("month"))).toBe(2592); // 43m 12s
+    expect(formatDuration(allowedSeconds(t("99.9"), period("month")))).toBe("43m 12s");
+    expect(allowedSeconds(t("99.99"), period("year"))).toBe(3153.6);
+    expect(formatDuration(allowedSeconds(t("99.99"), period("year")))).toBe("52m 33.6s");
+    expect(allowedSeconds(t("99.95"), period("week"))).toBe(302.4);
+    expect(formatDuration(allowedSeconds(t("99.95"), period("week")))).toBe("5m 2.4s");
+    expect(formatDuration(allowedSeconds(t("99.9"), period("year")))).toBe("8h 45m 36s");
+    expect(formatDuration(allowedSeconds(t("99"), period("year")))).toBe("3d 15h 36m");
+    expect(formatDuration(allowedSeconds(t("99.999"), period("day")))).toBe("864ms");
+    expect(formatDuration(allowedSeconds(t("99.999"), period("month")))).toBe("25.9s");
+    expect(formatDuration(allowedSeconds(t("99.9"), period("day")))).toBe("1m 26.4s");
+  });
+
+  it("matches the figures quoted in the page notes", () => {
+    expect(formatDuration(allowedSeconds(t("99.9"), period("week")))).toBe("10m 4.8s");
+    expect(formatDuration(allowedSeconds(t("99.99"), period("month")))).toBe("4m 19.2s");
+    expect(formatPercent(combinedAvailability([0, 1, 2].map(() => ({ name: "x", availability: 0.999, copies: 1 }))).combined)).toMatch(/^99\.70/);
+  });
+
+  it("uses a quarter of a 365-day year", () => {
+    expect(period("quarter")).toBe(91.25 * 86_400);
+    expect(allowedSeconds(t("99.9"), period("quarter"))).toBe(7884);
+  });
+
+  it("has no floating-point noise", () => {
+    for (const p of TARGET_PRESETS) {
+      for (const row of allowedDowntime(t(p), [...PERIODS, ...MONTH_VARIANTS])) {
+        expect(Number.isInteger(Math.round(row.allowed * 1000))).toBe(true);
+        expect(String(row.allowed)).toMatch(/^\d+(?:\.\d{1,3})?$/);
+      }
+    }
+    expect(allowedSeconds(t("99.95"), 28 * 86_400)).toBe(1209.6);
+  });
+
+  it("counts nines", () => {
+    expect(nines(t("99.9"))).toBe(3);
+    expect(nines(t("99.999"))).toBe(5);
+    expect(nines(t("99.95"))).toBe(3.3);
+    expect(nines(t("99"))).toBe(2);
+  });
+});
+
+describe("formatDuration", () => {
+  it("formats each range", () => {
+    expect(formatDuration(0)).toBe("0s");
+    expect(formatDuration(0.0004)).toBe("1ms");
+    expect(formatDuration(0.25)).toBe("250ms");
+    expect(formatDuration(1)).toBe("1s");
+    expect(formatDuration(59.96)).toBe("1m");
+    expect(formatDuration(60)).toBe("1m");
+    expect(formatDuration(3599.99)).toBe("1h");
+    expect(formatDuration(3600)).toBe("1h");
+    expect(formatDuration(3661)).toBe("1h 1m 1s");
+    expect(formatDuration(86_400)).toBe("1d");
+    expect(formatDuration(-120)).toBe("-2m");
+    expect(formatDuration(Infinity)).toBe("n/a");
+  });
+});
+
+describe("formatPercent", () => {
+  it("shows enough decimals to be meaningful", () => {
+    expect(formatPercent(0.999)).toBe("99.9%");
+    expect(formatPercent(0.99)).toBe("99%");
+    expect(formatPercent(0.999 * 0.999)).toBe("99.8001%");
+    expect(formatPercent(1 - 1e-7)).toBe("99.99999%");
+    expect(formatPercent(1)).toBe("100%");
+    expect(formatPercent(0)).toBe("0%");
+  });
+});
+
+describe("budgetStatus", () => {
+  it("reports budget used and remaining", () => {
+    const r = budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [10, 5.2] });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.budgetSeconds).toBe(2592);
+    expect(r.usedSeconds).toBeCloseTo(912, 9);
+    expect(r.usedFraction).toBeCloseTo(912 / 2592, 12);
+    expect(r.remainingSeconds).toBeCloseTo(1680, 9);
+    expect(r.burnRate).toBeUndefined();
+  });
+
+  it("goes negative once the budget is exceeded", () => {
+    const r = budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [60] });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.remainingSeconds).toBe(2592 - 3600);
+    expect(r.usedFraction).toBeGreaterThan(1);
+  });
+
+  it("computes burn rate from the time that has passed", () => {
+    // Half the budget used in a quarter of the window: burning at 2×, out of budget halfway through.
+    const r = budgetStatus({ target: t("99.9"), windowDays: 28, incidentMinutes: [20.16], elapsedDays: 7 });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.budgetSeconds).toBe(2419.2);
+    expect(r.usedFraction).toBeCloseTo(0.5, 12);
+    expect(r.burnRate).toBeCloseTo(2, 12);
+    expect(r.projectedFraction).toBeCloseTo(2, 12);
+    expect(r.daysToExhaustion).toBeCloseTo(7, 9);
+  });
+
+  it("matches the SLO definition: observed error rate ÷ allowed error rate", () => {
+    const r = budgetStatus({ target: t("99.5"), windowDays: 30, incidentMinutes: [30], elapsedDays: 10 });
+    if ("error" in r) throw new Error(r.error);
+    const observedErrorRate = (30 * 60) / (10 * 86_400);
+    expect(r.burnRate).toBeCloseTo(observedErrorRate / 0.005, 12);
+    expect(r.achieved).toBeCloseTo(1 - observedErrorRate, 12);
+  });
+
+  it("has a burn rate of 0 with no incidents, and no exhaustion date", () => {
+    const r = budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [], elapsedDays: 3 });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.burnRate).toBe(0);
+    expect(r.daysToExhaustion).toBeUndefined();
+    expect(r.achieved).toBe(1);
+  });
+
+  it("treats any downtime against a 100% target as over budget", () => {
+    const r = budgetStatus({ target: t("100"), windowDays: 30, incidentMinutes: [1] });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.usedFraction).toBe(Infinity);
+    expect(r.burnRate).toBeUndefined();
+  });
+
+  it("rejects bad input", () => {
+    expect(budgetStatus({ target: t("99.9"), windowDays: 0, incidentMinutes: [] })).toHaveProperty("error");
+    expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [-1] })).toHaveProperty("error");
+    expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [NaN] })).toHaveProperty("error");
+    expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [], elapsedDays: 31 })).toHaveProperty("error");
+    expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [], elapsedDays: 0 })).toHaveProperty("error");
+  });
+});
+
+describe("budgetConsumed", () => {
+  it("matches the multi-window alert thresholds for a 30-day window", () => {
+    expect(budgetConsumed(14.4, 1, 720)).toBeCloseTo(0.02, 12);
+    expect(budgetConsumed(6, 6, 720)).toBeCloseTo(0.05, 12);
+    expect(budgetConsumed(1, 72, 720)).toBeCloseTo(0.1, 12);
+    expect(budgetConsumed(1, 720, 720)).toBe(1);
+  });
+});
+
+describe("combined availability", () => {
+  it("multiplies components in series", () => {
+    const { combined, effective } = combinedAvailability([
+      { name: "load balancer", availability: 0.9999, copies: 1 },
+      { name: "app", availability: 0.999, copies: 1 },
+      { name: "database", availability: 0.9995, copies: 1 },
+    ]);
+    expect(effective).toEqual([0.9999, 0.999, 0.9995]);
+    expect(combined).toBeCloseTo(0.9999 * 0.999 * 0.9995, 15);
+    expect(combined).toBeLessThan(0.999);
+  });
+
+  it("uses 1 − Π(1 − a) for redundant copies", () => {
+    expect(withRedundancy(0.99, 1)).toBeCloseTo(0.99, 15);
+    expect(withRedundancy(0.99, 2)).toBeCloseTo(0.9999, 15);
+    expect(withRedundancy(0.99, 3)).toBeCloseTo(0.999999, 15);
+    expect(withRedundancy(0.9, 2)).toBeCloseTo(0.99, 15);
+    const { combined } = combinedAvailability([
+      { name: "app", availability: 0.99, copies: 2 },
+      { name: "db", availability: 0.999, copies: 1 },
+    ]);
+    expect(combined).toBeCloseTo(0.9999 * 0.999, 15);
+  });
+
+  it("is 100% with no components and gives monthly downtime", () => {
+    expect(combinedAvailability([]).combined).toBe(1);
+    expect(monthlyDowntime(0.999)).toBeCloseTo(2592, 6);
+    expect(monthlyDowntime(1)).toBe(0);
+  });
+});
