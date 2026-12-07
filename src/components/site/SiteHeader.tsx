@@ -64,7 +64,7 @@ export default function SiteHeader() {
                   <Link
                     href={item.href}
                     aria-current={isActive(item.href) ? "page" : undefined}
-                    className={`inline-flex h-11 items-center px-3 type-eyebrow transition-colors ${
+                    className={`inline-flex h-11 items-center px-2 xl:px-3 type-eyebrow whitespace-nowrap transition-colors ${
                       isActive(item.href)
                         ? "text-text-primary underline decoration-primary decoration-2 underline-offset-8"
                         : "text-text-tertiary hover:text-text-primary"
@@ -92,7 +92,7 @@ export default function SiteHeader() {
               source="header"
               label="Book a call"
               icon={false}
-              className="hidden sm:inline-flex h-11 items-center rounded-sm bg-white px-4 text-sm font-medium text-black transition-opacity hover:opacity-85"
+              className="hidden sm:inline-flex h-11 items-center whitespace-nowrap rounded-sm bg-white px-4 text-sm font-medium text-black transition-opacity hover:opacity-85"
             />
             <button
               type="button"
