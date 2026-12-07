@@ -17,6 +17,10 @@ import FreelanceCost, { headings as freelanceCostHeadings } from "./freelance-de
 import EcsOrEks, { headings as ecsOrEksHeadings } from "./ecs-or-eks-small-team";
 import LaunchChecklist, { headings as launchChecklistHeadings } from "./production-launch-checklist";
 import SiteBuild, { headings as siteBuildHeadings } from "./how-this-site-is-built";
+import TfState, { headings as tfStateHeadings } from "./terraform-remote-state-s3-locking";
+import TfTemplates, { headings as tfTemplatesHeadings } from "./terraform-templates-aws-starting-points";
+import ChatDeploy, { headings as chatDeployHeadings } from "./socketio-chat-app-nginx-docker-kubernetes";
+import DjangoProd, { headings as djangoProdHeadings } from "./django-react-docker-compose-production";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
@@ -37,4 +41,8 @@ export const postBodies: Record<string, { Body: ComponentType; headings: Heading
   "ecs-or-eks-small-team": { Body: EcsOrEks, headings: ecsOrEksHeadings },
   "production-launch-checklist": { Body: LaunchChecklist, headings: launchChecklistHeadings },
   "how-this-site-is-built": { Body: SiteBuild, headings: siteBuildHeadings },
+  "terraform-remote-state-s3-locking": { Body: TfState, headings: tfStateHeadings },
+  "terraform-templates-aws-starting-points": { Body: TfTemplates, headings: tfTemplatesHeadings },
+  "socketio-chat-app-nginx-docker-kubernetes": { Body: ChatDeploy, headings: chatDeployHeadings },
+  "django-react-docker-compose-production": { Body: DjangoProd, headings: djangoProdHeadings },
 };

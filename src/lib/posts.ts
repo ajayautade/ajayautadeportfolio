@@ -15,6 +15,10 @@ import { meta as freelanceCost } from "@/content/posts/freelance-devops-engineer
 import { meta as ecsOrEks } from "@/content/posts/ecs-or-eks-small-team";
 import { meta as launchChecklist } from "@/content/posts/production-launch-checklist";
 import { meta as siteBuild } from "@/content/posts/how-this-site-is-built";
+import { meta as tfState } from "@/content/posts/terraform-remote-state-s3-locking";
+import { meta as tfTemplates } from "@/content/posts/terraform-templates-aws-starting-points";
+import { meta as chatDeploy } from "@/content/posts/socketio-chat-app-nginx-docker-kubernetes";
+import { meta as djangoProd } from "@/content/posts/django-react-docker-compose-production";
 
 export interface PostMeta {
   slug: string;
@@ -41,6 +45,10 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  djangoProd,
+  chatDeploy,
+  tfTemplates,
+  tfState,
   siteBuild,
   launchChecklist,
   ecsOrEks,
