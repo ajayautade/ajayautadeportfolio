@@ -1,0 +1,96 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import ToolShell from "@/components/tools/ToolShell";
+import HelmConverter from "@/components/tools/HelmConverter";
+import { site } from "@/lib/site";
+
+const title = "Kubernetes YAML to Helm Chart Converter, with Dev and Prod Values";
+const description =
+  "Free Kubernetes YAML to Helm chart converter: paste manifests to get Chart.yaml, templates, values.yaml and dev and prod values files, with images, replicas, resources, env, ports and hosts moved into values.";
+const path = "/tools/kubernetes-yaml-to-helm-chart";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  alternates: { canonical: path },
+  openGraph: { title: `${title} | ${site.name}`, description, url: path },
+};
+
+export default function HelmConverterPage() {
+  return (
+    <ToolShell
+      slug="kubernetes-yaml-to-helm-chart"
+      lead="Convert Kubernetes manifests to a Helm chart: paste Deployments, Services, Ingresses, ConfigMaps and more, and get templates with the settings that change between installs moved into values files."
+      description={description}
+      notesHeading="How the conversion works"
+      notes={[
+        {
+          title: "What moves into values",
+          body: (
+            <>
+              Image repository and tag, pull policy, replica count, resources, literal env values, Service type and
+              ports, Ingress host and class, ConfigMap data and Secret key names. Everything else stays in the template
+              as you wrote it. A pod with several containers gets one values block per container.
+            </>
+          ),
+        },
+        {
+          title: "Names, labels and namespaces",
+          body: (
+            <>
+              Every name is prefixed with the release&apos;s full name from <code>_helpers.tpl</code>, the same helper{" "}
+              <code>helm create</code> writes, so two releases do not clash. References between the objects you
+              paste, such as a Service named in an Ingress or a ConfigMap in <code>envFrom</code>, are renamed to
+              match. A set namespace becomes <code>{"{{ .Release.Namespace }}"}</code>, and Namespace objects are left
+              out: use <code>--namespace</code> and <code>--create-namespace</code>.
+            </>
+          ),
+        },
+        {
+          title: "Selectors stay as they were",
+          body: (
+            <>
+              A Deployment&apos;s selector cannot change after it is created, so selectors and pod labels are kept.
+              That lets you adopt running workloads. If you will install the chart twice in one namespace, add the
+              release name to them.
+            </>
+          ),
+        },
+        {
+          title: "Dev and prod values",
+          body: (
+            <>
+              <code>values-dev.yaml</code> runs one replica and halves CPU and memory requests and limits.{" "}
+              <code>values-prod.yaml</code> runs at least two replicas of each Deployment, so one pod can restart
+              without downtime. StatefulSets keep their count. Install with{" "}
+              <code>helm upgrade --install NAME ./CHART -f CHART/values-prod.yaml</code>. My{" "}
+              <Link href="/blog/helm-chart-dev-prod-values">article on dev and prod values for one Helm chart</Link>{" "}
+              covers the pattern in more depth.
+            </>
+          ),
+        },
+        {
+          title: "Secrets are blanked",
+          body: (
+            <>
+              Secret values are removed and only the key names are kept, so nothing sensitive ends up in a values file.
+              Set them at install time with <code>--set-string</code>, or use an external secrets tool.
+            </>
+          ),
+        },
+        {
+          title: "Check the result",
+          body: (
+            <>
+              Run <code>helm lint</code> and <code>helm template</code> on the chart before installing it. To check the
+              manifests themselves for missing probes, limits and security settings, use the{" "}
+              <Link href="/tools/kubernetes-manifest-checker">Kubernetes manifest checker</Link>.
+            </>
+          ),
+        },
+      ]}
+    >
+      <HelmConverter />
+    </ToolShell>
+  );
+}
