@@ -7,7 +7,7 @@ export const meta: PostMeta = {
   title: "GitHub Actions vs Jenkins for a small team: cost, upkeep and when each fits",
   description:
     "A practical comparison for teams without a dedicated DevOps person: what each costs with current prices, what you have to maintain, and how credentials work.",
-  date: "2026-11-15",
+  date: "2026-11-19",
   tags: ["CI/CD", "GitHub Actions", "Jenkins", "Comparison"],
   readingMinutes: 8,
   service: "ci-cd-automation",

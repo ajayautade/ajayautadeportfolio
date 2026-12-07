@@ -7,7 +7,7 @@ export const meta: PostMeta = {
   title: "What a small Amazon EKS cluster costs per month, line by line",
   description:
     "A small EKS cluster with two nodes, a NAT gateway and a load balancer, priced line by line for N. Virginia and Mumbai, with what is left out and how to cut it.",
-  date: "2026-11-15",
+  date: "2026-11-20",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],
   readingMinutes: 8,
   service: "cloud-optimization-reliability",

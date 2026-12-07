@@ -18,7 +18,7 @@ export const meta: PostMeta = {
   title: "What hiring a freelance DevOps engineer costs, and what you get",
   description:
     "How a fixed-scope DevOps project works from first call to handover: what it costs, what a written scope should contain, what you should own at the end, and the red flags to watch for when hiring anyone.",
-  date: "2026-11-30",
+  date: "2026-11-27",
   tags: ["Hiring", "Cost", "AWS"],
   readingMinutes: 6,
   service: "cloud-optimization-reliability",

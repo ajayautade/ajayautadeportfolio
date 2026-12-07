@@ -8,7 +8,7 @@ export const meta: PostMeta = {
   title: "GitOps on EKS: GitHub Actions builds, Argo CD deploys",
   description:
     "How a push becomes a deployment without CI ever touching the cluster: GitHub Actions builds the image and commits the new tag, and Argo CD syncs EKS from Git.",
-  date: "2026-11-15",
+  date: "2026-11-18",
   tags: ["Argo CD", "GitOps", "GitHub Actions", "Kubernetes", "CI/CD"],
   readingMinutes: 7,
   service: "ci-cd-automation",

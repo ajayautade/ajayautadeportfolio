@@ -11,7 +11,7 @@ export const meta: PostMeta = {
   title: "Do you need Kubernetes? A checklist for a small team",
   description:
     "When a small team should run Kubernetes and when it should not, the simpler options that cover most cases (one VM with Docker Compose, ECS on Fargate, a PaaS) and the signs it is time to move.",
-  date: "2026-11-30",
+  date: "2026-11-25",
   tags: ["Kubernetes", "Docker", "ECS", "Checklist"],
   readingMinutes: 6,
   service: "docker-kubernetes",
