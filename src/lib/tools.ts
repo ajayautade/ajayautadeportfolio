@@ -52,9 +52,9 @@ export const tools: Tool[] = [
   },
   {
     slug: "aws-cost-estimator",
-    title: "EKS and EC2 cost estimator",
-    short: "AWS cost",
-    summary: "Price an EKS cluster or EC2 instances per month, line by line, including NAT gateways, load balancers and public IPv4, from AWS's published on-demand prices.",
+    title: "EC2 pricing and EKS cost calculator",
+    short: "EC2 & EKS cost",
+    summary: "An EC2 pricing calculator and EKS cost calculator: price instances or a cluster per month, line by line, including NAT gateways, load balancers and public IPv4, from AWS's published on-demand prices.",
   },
   {
     slug: "github-actions-workflow-checker",
