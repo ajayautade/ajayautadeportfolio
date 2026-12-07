@@ -74,6 +74,36 @@ export const tools: Tool[] = [
     short: "Plan explainer",
     summary: "Paste the JSON from terraform show -json to see what will be created, changed, replaced or destroyed, with replacements and deletions of stateful resources flagged first.",
   },
+  {
+    slug: "docker-compose-to-kubernetes",
+    title: "Docker Compose to Kubernetes converter",
+    short: "Compose to K8s",
+    summary: "Paste a docker-compose.yml to get Deployments, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over (start order, bind mounts, env files) and why.",
+  },
+  {
+    slug: "kubernetes-yaml-to-helm-chart",
+    title: "Kubernetes YAML to Helm chart converter",
+    short: "YAML to Helm",
+    summary: "Paste Kubernetes manifests to get a Helm chart: templates, Chart.yaml, values.yaml and dev and prod values files, with images, replicas, resources, env values, ports and hosts moved into values.",
+  },
+  {
+    slug: "prometheus-alert-rule-builder",
+    title: "Prometheus alert rule builder and checker",
+    short: "Prometheus alerts",
+    summary: "Build Prometheus alerting rules for error rate, latency, target down, disk, memory, restarts, certificates and SLO burn rate, or paste a rule file to find missing for:, severity labels and annotations, short rate() ranges and expressions that can never fire.",
+  },
+  {
+    slug: "uptime-error-budget-calculator",
+    title: "Uptime and error budget calculator",
+    short: "Error budget",
+    summary: "Turn an availability target like 99.9% into allowed downtime per day, week, month and year, see how much error budget your incidents have used and the burn rate, and combine the availability of services that depend on each other.",
+  },
+  {
+    slug: "s3-bucket-policy-generator",
+    title: "S3 bucket policy and CORS generator",
+    short: "S3 policy",
+    summary: "Tick the rules a bucket needs (CloudFront origin access control, HTTPS only, one VPC endpoint, access for another account, SSE-KMS uploads) and get one bucket policy plus a CORS configuration, as JSON, Terraform or CLI.",
+  },
 ];
 
 export const toolPath = (slug: string) => `/tools/${slug}`;
