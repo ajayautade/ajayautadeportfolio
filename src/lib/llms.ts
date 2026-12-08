@@ -8,6 +8,7 @@
  */
 import { absoluteUrl, site } from "./site";
 import { services, process, faqs } from "./services";
+import { pricingFaqs } from "./pricing-faq";
 import { projects } from "./projects";
 import { lastModified, posts } from "./posts";
 import { tools, toolPath } from "./tools";
@@ -101,7 +102,8 @@ export function buildLlmsFullTxt(): string {
   lines.push("## Prices", "", `All amounts in ${currency}. Source: ${absoluteUrl("/pricing")}`, "");
   priceItems.forEach((item) => lines.push(`- ${item.title}: ${priceLabel(item)}. ${item.covers}`));
   lines.push(`- ${supportPlan.title}: Quote. ${supportPlan.covers}`);
-  lines.push("");
+  lines.push("", "## Questions about paying", "");
+  pricingFaqs.forEach((faq) => lines.push(`### ${faq.q}`, "", faq.a, ""));
 
   lines.push("## Services", "");
   services.forEach((service) => {
