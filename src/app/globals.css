@@ -413,14 +413,20 @@ h1, h2, h3, h4 {
    and phone widths, without changing how they
    look on desktop. Not for links inside a sentence.
    ============================================ */
-@media (pointer: coarse), (max-width: 1023px) {
-  .tap {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-    min-width: 2.75rem;
+/* In the components layer so a display utility on the same element (block, flex) still wins:
+   unlayered, .tap turned "tap block" links into inline boxes that ran together on one line. */
+@layer components {
+  @media (pointer: coarse), (max-width: 1023px) {
+    .tap {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      min-width: 2.75rem;
+    }
   }
+}
 
+@media (pointer: coarse), (max-width: 1023px) {
   /* Interactive chips and small utility buttons keep their compact look
      but get an invisible 44px-tall hit area, centred on the control. */
   a.tech-pill,

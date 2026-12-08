@@ -40,10 +40,10 @@ export default function LegalPage({ title, lead, path, children }: LegalPageProp
                   {line}
                 </span>
               ))}
-              <a href={`mailto:${site.email}`} className="tap mt-2 block underline decoration-primary decoration-2 underline-offset-4 break-all">
+              <a href={`mailto:${site.email}`} className="tap mt-2 flex underline decoration-primary decoration-2 underline-offset-4 [overflow-wrap:anywhere]">
                 {site.email}
               </a>
-              <a href={site.phoneHref} className="tap block hover:text-text-primary">
+              <a href={site.phoneHref} className="tap flex hover:text-text-primary">
                 {site.phone}
               </a>
             </address>
