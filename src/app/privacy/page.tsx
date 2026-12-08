@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/site/LegalPage";
 import { A, H2 } from "@/components/blog/Prose";
-import { legal } from "@/lib/legal";
+import { legal, paymentProcessorNames } from "@/lib/legal";
 import { site } from "@/lib/site";
 
 const title = "Privacy Policy";
@@ -82,10 +82,13 @@ export default function PrivacyPage() {
             setting.
           </li>
         )}
-        <li>
-          <strong>{legal.paymentProcessor}</strong> processes payments. Your payment details are handled under{" "}
-          {legal.paymentProcessor}&rsquo;s own terms and privacy policy.
-        </li>
+        {legal.paymentProcessors.map((p) => (
+          <li key={p.id}>
+            <strong>{p.name}</strong> processes {p.use}. Your payment details are handled under {p.name}&rsquo;s own
+            terms and <A href={p.privacyUrl}>privacy policy</A>
+            {p.id === "stripe" && ", and may be processed outside India, including in the United States"}.
+          </li>
+        ))}
         <li>My email provider stores the messages we exchange.</li>
         {site.newsletterUsername && (
           <li>
@@ -109,8 +112,8 @@ export default function PrivacyPage() {
       <H2 id="cookies">Cookies and local storage</H2>
       <p>
         This site sets no advertising or tracking cookies. Your light or dark theme choice is saved in your
-        browser&rsquo;s local storage so the site remembers it; it is not sent anywhere. The payment page, hosted by{" "}
-        {legal.paymentProcessor}, may set cookies of its own.
+        browser&rsquo;s local storage so the site remembers it; it is not sent anywhere. The payment pages, hosted by{" "}
+        {paymentProcessorNames}, may set cookies of their own.
       </p>
 
       <H2 id="retention">How long I keep it</H2>

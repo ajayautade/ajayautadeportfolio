@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/site/LegalPage";
 import { A, H2 } from "@/components/blog/Prose";
-import { legal } from "@/lib/legal";
+import { legal, paymentProcessorUses } from "@/lib/legal";
 import { site } from "@/lib/site";
 
 const title = "Terms & Conditions";
@@ -44,7 +44,10 @@ export default function TermsPage() {
 
       <H2 id="payment">Prices and payment</H2>
       <ul>
-        <li>Prices are in US Dollars (USD). Taxes, if applicable, are shown on the invoice.</li>
+        <li>
+          Prices are in US Dollars (USD). Payments made in India may be charged in Indian Rupees (INR) at the
+          amount shown on the payment page. Taxes, if applicable, are shown on the invoice.
+        </li>
         <li>
           &ldquo;From&rdquo; prices are starting points. The final amount is fixed in the written scope before you
           pay anything.
@@ -55,7 +58,7 @@ export default function TermsPage() {
           handover, unless the written scope says otherwise.
         </li>
         <li>
-          Payments are processed by {legal.paymentProcessor}. Cloud provider bills, domain fees and other
+          Payments are processed by {paymentProcessorUses}. Cloud provider bills, domain fees and other
           third-party costs are yours and are not included in my price.
         </li>
       </ul>
