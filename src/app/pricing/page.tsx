@@ -9,7 +9,9 @@ import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
 import Availability from "@/components/site/Availability";
 import TrackedLink from "@/components/site/TrackedLink";
-import { legal, paymentProcessorUses } from "@/lib/legal";
+import FaqSection from "@/components/site/FaqSection";
+import { legal } from "@/lib/legal";
+import { pricingFaqs } from "@/lib/pricing-faq";
 import { paymentOptions } from "@/lib/payments";
 import { currency, formatInr, formatRupees, hasRupeePrices, priceItems, supportPlan } from "@/lib/pricing";
 import { process } from "@/lib/services";
@@ -31,25 +33,6 @@ const payOptions = paymentOptions();
 
 const contactHref = (topic: string, item: string) =>
   `/contact?topic=${encodeURIComponent(topic)}&summary=${encodeURIComponent(`I'd like to ask about: ${item}.\n\n`)}`;
-
-const terms = [
-  {
-    title: "How payment works",
-    text: `The intro call is free. A working session is paid in full when you book. A project is paid ${legal.advancePercent}% in advance and ${100 - legal.advancePercent}% at handover. Payments are processed by ${paymentProcessorUses}.`,
-  },
-  {
-    title: "What a “from” price means",
-    text: "It is the starting price for the scope described. I send a written scope with the final amount before you pay anything, so the number never changes after you agree to it.",
-  },
-  {
-    title: "What is not included",
-    text: "Your cloud provider bill, domains and third-party licences. Those are billed to you directly by the provider. Taxes, if applicable, are shown on the invoice.",
-  },
-  {
-    title: "If plans change",
-    text: `A working session can be cancelled or moved up to ${legal.consultationNoticeHours} hours before for a full refund. A project advance is refunded in full if you cancel before work starts.`,
-  },
-];
 
 /**
  * When money changes hands at each step of a project. Built from legal.ts, the same source as the
@@ -250,11 +233,11 @@ export default function PricingPage() {
         <section aria-labelledby="terms-heading" className="bg-surface py-16 sm:py-24">
           <div className="section-container grid gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-20">
             <div>
-              <h2 id="terms-heading" className="type-display-md text-text-primary">
-                The terms, in short
+              <h2 id="terms-heading" className="scroll-mt-24 type-display-md text-text-primary">
+                Questions about paying
               </h2>
               <p className="mt-5 text-text-secondary">
-                The full versions are the{" "}
+                The short answers. The full versions are the{" "}
                 <Link href="/terms" className="underline decoration-primary decoration-2 underline-offset-4">
                   Terms &amp; Conditions
                 </Link>
@@ -269,14 +252,7 @@ export default function PricingPage() {
                 .
               </p>
             </div>
-            <dl className="border-t border-text-primary">
-              {terms.map((term) => (
-                <div key={term.title} className="border-b border-border py-5">
-                  <dt className="type-card-title text-text-primary">{term.title}</dt>
-                  <dd className="mt-2 max-w-2xl text-text-secondary">{term.text}</dd>
-                </div>
-              ))}
-            </dl>
+            <FaqSection faqs={pricingFaqs} title={null} />
           </div>
         </section>
 
