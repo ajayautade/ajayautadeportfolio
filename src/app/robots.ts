@@ -3,7 +3,7 @@ import { site } from "@/lib/site";
 
 /*
  * Everything is open to crawlers, including the AI crawlers that read /llms.txt.
- * Pages that should stay out of search results (/resume, single-article tag pages) use a noindex
+ * Pages that should stay out of search results (single-article tag pages) use a noindex
  * meta tag instead of a Disallow here: a blocked page can't be crawled, so its noindex would never be seen.
  */
 export default function robots(): MetadataRoute.Robots {

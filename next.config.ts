@@ -20,7 +20,6 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' data:",
-  // The resume page embeds its PDF with <object> and an <iframe> fallback, both same-origin.
   "object-src 'self'",
   "frame-src 'self'",
   `connect-src 'self' https://api.web3forms.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://cloud.umami.is https://api-gateway.umami.dev${isDev ? " ws:" : ""}`,
@@ -90,6 +89,12 @@ const nextConfig: NextConfig = {
         destination: "/shipping-policy",
         permanent: true,
       },
+      // The resume is no longer published on the site; it is shared by email on request.
+      ...["/resume", "/coverletter", "/resume.pdf", "/ajay_autade_devops_9545034120.pdf"].map((source) => ({
+        source,
+        destination: "/about",
+        permanent: true,
+      })),
     ];
   },
   // Security headers
@@ -98,7 +103,7 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          // Prevents clickjacking from external sites while allowing same-origin embedding for resume preview
+          // Prevents clickjacking from other sites
           {
             key: "X-Frame-Options",
             value: "SAMEORIGIN",
@@ -138,42 +143,6 @@ const nextConfig: NextConfig = {
           {
             key: "X-DNS-Prefetch-Control",
             value: "on",
-          },
-        ],
-      },
-      {
-        source: "/resume.pdf",
-        headers: [
-          {
-            key: "Content-Type",
-            value: "application/pdf",
-          },
-          {
-            key: "Content-Disposition",
-            value: 'inline; filename="ajay_autade_devops_9545034120.pdf"',
-          },
-          // Keep the resume out of search results; it is shared by direct link only
-          {
-            key: "X-Robots-Tag",
-            value: "noindex, nofollow",
-          },
-        ],
-      },
-      {
-        source: "/ajay_autade_devops_9545034120.pdf",
-        headers: [
-          {
-            key: "Content-Type",
-            value: "application/pdf",
-          },
-          {
-            key: "Content-Disposition",
-            value: 'inline; filename="ajay_autade_devops_9545034120.pdf"',
-          },
-          // Keep the resume out of search results; it is shared by direct link only
-          {
-            key: "X-Robots-Tag",
-            value: "noindex, nofollow",
           },
         ],
       },

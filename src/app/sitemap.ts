@@ -13,7 +13,6 @@ const BLOG_UPDATED = posts.map(lastModified).sort().at(-1) ?? SITE_UPDATED;
 
 /*
  * Every indexable page, and only those. Left out on purpose:
- * - /resume (and /coverletter, which redirects to it): noindex
  * - tag pages with one article: noindex (see isIndexableTag)
  * - /feed.xml, share images and other non-HTML routes
  * Services, projects, posts, tags and tools come from their data files, so new ones are added here automatically.
