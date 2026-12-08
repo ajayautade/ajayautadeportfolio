@@ -2,14 +2,15 @@ import type { DiagramAccent, ProjectDiagram } from "@/lib/projects";
 
 /**
  * Art accents from DESIGN.md. They are allowed inside diagrams only,
- * never as interface chrome. Each node also carries a text label, so
+ * never as interface chrome. The colours come from globals.css so they
+ * are lifted on black in the dark theme. Each node also carries a text label, so
  * meaning never depends on the colour.
  */
 const ACCENT: Record<DiagramAccent, string> = {
-  violet: "#550098",
-  magenta: "#CB009E",
-  olive: "#727D00",
-  amber: "#A1490F",
+  violet: "var(--art-violet)",
+  magenta: "var(--art-magenta)",
+  olive: "var(--art-olive)",
+  amber: "var(--art-amber)",
 };
 
 function Arrow({ direction }: { direction: "right" | "down" }) {
