@@ -78,7 +78,7 @@ export default function ContactPage() {
               <h2 className="mt-10 type-eyebrow text-text-tertiary">Direct</h2>
               <ul className="mt-4 space-y-3 text-lg font-medium">
                 <li>
-                  <a href={`mailto:${site.email}`} className="tap text-text-primary underline decoration-primary decoration-2 underline-offset-4 break-all">
+                  <a href={`mailto:${site.email}`} className="tap text-text-primary underline decoration-primary decoration-2 underline-offset-4 [overflow-wrap:anywhere]">
                     {site.email}
                   </a>
                 </li>
