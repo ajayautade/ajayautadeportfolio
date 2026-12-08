@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
@@ -10,6 +10,7 @@ import BookCallButton from "@/components/site/BookCallButton";
 import Availability from "@/components/site/Availability";
 import TrackedLink from "@/components/site/TrackedLink";
 import { legal, paymentProcessorUses } from "@/lib/legal";
+import { paymentOptions } from "@/lib/payments";
 import { currency, formatInr, formatRupees, hasRupeePrices, priceItems, supportPlan } from "@/lib/pricing";
 import { process } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
@@ -24,6 +25,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
   openGraph: { title: `${title} | ${site.name}`, description, url: "/pricing" },
 };
+
+/** Ways to pay for the 60-minute session; empty until a Payment Link is set in site.ts. */
+const payOptions = paymentOptions();
 
 const contactHref = (topic: string, item: string) =>
   `/contact?topic=${encodeURIComponent(topic)}&summary=${encodeURIComponent(`I'd like to ask about: ${item}.\n\n`)}`;
@@ -125,22 +129,35 @@ export default function PricingPage() {
                     )}
                     {item.id === "intro-call" ? (
                       <BookCallButton source="pricing" label="Pick a time" className="btn-primary mt-4" />
+                    ) : item.id === "consultation" && payOptions.length > 0 ? (
+                      <ul className="mt-4 flex flex-col gap-3 lg:items-end">
+                        {payOptions.map((option) => (
+                          <li key={option.id} className="flex flex-col gap-1 lg:items-end">
+                            <TrackedLink
+                              href={option.href}
+                              event="pricing_click"
+                              props={{ item: item.id, provider: option.id }}
+                              className="btn-outline"
+                            >
+                              {option.label}
+                              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                            </TrackedLink>
+                            <span className="text-xs text-balance text-text-tertiary lg:text-right">{option.note}</span>
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
                       <TrackedLink
                         href={
                           item.id === "consultation"
-                            ? site.paidSessionPaymentLink || contactHref("A consultation call", item.title)
+                            ? contactHref("A consultation call", item.title)
                             : contactHref("Pricing or a quote", item.title)
                         }
                         event="pricing_click"
                         props={{ item: item.id }}
                         className="btn-outline mt-4"
                       >
-                        {item.id === "consultation"
-                          ? site.paidSessionPaymentLink
-                            ? "Pay and book"
-                            : "Book this session"
-                          : "Ask for a scope"}
+                        {item.id === "consultation" ? "Book this session" : "Ask for a scope"}
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </TrackedLink>
                     )}
