@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
@@ -7,7 +8,7 @@ import NewsletterSignup from "@/components/site/NewsletterSignup";
 import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl } from "@/lib/site";
-import { getTool, toolPath, tools } from "@/lib/tools";
+import { getTool, toolNextSteps, toolPath, tools } from "@/lib/tools";
 import type { Faq } from "@/lib/faq";
 
 interface ToolShellProps {
@@ -28,6 +29,10 @@ export default function ToolShell({ slug, lead, description, children, notes, no
   const tool = getTool(slug);
   if (!tool) throw new Error(`Unknown tool: ${slug}`);
   const path = toolPath(slug);
+  const nextSteps = (toolNextSteps[slug] ?? []).flatMap((step) => {
+    const next = getTool(step.slug);
+    return next ? [{ ...step, title: next.title }] : [];
+  });
 
   return (
     <>
@@ -48,7 +53,34 @@ export default function ToolShell({ slug, lead, description, children, notes, no
         </PageHero>
 
         <section aria-label={tool.title} className="py-12 sm:py-20">
-          <div className="section-container max-w-5xl">{children}</div>
+          <div className="section-container max-w-5xl">
+            {children}
+            {nextSteps.length > 0 && (
+              <nav aria-labelledby="next-steps-heading" className="mt-16 sm:mt-20">
+                <h2 id="next-steps-heading" className="type-eyebrow text-text-tertiary">
+                  Next step
+                </h2>
+                <ul className="mt-4 grid border-t border-text-primary sm:grid-cols-2 sm:gap-x-10">
+                  {nextSteps.map((step) => (
+                    <li key={step.slug} className="border-b border-border">
+                      <Link href={toolPath(step.slug)} className="group flex items-start justify-between gap-4 py-4">
+                        <span>
+                          <span className="block type-card-title text-text-primary transition-colors group-hover:text-primary">
+                            {step.title}
+                          </span>
+                          <span className="mt-1 block text-sm text-text-secondary">{step.text}</span>
+                        </span>
+                        <ArrowRight
+                          className="mt-1 h-4 w-4 shrink-0 text-text-tertiary transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+          </div>
         </section>
 
         <section aria-labelledby="notes-heading" className="bg-surface py-16 sm:py-24">

@@ -139,3 +139,73 @@ export const getTool = (slug: string) => tools.find((tool) => tool.slug === slug
 /** Tools grouped for display, in category order; categories with no tools are left out. */
 export const toolsByCategory = () =>
   toolCategories.map((category) => ({ ...category, tools: tools.filter((tool) => tool.category === category.id) })).filter((group) => group.tools.length > 0);
+
+/**
+ * "Next step" links shown under each tool: where someone who just used it usually goes next.
+ * Each text says what the other tool does for them, in one line.
+ */
+export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
+  "docker-compose-to-kubernetes": [
+    { slug: "kubernetes-yaml-to-helm-chart", text: "Package these manifests as a Helm chart with dev and prod values." },
+    { slug: "kubernetes-manifest-checker", text: "Check them for missing probes, limits and root containers." },
+  ],
+  "kubernetes-yaml-to-helm-chart": [
+    { slug: "kubernetes-manifest-checker", text: "Check the manifests for missing probes, limits and root containers first." },
+    { slug: "kubernetes-resource-calculator", text: "Work out requests and limits, and how many pods fit on a node." },
+  ],
+  "kubernetes-manifest-checker": [
+    { slug: "kubernetes-yaml-to-helm-chart", text: "Turn the fixed manifests into a Helm chart." },
+    { slug: "kubernetes-resource-calculator", text: "Pick requests and limits for the containers it flagged." },
+  ],
+  "kubernetes-resource-calculator": [
+    { slug: "aws-cost-estimator", text: "Price the nodes you need on EC2 or EKS, per month." },
+    { slug: "kubernetes-manifest-checker", text: "Check the rest of the manifest once the resources are set." },
+  ],
+  "dockerfile-checker": [
+    { slug: "docker-compose-to-kubernetes", text: "Move the Compose setup that runs this image to Kubernetes." },
+    { slug: "github-actions-workflow-checker", text: "Check the workflow that builds and pushes the image." },
+  ],
+  "prometheus-alert-rule-builder": [
+    { slug: "uptime-error-budget-calculator", text: "Turn your availability target into allowed downtime and burn rates." },
+    { slug: "infrastructure-checkup", text: "See what else is missing besides alerts: backups, releases, access and cost." },
+  ],
+  "uptime-error-budget-calculator": [
+    { slug: "prometheus-alert-rule-builder", text: "Build the SLO burn-rate alerts that warn you before the budget runs out." },
+    { slug: "infrastructure-checkup", text: "Find the gaps most likely to cause the next incident." },
+  ],
+  "s3-bucket-policy-generator": [
+    { slug: "iam-policy-explainer", text: "Paste the generated policy to read it back statement by statement." },
+    { slug: "github-oidc-trust-policy", text: "Let GitHub Actions deploy to the bucket without stored AWS keys." },
+  ],
+  "iam-policy-explainer": [
+    { slug: "s3-bucket-policy-generator", text: "Generate a bucket policy for the common cases instead of writing it by hand." },
+    { slug: "github-oidc-trust-policy", text: "Build a trust policy for GitHub Actions without access keys." },
+  ],
+  "github-oidc-trust-policy": [
+    { slug: "iam-policy-explainer", text: "Read the trust policy back in plain English." },
+    { slug: "github-actions-workflow-checker", text: "Check the workflow that assumes the role." },
+  ],
+  "github-actions-workflow-checker": [
+    { slug: "github-oidc-trust-policy", text: "Replace long-lived AWS keys in the workflow with OIDC." },
+    { slug: "cron-expression-explainer", text: "Check when a scheduled workflow will actually run." },
+  ],
+  "cron-expression-explainer": [
+    { slug: "github-actions-workflow-checker", text: "Check the workflow that uses this schedule." },
+  ],
+  "terraform-plan-explainer": [
+    { slug: "aws-cost-estimator", text: "Estimate what the new resources cost per month." },
+    { slug: "iam-policy-explainer", text: "Read the IAM policies the plan creates." },
+  ],
+  "aws-cost-estimator": [
+    { slug: "kubernetes-resource-calculator", text: "Work out how many pods fit on each node before you pick a size." },
+    { slug: "cidr-subnet-calculator", text: "Plan the VPC and subnets the cluster will run in." },
+  ],
+  "cidr-subnet-calculator": [
+    { slug: "aws-cost-estimator", text: "Price the instances or EKS cluster that will run in the VPC." },
+    { slug: "terraform-plan-explainer", text: "Check the Terraform plan that creates the VPC before you apply it." },
+  ],
+  "infrastructure-checkup": [
+    { slug: "uptime-error-budget-calculator", text: "Set an availability target and see how much downtime it allows." },
+    { slug: "prometheus-alert-rule-builder", text: "Build the alert rules for the monitoring gaps it found." },
+  ],
+};
