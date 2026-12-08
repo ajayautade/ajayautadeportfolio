@@ -84,8 +84,8 @@ export default function PrivacyPage() {
         )}
         {legal.paymentProcessors.map((p) => (
           <li key={p.id}>
-            <strong>{p.name}</strong> processes {p.use}. Your payment details are handled under {p.name}&rsquo;s own
-            terms and <A href={p.privacyUrl}>privacy policy</A>
+            <strong>{p.name}</strong> processes {p.use}. Your payment details are handled under{" "}
+            <A href={p.privacyUrl}>{p.name}&rsquo;s own terms and privacy policy</A>
             {p.id === "stripe" && ", and may be processed outside India, including in the United States"}.
           </li>
         ))}
