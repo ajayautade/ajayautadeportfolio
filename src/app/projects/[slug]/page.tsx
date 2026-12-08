@@ -158,7 +158,7 @@ export default async function ProjectPage({ params }: Params) {
               <Section id="stack" title="Stack">
                 <dl className="border-t border-border">
                   {project.stackGroups.map((group) => (
-                    <div key={group.label} className="grid gap-2 border-b border-border py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+                    <div key={group.label} className="grid gap-2 border-b border-border py-4 last:border-b-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
                       <dt className="type-eyebrow text-text-tertiary sm:pt-1">{group.label}</dt>
                       <dd className="text-text-primary">{group.items.join(", ")}</dd>
                     </div>
