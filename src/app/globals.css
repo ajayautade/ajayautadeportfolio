@@ -44,6 +44,12 @@
   --code-string: #5f6800;              /* accent-olive, darkened */
   --code-key: #550098;                 /* accent-violet */
   --code-var: #a1490f;                 /* accent-amber */
+
+  /* Art accents: DESIGN.md chroma for diagrams only, never interface chrome */
+  --art-violet: #550098;
+  --art-magenta: #cb009e;
+  --art-olive: #727d00;
+  --art-amber: #a1490f;
 }
 
 .dark,
@@ -73,6 +79,12 @@
   --code-string: #b7c400;              /* accent-olive, lifted */
   --code-key: #c9a2f0;                 /* accent-violet, lifted */
   --code-var: #e8a06a;                 /* accent-amber, lifted */
+
+  /* Art accents lifted for black, as in the home page artwork */
+  --art-violet: #8f3fe0;
+  --art-magenta: #cb009e;
+  --art-olive: #b7c400;
+  --art-amber: #e07a2c;
 }
 
 /* A stage paints its own ground so it reads as black in either theme */
