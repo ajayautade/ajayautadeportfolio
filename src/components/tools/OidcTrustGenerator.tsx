@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import CodeBlock from "@/components/site/CodeBlock";
+import { downloadName } from "@/lib/download";
 import { buildTrust, type SubjectKind, type TrustSubject } from "@/lib/oidc-trust";
 import { cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
@@ -245,7 +246,7 @@ export default function OidcTrustGenerator() {
                 </button>
               ))}
             </div>
-            {code && <CodeBlock key={output} code={code.code} lang={code.lang} title={code.title} />}
+            {code && <CodeBlock key={output} code={code.code} lang={code.lang} title={code.title} download={downloadName(code.title)} />}
             {output === "terraform" && (
               <p className="text-sm text-text-tertiary">
                 The provider resource exists once per account. If another stack already creates it, use a{" "}

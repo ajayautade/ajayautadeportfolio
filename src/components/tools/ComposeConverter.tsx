@@ -267,7 +267,7 @@ export default function ComposeConverter() {
               {plural(count("PersistentVolumeClaim"), "claim", "claims")} · {plural(count("Secret"), "Secret", "Secrets")}
             </p>
 
-            <CodeBlock code={result.yaml} lang="yaml" title="kubernetes.yaml" />
+            <CodeBlock code={result.yaml} lang="yaml" title="kubernetes.yaml" download="kubernetes.yaml" />
             <p className="text-sm text-text-tertiary">
               Apply with <code className="font-mono text-text-secondary">kubectl apply -f kubernetes.yaml</code> once you have
               gone through the lists below.
