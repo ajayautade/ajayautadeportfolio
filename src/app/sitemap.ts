@@ -6,7 +6,7 @@ import { services } from "@/lib/services";
 import { toolPath, tools } from "@/lib/tools";
 
 // Bump when the static pages change in a way worth re-crawling.
-const SITE_UPDATED = "2026-12-07";
+const SITE_UPDATED = "2026-12-08";
 
 /** Newest "last changed" date among the articles: the blog index changes whenever one does. */
 const BLOG_UPDATED = posts.map(lastModified).sort().at(-1) ?? SITE_UPDATED;
