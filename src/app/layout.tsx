@@ -3,6 +3,7 @@ import { Inter, Martian_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import Script from "next/script";
 import PrivateAnalytics from "@/components/site/PrivateAnalytics";
+import ScrollToTop from "@/components/site/ScrollToTop";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -85,6 +86,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           {children}
         </ThemeProvider>
+        <ScrollToTop />
         <PrivateAnalytics />
         {site.umamiWebsiteId && (
           // Cookieless analytics that also records the conversion events (see src/lib/track.ts).
