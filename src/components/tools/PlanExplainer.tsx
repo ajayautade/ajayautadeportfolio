@@ -1,12 +1,13 @@
 "use client";
 
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { describeOrder, explainPlan, summaryLine, type ChangeKind, type PlannedChange } from "@/lib/tf-plan";
-import { contactHref } from "@/lib/share";
+import { describeOrder, explainPlan, redactPlan, summaryLine, type ChangeKind, type PlannedChange } from "@/lib/tf-plan";
+import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
+import ResultActions, { useSharedHash } from "./ResultActions";
+
+const SHARE_KEYS = ["plan"];
 
 /** Small plans in the documented `terraform show -json` format. Values are dummies; the tool never reads them. */
 const EXAMPLES: { label: string; plan: object }[] = [
@@ -200,6 +201,14 @@ export default function PlanExplainer() {
   const used = useRef(false);
   const result = useMemo(() => explainPlan(deferred), [deferred]);
 
+  // Links carry the redacted plan only: addresses, types and actions, never attribute values.
+  useSharedHash(SHARE_KEYS, (params) => {
+    const encoded = params.get("plan");
+    const text = encoded === null ? null : fromBase64Url(encoded);
+    const redacted = text === null ? null : redactPlan(text);
+    if (redacted !== null) setInput(pretty(JSON.parse(redacted)));
+  });
+
   function change(value: string) {
     setInput(value);
     if (!used.current) {
@@ -237,8 +246,8 @@ export default function PlanExplainer() {
           className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
         />
         <p id="plan-privacy" className="mt-3 text-sm text-text-tertiary">
-          Only addresses, types, actions and attribute names are shown. Attribute values are never displayed or
-          included in links, because plans can contain passwords and keys.
+          Only addresses, types, actions and attribute names are shown. Attribute values are never displayed, and
+          share links carry a stripped copy of the plan without them, because plans can contain passwords and keys.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-sm text-text-tertiary">Try:</span>
@@ -349,11 +358,14 @@ export default function PlanExplainer() {
               </div>
             )}
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link href={contactHref("Infrastructure as Code", summary)} className="btn-outline">
-                Discuss this result
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+            <div className="mt-2">
+              <ResultActions
+                tool="tf-plan"
+                title="Terraform plan explained"
+                params={() => ({ plan: toBase64Url(redactPlan(input) ?? "") })}
+                topic="Infrastructure as Code"
+                summary={summary}
+              />
             </div>
           </>
         )}
