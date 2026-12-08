@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { getTool, toolCategories, tools, toolsByCategory } from "./tools";
+import { getTool, toolCategories, toolNextSteps, tools, toolsByCategory } from "./tools";
 import { services } from "./services";
 
 describe("tools", () => {
@@ -20,5 +20,23 @@ describe("tools", () => {
 
   it("only links service pages to tools that exist", () => {
     for (const s of services) for (const slug of s.freeTools ?? []) expect(getTool(slug), `${s.id} → ${slug}`).toBeDefined();
+  });
+});
+
+describe("tool next steps", () => {
+  it("gives every tool at least one next step", () => {
+    for (const tool of tools) expect(toolNextSteps[tool.slug]?.length, tool.slug).toBeGreaterThan(0);
+  });
+
+  it("only links to other tools that exist, each once", () => {
+    for (const [slug, steps] of Object.entries(toolNextSteps)) {
+      expect(getTool(slug), slug).toBeDefined();
+      const targets = steps.map((s) => s.slug);
+      expect(new Set(targets).size, slug).toBe(targets.length);
+      for (const target of targets) {
+        expect(getTool(target), `${slug} → ${target}`).toBeDefined();
+        expect(target, slug).not.toBe(slug);
+      }
+    }
   });
 });
