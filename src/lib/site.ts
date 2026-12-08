@@ -25,10 +25,13 @@ export const site = {
   street: "",
   postalCode: "",
   /**
-   * Razorpay Payment Link for the paid 60-minute session (Dashboard → Payment Links).
-   * Leave empty until the account is approved: the Pricing page then sends people to the contact form instead.
+   * Payment Links for the paid 60-minute session, one per processor in legal.paymentProcessors.
+   * - stripe: Stripe Dashboard → Payment Links, priced in USD to match pricing.ts (international cards).
+   * - razorpay: Razorpay Dashboard → Payment Links, in INR (UPI and Indian cards).
+   * Each button appears on the Pricing page once its link is set. With both empty the page
+   * sends people to the contact form instead.
    */
-  paidSessionPaymentLink: "",
+  paidSessionPaymentLinks: { stripe: "", razorpay: "" },
   /**
    * Public status page from an uptime monitor (Better Stack, UptimeRobot, …).
    * Leave empty until the monitor exists: the footer link only appears once this is set.
