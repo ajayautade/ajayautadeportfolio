@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { WrapText } from "lucide-react";
 import CopyButton from "./CopyButton";
+import DownloadButton from "./DownloadButton";
 
 interface CodeFrameProps {
   /** Left side of the caption: file name or language label. */
@@ -11,6 +12,8 @@ interface CodeFrameProps {
   meta?: React.ReactNode;
   /** Plain text for the clipboard. */
   copyText: string;
+  /** File name for a Download button next to Copy. Omit for no download. */
+  download?: string;
   /** Offer a line-wrap toggle (phones only, for blocks with long lines). */
   wrappable: boolean;
   /** The highlighted <code> element. */
@@ -22,14 +25,14 @@ interface CodeFrameProps {
  * which keeps indentation honest; on a phone, long lines can be wrapped
  * instead so the reader does not have to pan through every line.
  */
-export default function CodeFrame({ label, meta, copyText, wrappable, children }: CodeFrameProps) {
+export default function CodeFrame({ label, meta, copyText, download, wrappable, children }: CodeFrameProps) {
   const [wrap, setWrap] = useState(false);
 
   return (
     <>
       <figcaption className="flex items-center justify-between gap-4 border-b border-border py-1 pl-4 pr-2">
         <span className="min-w-0 truncate font-mono text-xs text-text-secondary">{label}</span>
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1 sm:gap-2">
           {meta}
           {wrappable && (
             <button
@@ -45,6 +48,7 @@ export default function CodeFrame({ label, meta, copyText, wrappable, children }
             </button>
           )}
           <CopyButton text={copyText} />
+          {download && <DownloadButton text={copyText} fileName={download} />}
         </span>
       </figcaption>
       <pre

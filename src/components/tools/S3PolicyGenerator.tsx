@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CodeBlock from "@/components/site/CodeBlock";
+import { downloadName } from "@/lib/download";
 import {
   buildCors,
   buildPolicy,
@@ -406,7 +407,7 @@ export default function S3PolicyGenerator() {
               </ul>
             )}
             <Tabs label="Bucket policy format" options={POLICY_OUTPUTS} value={policyOut} onChange={setPolicyOut} />
-            {policyCode && <CodeBlock key={policyOut} code={policyCode.code} lang={policyCode.lang} title={policyCode.title} />}
+            {policyCode && <CodeBlock key={policyOut} code={policyCode.code} lang={policyCode.lang} title={policyCode.title} download={downloadName(policyCode.title)} />}
             <p className="text-sm text-text-tertiary">
               To read a policy back in plain English, paste it into the{" "}
               <Link href="/tools/iam-policy-explainer" className="underline decoration-primary underline-offset-4 hover:text-text-primary">
@@ -440,10 +441,10 @@ export default function S3PolicyGenerator() {
                 <p className="text-sm text-text-tertiary">Paste this into the bucket&apos;s Permissions tab, under Cross-origin resource sharing.</p>
               </>
             )}
-            {corsOut === "terraform" && <CodeBlock key="cors-tf" code={corsOk.terraform} lang="hcl" title="main.tf" />}
+            {corsOut === "terraform" && <CodeBlock key="cors-tf" code={corsOk.terraform} lang="hcl" title="main.tf" download="main.tf" />}
             {corsOut === "cli" && (
               <>
-                <CodeBlock key="cors-json" code={corsOk.cliJson} lang="json" title="cors.json" />
+                <CodeBlock key="cors-json" code={corsOk.cliJson} lang="json" title="cors.json" download="cors.json" />
                 <CodeBlock key="cors-cli" code={corsOk.cli} lang="bash" title="Apply it with the AWS CLI" />
               </>
             )}

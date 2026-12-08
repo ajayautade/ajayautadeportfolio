@@ -7,6 +7,8 @@ interface CodeBlockProps {
   lang?: string;
   /** Optional file name or caption. */
   title?: string;
+  /** File name to offer a Download button with, e.g. "kubernetes.yaml". Omit for no download. */
+  download?: string;
 }
 
 /** About as many Martian Mono characters at 13px as fit a 320px phone's code panel. */
@@ -16,7 +18,7 @@ const PHONE_LINE_CHARS = 36;
  * Code sample card: pale surface, hairline edge, mono type, a few colour accents.
  * Scrolls sideways instead of wrapping; on phones, long lines can be wrapped on demand.
  */
-export default function CodeBlock({ code, lang, title }: CodeBlockProps) {
+export default function CodeBlock({ code, lang, title, download }: CodeBlockProps) {
   const clean = code.replace(/^\n+|\s+$/g, "");
   const lines = highlight(clean, lang);
   const longest = Math.max(...clean.split("\n").map((line) => line.length));
@@ -27,6 +29,7 @@ export default function CodeBlock({ code, lang, title }: CodeBlockProps) {
         label={title ?? <span className="type-eyebrow text-text-tertiary">{lang ?? "code"}</span>}
         meta={title && lang ? <span className="type-eyebrow text-text-tertiary">{lang}</span> : undefined}
         copyText={clean}
+        download={download}
         wrappable={longest > PHONE_LINE_CHARS}
       >
         <code>

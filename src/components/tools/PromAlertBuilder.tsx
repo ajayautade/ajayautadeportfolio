@@ -397,7 +397,7 @@ export default function PromAlertBuilder() {
                 <p className="mt-3 type-display-md text-text-primary">
                   {built.rules.length} {built.rules.length === 1 ? "alert" : "alerts"}
                 </p>
-                <CodeBlock code={built.yaml} lang="yaml" title={built.fileName} />
+                <CodeBlock code={built.yaml} lang="yaml" title={built.fileName} download={built.fileName} />
                 <p className="text-sm text-text-tertiary">
                   {format === "file" ? (
                     <>

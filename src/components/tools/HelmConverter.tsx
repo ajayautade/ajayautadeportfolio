@@ -1,12 +1,30 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { Download } from "lucide-react";
 import CodeBlock from "@/components/site/CodeBlock";
+import { saveFile } from "@/components/site/DownloadButton";
+import { createTar, downloadName } from "@/lib/download";
 import { convertToHelm, MAX_INPUT } from "@/lib/k8s-helm";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
+
+/** Packs the chart as chartname-version.tgz, the layout helm package writes and helm install reads. */
+async function downloadChart(chartName: string, files: { path: string; content: string }[]) {
+  const chartYaml = files.find((f) => f.path === "Chart.yaml")?.content ?? "";
+  const version = /^version:\s*"?([\w.+-]+)"?\s*$/m.exec(chartYaml)?.[1];
+  const tar = createTar(files.map((f) => ({ path: `${chartName}/${f.path}`, content: f.content })));
+  const base = version ? `${chartName}-${version}` : chartName;
+  if (typeof CompressionStream === "undefined") {
+    saveFile(`${base}.tar`, tar, "application/x-tar");
+  } else {
+    const gzipped = await new Response(new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+    saveFile(`${base}.tgz`, gzipped, "application/gzip");
+  }
+  trackEvent("code_downloaded", { tool: "k8s-helm" });
+}
 
 const EXAMPLES: { label: string; text: string }[] = [
   {
@@ -259,6 +277,14 @@ export default function HelmConverter() {
             <p className="mt-2 font-mono text-sm text-text-tertiary">
               {result.files.length} files · {result.objects.filter((o) => o.file).length} templates
             </p>
+            <button
+              type="button"
+              onClick={() => downloadChart(result.chartName, result.files)}
+              className="btn-outline mt-5"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download chart (.tgz)
+            </button>
 
             <div role="tablist" aria-label="Chart files" className="mt-6 flex flex-wrap gap-1.5">
               {result.files.map((f) => (
@@ -282,7 +308,13 @@ export default function HelmConverter() {
             </div>
             {active && (
               <div id="helm-file" role="tabpanel" aria-labelledby={`helm-tab-${active.path}`}>
-                <CodeBlock key={active.path} code={active.content} lang={active.lang} title={`${result.chartName}/${active.path}`} />
+                <CodeBlock
+                  key={active.path}
+                  code={active.content}
+                  lang={active.lang}
+                  title={`${result.chartName}/${active.path}`}
+                  download={downloadName(active.path)}
+                />
               </div>
             )}
 
