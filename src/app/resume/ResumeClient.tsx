@@ -30,7 +30,7 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import { personalInfo } from "@/lib/data";
 
-const RESUME_FILE_PATH = "/ajay_autade_devops_9545034120.pdf";
+const RESUME_FILE_PATH = "/resume.pdf";
 const RESUME_DOWNLOAD_FILENAME = "ajay_autade_devops_9545034120.pdf";
 
 function LinkedinIcon({ className }: { className?: string }) {
