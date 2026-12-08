@@ -86,12 +86,6 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        // The resume used to be served under this name; links to it now open the same file.
-        source: "/ajay_autade_devops_9545034120.pdf",
-        destination: "/resume.pdf",
-        permanent: true,
-      },
-      {
         source: "/delivery-policy",
         destination: "/shipping-policy",
         permanent: true,
@@ -149,6 +143,24 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/resume.pdf",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/pdf",
+          },
+          {
+            key: "Content-Disposition",
+            value: 'inline; filename="ajay_autade_devops_9545034120.pdf"',
+          },
+          // Keep the resume out of search results; it is shared by direct link only
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+        ],
+      },
+      {
+        source: "/ajay_autade_devops_9545034120.pdf",
         headers: [
           {
             key: "Content-Type",
