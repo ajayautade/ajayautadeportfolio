@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Link2 } from "lucide-react";
 import { buildShareUrl, contactHref, decodeHash, fitsInLink, hasAnyKey, type ContactTopic } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import BookCallButton from "@/components/site/BookCallButton";
 
 type HashParams = Record<string, string | string[]>;
 
@@ -84,7 +85,7 @@ export function ShareButton({ tool, title, params }: { tool: string; title: stri
   );
 }
 
-/** "Share link" and "Discuss this result", placed directly under a tool's result. */
+/** Booking call to action, "Discuss this result" and "Share link", placed directly under a tool's result. */
 export default function ResultActions({
   tool,
   title,
@@ -103,12 +104,19 @@ export default function ResultActions({
   summary: string;
 }) {
   return (
-    <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-      <Link href={contactHref(topic, summary)} className="btn-outline">
-        Discuss this result
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Link>
-      <ShareButton tool={tool} title={title} params={params} />
+    <div className="mt-6 border-t border-border pt-5">
+      <p className="text-sm text-text-secondary">
+        Need this set up for your team? Book a free 30-minute call, or send me this result and I&rsquo;ll reply by
+        email.
+      </p>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <BookCallButton source={`tool-${tool}`} className="btn-primary" />
+        <Link href={contactHref(topic, summary)} className="btn-outline">
+          Discuss this result
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+        <ShareButton tool={tool} title={title} params={params} />
+      </div>
     </div>
   );
 }
