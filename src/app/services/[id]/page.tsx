@@ -111,7 +111,7 @@ export default async function ServicePage({ params }: Params) {
             <Block title="Problems it solves" items={service.problems} />
             <div className="sm:col-span-2">
               <h2 className="type-eyebrow text-text-tertiary">How I approach it</h2>
-              <ol className="mt-4 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+              <ol className="mt-4 grid gap-x-16 gap-y-4 sm:grid-cols-2">
                 {service.approach.map((step, n) => (
                   <li key={step} className="flex gap-4 border-t border-border pt-4 text-text-secondary">
                     <span className="font-mono text-sm text-text-tertiary">{n + 1}</span>
@@ -134,7 +134,7 @@ export default async function ServicePage({ params }: Params) {
                 <p className="mt-3 text-text-secondary">{price.covers}</p>
                 <p className="mt-3 text-text-secondary">
                   The final amount is fixed in a written scope before you pay anything.{" "}
-                  <Link href="/pricing" className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                  <Link href="/pricing" className="font-medium whitespace-nowrap text-text-primary underline decoration-primary decoration-2 underline-offset-4">
                     All prices
                   </Link>
                 </p>
@@ -143,7 +143,7 @@ export default async function ServicePage({ params }: Params) {
             {freeTools.length > 0 && (
               <div className="sm:col-span-2">
                 <h2 className="type-eyebrow text-text-tertiary">Free tools for this</h2>
-                <ul className="mt-4 grid gap-x-10 gap-y-4 sm:grid-cols-2">
+                <ul className="mt-4 grid gap-x-16 gap-y-4 sm:grid-cols-2">
                   {freeTools.map((tool) => (
                     <li key={tool.slug} className="border-t border-border pt-4">
                       <Link
