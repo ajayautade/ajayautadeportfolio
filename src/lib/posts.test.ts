@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { postBodies } from "@/content/posts";
 import { getPost, isIndexableTag, lastModified, posts, relatedPosts, tagSlug, tags, getTag } from "./posts";
@@ -146,5 +148,32 @@ describe("helpers", () => {
       (o.project === withProject.project ? 3 : 0) + (o.service === withProject.service ? 2 : 0) + o.tags.filter((t) => withProject.tags.includes(t)).length;
     const best = Math.max(...posts.filter((o) => o !== withProject).map(score));
     expect(score(first)).toBe(best);
+  });
+});
+
+describe("post FAQs", () => {
+  const withFaqs = posts.filter((post) => post.faqs?.length);
+
+  it("asks each question once, with a real answer", () => {
+    for (const post of withFaqs) {
+      const questions = post.faqs!.map((faq) => faq.q);
+      expect(new Set(questions).size, post.slug).toBe(questions.length);
+      for (const faq of post.faqs!) {
+        expect(faq.q.endsWith("?"), faq.q).toBe(true);
+        expect(words(faq.a), faq.q).toBeGreaterThanOrEqual(15);
+      }
+    }
+  });
+
+  it("only uses figures that appear in the article itself", () => {
+    for (const post of withFaqs) {
+      const source = readFileSync(path.join(__dirname, "../content/posts", `${post.slug}.tsx`), "utf8");
+      const body = source.slice(source.indexOf("export default function"));
+      for (const faq of post.faqs!) {
+        for (const figure of faq.a.match(/\$[\d,]+(?:\.\d+)?|\d+(?:\.\d+)?%/g) ?? []) {
+          expect(body, `${post.slug}: ${figure} in "${faq.q}"`).toContain(figure);
+        }
+      }
+    }
   });
 });

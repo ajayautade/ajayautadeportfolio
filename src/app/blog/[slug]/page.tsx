@@ -9,6 +9,7 @@ import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import BookCallButton from "@/components/site/BookCallButton";
 import NewsletterSignup from "@/components/site/NewsletterSignup";
+import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import PostRow from "@/components/blog/PostRow";
 import { TocDisclosure, TocRail } from "@/components/blog/TableOfContents";
@@ -56,7 +57,8 @@ export default async function BlogPostPage({ params }: Params) {
   const content = postBodies[slug];
   if (!post || !content) notFound();
 
-  const { Body, headings } = content;
+  const { Body } = content;
+  const headings = post.faqs?.length ? [...content.headings, { id: "faq", title: "Common questions" }] : content.headings;
   const path = `/blog/${post.slug}`;
 
   const related = relatedPosts(post);
@@ -151,6 +153,7 @@ export default async function BlogPostPage({ params }: Params) {
                 )}
                 <TocDisclosure headings={headings} />
                 <Body />
+                {post.faqs && <FaqSection faqs={post.faqs} className="mt-16 max-w-[68ch]" />}
                 <aside aria-labelledby="service-cta-heading" className="mt-16 max-w-[68ch] border-t-2 border-text-primary pt-6">
                   <p className="type-eyebrow text-text-tertiary">I do this as a service</p>
                   <h2 id="service-cta-heading" className="mt-3 type-headline text-text-primary text-balance">
