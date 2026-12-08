@@ -348,3 +348,58 @@ export function describeOrder(order: ReplaceOrder | undefined): string {
     ? "Create before destroy: the new object is built first, then the old one is removed."
     : "Destroy before create: the old object is removed first, so there is a gap until the new one exists.";
 }
+
+/**
+ * Copies only the fields explainPlan reads into a new plan, for share links. Every attribute value
+ * (`before`, `after`, `*_sensitive`, `planned_values`, `prior_state`, `configuration`, `variables`,
+ * output values) is left behind, so a link can never carry a password or key from the plan.
+ * Returns null when the text is not a plan this tool can explain.
+ */
+export function redactPlan(text: string): string | null {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObj(doc)) return null;
+  const changes = doc.resource_changes;
+  if (!Array.isArray(changes) && !isObj(doc.output_changes)) return null;
+
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((a): a is string => typeof a === "string") : []);
+  const pathParts = (v: unknown) =>
+    Array.isArray(v) ? v.filter((p): p is string | number => typeof p === "string" || typeof p === "number") : [];
+
+  const out: Obj = {};
+  for (const key of ["format_version", "terraform_version"] as const) {
+    const value = str(doc[key]);
+    if (value !== undefined) out[key] = value;
+  }
+  if (doc.errored === true) out.errored = true;
+
+  if (Array.isArray(changes)) {
+    out.resource_changes = changes.filter(isObj).map((item) => {
+      const kept: Obj = {};
+      for (const key of ["address", "mode", "type", "name", "action_reason", "deposed", "previous_address"] as const) {
+        const value = str(item[key]);
+        if (value !== undefined) kept[key] = value;
+      }
+      const change = isObj(item.change) ? item.change : {};
+      kept.change = {
+        actions: strings(change.actions),
+        ...(Array.isArray(change.replace_paths) ? { replace_paths: change.replace_paths.map(pathParts) } : {}),
+      };
+      return kept;
+    });
+  }
+
+  if (isObj(doc.output_changes)) {
+    const outputs: Obj = {};
+    for (const [name, oc] of Object.entries(doc.output_changes)) {
+      if (isObj(oc)) outputs[name] = { actions: strings(oc.actions) };
+    }
+    out.output_changes = outputs;
+  }
+
+  return JSON.stringify(out);
+}

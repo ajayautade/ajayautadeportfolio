@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, describeOrder, explainPlan, formatPath, summaryLine, type PlanResult, type PlanSummary } from "./tf-plan";
+import { classify, describeOrder, explainPlan, formatPath, redactPlan, summaryLine, type PlanResult, type PlanSummary } from "./tf-plan";
 
 /** Values planted in every attribute field. None of them may appear in the result. */
 const SENTINELS = [
@@ -359,5 +359,38 @@ describe("describeOrder", () => {
     expect(describeOrder("create-first")).toMatch(/^Create before destroy/);
     expect(describeOrder("destroy-first")).toMatch(/^Destroy before create/);
     expect(describeOrder(undefined)).toMatch(/^Destroy before create/);
+  });
+});
+
+describe("redactPlan", () => {
+  it("keeps everything the explanation needs", () => {
+    const redacted = redactPlan(MIXED);
+    expect(redacted).not.toBeNull();
+    expect(explainPlan(redacted!)).toEqual(explainPlan(MIXED));
+  });
+
+  it("drops every attribute value, so a share link cannot leak one", () => {
+    const redacted = redactPlan(MIXED)!;
+    for (const sentinel of SENTINELS) expect(redacted).not.toContain(sentinel);
+    for (const key of ["before", "after", "after_unknown", "variables", "planned_values", "prior_state", "configuration"])
+      expect(redacted).not.toContain(`"${key}"`);
+  });
+
+  it("keeps moved, deposed and errored details", () => {
+    const text = plan(
+      [
+        rc("aws_instance.new", ["no-op"], { previous_address: "aws_instance.old" }),
+        rc("aws_instance.web", ["delete"], { deposed: "00000001" }),
+        rc("aws_instance.app", ["update"]),
+      ],
+      { errored: true },
+    );
+    expect(explainPlan(redactPlan(text)!)).toEqual(explainPlan(text));
+  });
+
+  it("returns null for text that is not a plan", () => {
+    expect(redactPlan("not json")).toBeNull();
+    expect(redactPlan("[]")).toBeNull();
+    expect(redactPlan(JSON.stringify({ Statement: [] }))).toBeNull();
   });
 });
