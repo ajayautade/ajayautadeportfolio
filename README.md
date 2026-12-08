@@ -56,7 +56,12 @@ To add an article: create a file in `src/content/posts/`, then register it in `s
 
 Fill in `street` and `postalCode` in `src/lib/site.ts`. They appear on the Contact page and the policy pages once set.
 
-Once approved, create a Razorpay Payment Link for the paid session and put its URL in `paidSessionPaymentLink` in the same file. The Pricing page button then takes payment directly.
+Payments use two providers, listed in `paymentProcessors` in `src/lib/legal.ts` (the policy pages read from there):
+
+- **Stripe** for card payments from outside India. New Indian accounts are invite-only and need a registered business (a sole proprietorship with Udyam registration works); Stripe in India does not take UPI.
+- **Razorpay** for payments from India, including UPI.
+
+Once an account is approved, create a Payment Link for the 60-minute session (Stripe in USD, Razorpay in INR) and put its URL in `paidSessionPaymentLinks` in `src/lib/site.ts`. Each provider's button appears on the Pricing page once its link is set; with both empty the page sends people to the contact form. Project invoices can be sent from either dashboard, so they need no site change.
 
 ## Environment
 
