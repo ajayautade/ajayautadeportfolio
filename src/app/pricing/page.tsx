@@ -9,7 +9,7 @@ import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
 import Availability from "@/components/site/Availability";
 import TrackedLink from "@/components/site/TrackedLink";
-import { legal } from "@/lib/legal";
+import { legal, paymentProcessorUses } from "@/lib/legal";
 import { currency, formatInr, formatRupees, hasRupeePrices, priceItems, supportPlan } from "@/lib/pricing";
 import { process } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
@@ -31,7 +31,7 @@ const contactHref = (topic: string, item: string) =>
 const terms = [
   {
     title: "How payment works",
-    text: `The intro call is free. A working session is paid in full when you book. A project is paid ${legal.advancePercent}% in advance and ${100 - legal.advancePercent}% at handover. Payments are processed by ${legal.paymentProcessor}.`,
+    text: `The intro call is free. A working session is paid in full when you book. A project is paid ${legal.advancePercent}% in advance and ${100 - legal.advancePercent}% at handover. Payments are processed by ${paymentProcessorUses}.`,
   },
   {
     title: "What a “from” price means",

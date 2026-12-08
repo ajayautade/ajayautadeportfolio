@@ -10,7 +10,7 @@ import SampleDocument, { DocSection } from "@/components/site/SampleDocument";
 import FlowDiagram from "@/components/projects/FlowDiagram";
 import { A, DataTable, Prose } from "@/components/blog/Prose";
 import { checkupQuestions, priorityLabels, type Priority } from "@/lib/checkup";
-import { legal } from "@/lib/legal";
+import { legal, paymentProcessorUses } from "@/lib/legal";
 import { priceItems, priceLabel } from "@/lib/pricing";
 import { getProject } from "@/lib/projects";
 import { process } from "@/lib/services";
@@ -402,7 +402,7 @@ export default function SampleDeliverablesPage() {
                       The other {100 - legal.advancePercent}% is due at handover: the code in your repositories and the
                       walkthrough done.
                     </li>
-                    <li>Payments are processed by {legal.paymentProcessor}.</li>
+                    <li>Payments are processed by {paymentProcessorUses}.</li>
                   </ul>
                   <p>
                     These are the terms on the <A href="/pricing">Pricing</A> page. The full versions are the{" "}

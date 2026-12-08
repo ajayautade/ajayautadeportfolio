@@ -78,7 +78,7 @@ export default function RefundPolicyPage() {
 
       <H2 id="timeline">When the refund arrives</H2>
       <p>
-        Approved refunds are sent to the original payment method through {legal.paymentProcessor}. They are credited
+        Approved refunds are sent to the original payment method, through the provider you paid with ({legal.paymentProcessors.map((p) => p.name).join(" or ")}). They are credited
         within {legal.refundWorkingDays}; the exact time depends on your bank or card issuer.
       </p>
 
