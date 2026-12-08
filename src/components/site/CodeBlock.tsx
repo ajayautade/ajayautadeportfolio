@@ -27,7 +27,7 @@ export default function CodeBlock({ code, lang, title, download }: CodeBlockProp
     <figure className="panel my-6 overflow-hidden">
       <CodeFrame
         label={title ?? <span className="type-eyebrow text-text-tertiary">{lang ?? "code"}</span>}
-        meta={title && lang ? <span className="type-eyebrow text-text-tertiary">{lang}</span> : undefined}
+        meta={title && lang ? <span className="type-eyebrow text-text-tertiary max-sm:hidden">{lang}</span> : undefined}
         copyText={clean}
         download={download}
         wrappable={longest > PHONE_LINE_CHARS}

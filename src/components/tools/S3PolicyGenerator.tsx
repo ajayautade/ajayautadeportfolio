@@ -394,7 +394,7 @@ export default function S3PolicyGenerator() {
             <dl className="mt-3 border-t border-text-primary">
               {policyOk.lines.map((line) => (
                 <div key={line.sid} className="border-b border-border py-3">
-                  <dt className="break-all font-mono text-xs text-text-tertiary">{line.sid}</dt>
+                  <dt className="[overflow-wrap:anywhere] font-mono text-xs text-text-tertiary">{line.sid}</dt>
                   <dd className="mt-1 text-text-primary text-pretty">{line.text}</dd>
                 </div>
               ))}
