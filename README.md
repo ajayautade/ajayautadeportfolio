@@ -32,7 +32,7 @@ Requires Node.js 20 or newer. A `Dockerfile` builds the standalone output for co
 | `/projects`, `/projects/[slug]` | Case studies, written from each repo's README |
 | `/blog`, `/blog/[slug]`, `/blog/tag/[tag]`, `/feed.xml` | Articles, topic pages and RSS |
 | `/tools`, `/tools/[tool]` | Eleven free browser tools, listed in `src/lib/tools.ts`, each with a shareable result link |
-| `/about`, `/contact`, `/certifications`, `/deep-dives`, `/resume` | Background and contact |
+| `/about`, `/contact`, `/certifications`, `/deep-dives` | Background and contact |
 | `/privacy`, `/terms`, `/refund-policy`, `/shipping-policy` | Policies |
 | `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` | Generated from the data files for search engines and AI assistants |
 
