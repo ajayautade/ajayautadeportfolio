@@ -9,8 +9,8 @@ export const legal = {
   advancePercent: 50,
   /** Notice needed to cancel or move a consultation call for a full refund. */
   consultationNoticeHours: 24,
-  /** How long an approved refund takes to reach the original payment method. */
-  refundWorkingDays: "5 to 7 working days",
+  /** How long an approved refund takes to reach the original payment method (card refunds through Stripe take up to 10). */
+  refundWorkingDays: "5 to 10 working days",
   /** How quickly a refund or cancellation request gets a reply. */
   replyWorkingDays: "2 working days",
   governingLaw: "India",
