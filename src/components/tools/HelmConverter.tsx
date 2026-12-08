@@ -224,6 +224,7 @@ export default function HelmConverter() {
             rows={24}
             aria-invalid={"error" in result}
             aria-describedby={"error" in result ? "helm-error" : undefined}
+            wrap="off"
             className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
           />
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -296,7 +297,7 @@ export default function HelmConverter() {
                   aria-selected={active?.path === f.path}
                   aria-controls="helm-file"
                   onClick={() => setSelected(f.path)}
-                  className={`flex min-h-10 max-w-full items-center break-all rounded-sm border px-3 text-left font-mono text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary ${
+                  className={`flex min-h-10 max-w-full items-center [overflow-wrap:anywhere] rounded-sm border px-3 text-left font-mono text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary ${
                     active?.path === f.path
                       ? "border-text-primary bg-text-primary text-bg"
                       : "border-border-strong text-text-primary hover:border-text-primary"
@@ -357,8 +358,8 @@ export default function HelmConverter() {
 
             <p className="mt-8 text-sm text-text-tertiary">
               Save the files in a folder named <code className="font-mono text-text-secondary">{result.chartName}</code>, then run{" "}
-              <code className="break-all font-mono text-text-secondary">helm lint {result.chartName}</code> and{" "}
-              <code className="break-all font-mono text-text-secondary">helm template {result.chartName}</code> to check them before
+              <code className="[overflow-wrap:anywhere] font-mono text-text-secondary">helm lint {result.chartName}</code> and{" "}
+              <code className="[overflow-wrap:anywhere] font-mono text-text-secondary">helm template {result.chartName}</code> to check them before
               installing.
             </p>
 

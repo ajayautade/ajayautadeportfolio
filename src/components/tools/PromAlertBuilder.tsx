@@ -442,6 +442,7 @@ export default function PromAlertBuilder() {
               rows={24}
               aria-invalid={"error" in checked}
               aria-describedby={"error" in checked ? "prom-check-error" : undefined}
+              wrap="off"
               className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
             />
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -518,7 +519,7 @@ function CheckOutput({ result, rulesText, scrape }: { result: Exclude<ReturnType
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
                 {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
-                <span className="break-all font-mono text-xs text-text-tertiary">
+                <span className="[overflow-wrap:anywhere] font-mono text-xs text-text-tertiary">
                   {f.group} · {f.rule}
                 </span>
               </div>

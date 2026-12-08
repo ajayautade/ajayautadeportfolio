@@ -215,7 +215,7 @@ export default function OidcTrustGenerator() {
               {result.subjects.map((s) => (
                 <div key={s} className="border-b border-border py-3">
                   <dt className="sr-only">Allowed subject</dt>
-                  <dd className="break-all font-mono text-sm text-text-primary">{s}</dd>
+                  <dd className="[overflow-wrap:anywhere] font-mono text-sm text-text-primary">{s}</dd>
                 </div>
               ))}
             </dl>

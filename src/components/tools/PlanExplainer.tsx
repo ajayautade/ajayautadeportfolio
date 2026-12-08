@@ -177,13 +177,13 @@ function ChangeList({ title, items }: { title: string; items: PlannedChange[] })
       <ul className="mt-3 border-t border-border">
         {items.map((c) => (
           <li key={`${c.address}-${c.deposed}`} className="border-b border-border py-3">
-            <span className="block break-all font-mono text-sm text-text-primary">{c.address}</span>
+            <span className="block [overflow-wrap:anywhere] font-mono text-sm text-text-primary">{c.address}</span>
             <span className="mt-0.5 block text-sm text-text-tertiary">
               {c.mode === "data" ? "data source " : ""}
               <span className="font-mono">{c.type}</span>
               {c.previousAddress && (
                 <>
-                  , moved from <span className="break-all font-mono">{c.previousAddress}</span>
+                  , moved from <span className="[overflow-wrap:anywhere] font-mono">{c.previousAddress}</span>
                 </>
               )}
               {c.kind === "other" && <>, actions {c.actions.join(", ")}</>}
@@ -243,6 +243,7 @@ export default function PlanExplainer() {
           rows={20}
           aria-invalid={"error" in result}
           aria-describedby={"error" in result ? "plan-error plan-privacy" : "plan-privacy"}
+          wrap="off"
           className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
         />
         <p id="plan-privacy" className="mt-3 text-sm text-text-tertiary">
@@ -305,7 +306,7 @@ export default function PlanExplainer() {
                         {c.highRisk && <span className="tech-pill">{KIND_LABEL[c.kind]}</span>}
                         <span className="font-mono text-xs text-text-tertiary">{c.type}</span>
                       </div>
-                      <p className="mt-3 break-all font-mono text-sm text-text-primary">{c.address}</p>
+                      <p className="mt-3 [overflow-wrap:anywhere] font-mono text-sm text-text-primary">{c.address}</p>
                       <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
                         {c.kind === "replace" && <li>{describeOrder(c.order)}</li>}
                         {c.replacePaths.length > 0 && (

@@ -127,6 +127,7 @@ export default function IamPolicyExplainer() {
           rows={20}
           aria-invalid={"error" in result}
           aria-describedby={"error" in result ? "policy-error" : undefined}
+          wrap="off"
           className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
         />
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
