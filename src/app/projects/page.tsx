@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
@@ -67,7 +67,7 @@ export default function ProjectsPage() {
                         className="mt-6 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
                       >
                         Read the case study
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     </div>
                   </article>

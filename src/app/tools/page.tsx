@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
@@ -66,13 +66,13 @@ export default function ToolsPage() {
                       >
                         <span className="type-headline text-text-primary group-hover:text-primary transition-colors">{tool.title}</span>
                         <span className="text-text-secondary">{tool.summary}</span>
-                        <ArrowUpRight
+                        <ArrowRight
                           className="hidden sm:block h-5 w-5 self-center text-text-tertiary group-hover:text-text-primary transition-colors"
                           aria-hidden="true"
                         />
                         <span className="inline-flex items-center gap-1.5 text-sm font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4 sm:hidden">
                           Open the tool
-                          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </span>
                       </Link>
                     </li>
