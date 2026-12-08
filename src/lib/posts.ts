@@ -1,3 +1,4 @@
+import type { Faq } from "@/lib/faq";
 import { meta as shrinkMlImage } from "@/content/posts/shrink-ml-docker-image-multi-stage-build";
 import { meta as oidcTerraform } from "@/content/posts/github-actions-aws-oidc-terraform";
 import { meta as mysqlBackup } from "@/content/posts/mysql-backup-to-s3-bash-cron";
@@ -41,6 +42,11 @@ export interface PostMeta {
    * in it must appear in the article itself.
    */
   summary?: string;
+  /**
+   * Questions people search for, answered in plain text after the article, with FAQPage
+   * structured data. Every figure in an answer must appear in the article itself.
+   */
+  faqs?: Faq[];
 }
 
 /** Every published article, newest first. */

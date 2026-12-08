@@ -17,6 +17,32 @@ export const meta: PostMeta = {
   cta: "Not sure where your own AWS bill goes? I can go through what you run and write up what each part costs and what can go.",
   summary:
     "A small EKS cluster (two t3.medium nodes, one NAT gateway, one Application Load Balancer) costs $197.16 a month in N. Virginia and $211.33 in Mumbai before traffic, at on-demand prices published on 15 November 2026. The control plane alone is $73.00, more than both nodes ($60.74), and rises to $438.00 once the Kubernetes version moves to extended support.",
+  faqs: [
+    {
+      q: "How much does an EKS cluster cost per month?",
+      a: "The cluster itself is $0.10 an hour, $73.00 a month, whatever its size. A small working cluster with two t3.medium nodes, one NAT gateway and one Application Load Balancer comes to $197.16 a month in N. Virginia and $211.33 in Mumbai before data transfer.",
+    },
+    {
+      q: "Is there a free tier for Amazon EKS?",
+      a: "No. The AWS Free Tier page lists no free allowance for EKS. New AWS accounts get $100 in credits up front and up to $200 over six months, but check in your billing console whether those credits cover EKS before relying on them.",
+    },
+    {
+      q: "What is EKS extended support and what does it cost?",
+      a: "Each Kubernetes version gets 14 months of standard support on EKS, then 12 months of extended support. In extended support the cluster fee rises from $0.10 to $0.60 an hour, which takes it from $73.00 to $438.00 a month. Upgrading the version before then avoids the charge.",
+    },
+    {
+      q: "How much does EKS Auto Mode cost?",
+      a: "Auto Mode adds a management fee per instance on top of the normal EC2 price. In every example on the EKS pricing page the fee is 12% of the instance's on-demand price; for a t3.medium in N. Virginia that is $0.00499 an hour, about $3.64 a month per node.",
+    },
+    {
+      q: "How much does EKS on Fargate cost?",
+      a: "You pay per pod instead of per node: $0.04048 per vCPU-hour and $0.004445 per GB-hour in N. Virginia, billed per second with a one-minute minimum. A pod with 0.25 vCPU and 0.5 GB running all month costs about $9.01, plus the $73.00 cluster fee.",
+    },
+    {
+      q: "How much does EKS Anywhere cost?",
+      a: "The EKS Anywhere software is open source and free. The optional enterprise subscription is $24,000 per cluster on a 1-year term, billed $2,000 a month, or $18,000 per cluster per year on a 3-year term, billed $1,500 a month, and it needs an AWS Enterprise Support or Enterprise On-Ramp plan.",
+    },
+  ],
 };
 
 export const headings: Heading[] = [

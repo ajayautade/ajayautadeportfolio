@@ -4,9 +4,11 @@ import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import NewsletterSignup from "@/components/site/NewsletterSignup";
+import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl } from "@/lib/site";
 import { getTool, toolPath, tools } from "@/lib/tools";
+import type { Faq } from "@/lib/faq";
 
 interface ToolShellProps {
   slug: string;
@@ -17,10 +19,12 @@ interface ToolShellProps {
   /** Reference notes under the tool: title plus body. */
   notes: { title: string; body: React.ReactNode }[];
   notesHeading: string;
+  /** Questions people search for, shown after the notes with FAQPage structured data. */
+  faqs?: Faq[];
 }
 
 /** Shared page frame for the calculators: hero, tool, reference notes, other tools, structured data. */
-export default function ToolShell({ slug, lead, description, children, notes, notesHeading }: ToolShellProps) {
+export default function ToolShell({ slug, lead, description, children, notes, notesHeading, faqs = [] }: ToolShellProps) {
   const tool = getTool(slug);
   if (!tool) throw new Error(`Unknown tool: ${slug}`);
   const path = toolPath(slug);
@@ -64,6 +68,12 @@ export default function ToolShell({ slug, lead, description, children, notes, no
             </dl>
           </div>
         </section>
+
+        {faqs.length > 0 && (
+          <div className="section-container max-w-4xl pt-16 sm:pt-24">
+            <FaqSection faqs={faqs} id="faq-heading" title="Questions people ask" />
+          </div>
+        )}
 
         <section aria-labelledby="other-tools-heading" className="py-16 sm:py-20">
           <div className="section-container">
