@@ -527,7 +527,7 @@ export default function SampleDeliverablesPage() {
                 {
                   label: "Repository",
                   value: (
-                    <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className={`${linkClass} break-all`}>
+                    <a href={project.repoUrl} target="_blank" rel="noopener noreferrer" className={`${linkClass} [overflow-wrap:anywhere]`}>
                       {project.repoUrl.replace("https://", "")}
                     </a>
                   ),
