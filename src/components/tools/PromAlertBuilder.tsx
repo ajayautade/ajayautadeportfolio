@@ -7,6 +7,7 @@ import {
   buildRules,
   checkRules,
   SEVERITIES,
+  TEMPLATE_GROUPS,
   TEMPLATES,
   type AlertChoice,
   type Severity,
@@ -22,7 +23,10 @@ type Mode = "build" | "check";
 type Overrides = { alertName: string; forDuration: string; severity: string };
 
 const TOOL = "prom-alerts";
-const SHARE_KEYS = ["mode", "t", "g", "rb", "fmt", "cfg", "rules", "scrape"];
+const SHARE_KEYS = ["mode", "t", "g", "rb", "fmt", "cfg", "rules", "scrape", "mn", "mns", "ml"];
+const DEFAULT_NAMESPACE = "monitoring";
+/** Templates in the order the builder lists them, which is also the order of the rules it writes. */
+const ORDERED = TEMPLATE_GROUPS.flatMap((g) => TEMPLATES.filter((t) => t.group === g.id));
 const DEFAULT_SELECTED: TemplateId[] = ["error-rate", "latency", "target-down", "disk-filling"];
 
 const SEVERITY: Record<Severity, { label: string; className: string }> = {
@@ -123,6 +127,9 @@ export default function PromAlertBuilder() {
   const [groupName, setGroupName] = useState("service-alerts");
   const [runbookBase, setRunbookBase] = useState("");
   const [format, setFormat] = useState<"file" | "crd">("file");
+  const [crdName, setCrdName] = useState("");
+  const [crdNamespace, setCrdNamespace] = useState(DEFAULT_NAMESPACE);
+  const [crdLabels, setCrdLabels] = useState("");
 
   // Check mode
   const [rulesText, setRulesText] = useState(EXAMPLES[0].text);
@@ -130,14 +137,17 @@ export default function PromAlertBuilder() {
 
   const alerts: AlertChoice[] = useMemo(
     () =>
-      TEMPLATES.filter((t) => selected.includes(t.id)).map((t) => ({
+      ORDERED.filter((t) => selected.includes(t.id)).map((t) => ({
         template: t.id,
         values: values[t.id],
         ...(t.fixedRules ? {} : overrides[t.id]),
       })),
     [selected, values, overrides],
   );
-  const built = useMemo(() => buildRules({ groupName, runbookBase, format, alerts }), [groupName, runbookBase, format, alerts]);
+  const built = useMemo(
+    () => buildRules({ groupName, runbookBase, format, alerts, crdName, crdNamespace, crdLabels }),
+    [groupName, runbookBase, format, alerts, crdName, crdNamespace, crdLabels],
+  );
   const checked = useMemo(() => checkRules(rulesText, scrape), [rulesText, scrape]);
 
   useSharedHash(SHARE_KEYS, (params) => {
@@ -158,6 +168,13 @@ export default function PromAlertBuilder() {
     if (rb !== null) setRunbookBase(rb);
     const fmt = params.get("fmt");
     if (fmt === "file" || fmt === "crd") setFormat(fmt);
+    const mn = cleanText(params.get("mn"), 253);
+    if (mn !== null) setCrdName(mn);
+    const mns = cleanText(params.get("mns"), 63);
+    if (mns !== null) setCrdNamespace(mns);
+    const ml = params.get("ml");
+    const labelText = ml === null ? null : fromBase64Url(ml);
+    if (labelText !== null && labelText.length <= 2000) setCrdLabels(labelText);
     const cfg = params.get("cfg");
     const json = cfg === null ? null : fromBase64Url(cfg);
     if (json === null) return;
@@ -185,6 +202,10 @@ export default function PromAlertBuilder() {
     touch();
     setSelected((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   };
+  const setGroupSelected = (ids: TemplateId[], on: boolean) => {
+    touch();
+    setSelected((list) => (on ? [...new Set([...list, ...ids])] : list.filter((x) => !ids.includes(x))));
+  };
   const setValue = (id: TemplateId, key: string, value: string) => {
     touch();
     setValues((all) => ({ ...all, [id]: { ...all[id], [key]: value } }));
@@ -197,7 +218,8 @@ export default function PromAlertBuilder() {
   const shareBuild = () => {
     const cfg: Record<string, { v: Record<string, string>; o: Overrides }> = {};
     for (const id of selected) cfg[id] = { v: values[id], o: overrides[id] };
-    return { mode: "build", t: selected, g: groupName, rb: runbookBase, fmt: format, cfg: toBase64Url(JSON.stringify(cfg)) };
+    const crd = format === "crd" ? { mn: crdName, mns: crdNamespace, ...(crdLabels.trim() ? { ml: toBase64Url(crdLabels) } : {}) } : {};
+    return { mode: "build", t: selected, g: groupName, rb: runbookBase, fmt: format, cfg: toBase64Url(JSON.stringify(cfg)), ...crd };
   };
 
   return (
@@ -268,117 +290,216 @@ export default function PromAlertBuilder() {
                   />
                 </div>
               </div>
+              {format === "crd" && (
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <FieldLabel htmlFor="prom-crd-name" hint="metadata.name">
+                      Resource name
+                    </FieldLabel>
+                    <input
+                      id="prom-crd-name"
+                      value={crdName}
+                      placeholder={"yaml" in built ? built.fileName.replace(/\.yaml$/, "") : "alerts"}
+                      onChange={(e) => {
+                        touch();
+                        setCrdName(e.target.value);
+                      }}
+                      spellCheck={false}
+                      autoComplete="off"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <FieldLabel htmlFor="prom-crd-ns" hint="metadata.namespace">
+                      Namespace
+                    </FieldLabel>
+                    <input
+                      id="prom-crd-ns"
+                      value={crdNamespace}
+                      onChange={(e) => {
+                        touch();
+                        setCrdNamespace(e.target.value);
+                      }}
+                      spellCheck={false}
+                      autoComplete="off"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <FieldLabel htmlFor="prom-crd-labels" hint="key=value, one per line">
+                      Labels
+                    </FieldLabel>
+                    <textarea
+                      id="prom-crd-labels"
+                      value={crdLabels}
+                      rows={2}
+                      placeholder="release=kube-prometheus-stack"
+                      onChange={(e) => {
+                        touch();
+                        setCrdLabels(e.target.value);
+                      }}
+                      aria-describedby="prom-crd-note"
+                      spellCheck={false}
+                      autoComplete="off"
+                      className={`${inputClass} resize-y`}
+                    />
+                    <p id="prom-crd-note" className="mt-2 text-sm text-text-tertiary">
+                      The Prometheus Operator only loads PrometheusRules whose labels match its{" "}
+                      <code className="font-mono text-text-secondary">ruleSelector</code>, and by default only from its own
+                      namespace. With kube-prometheus-stack that is usually{" "}
+                      <code className="font-mono text-text-secondary">release=&lt;your Helm release&gt;</code>. Check yours:
+                    </p>
+                    <pre tabIndex={0} className="panel mt-2 overflow-x-auto px-3 py-2 font-mono text-[13px] leading-[1.6] text-text-primary">
+                      <code>{"kubectl get prometheus -A -o jsonpath='{.items[*].spec.ruleSelector}'"}</code>
+                    </pre>
+                  </div>
+                </div>
+              )}
             </fieldset>
 
             <fieldset>
               <legend className="type-headline text-text-primary">Alerts</legend>
-              <ul className="mt-5 border-t border-text-primary">
-                {TEMPLATES.map((t) => {
-                  const on = selected.includes(t.id);
-                  return (
-                    <li key={t.id} className="border-b border-border py-4">
-                      <label className="flex cursor-pointer gap-3">
-                        <input
-                          type="checkbox"
-                          checked={on}
-                          onChange={() => toggle(t.id)}
-                          className="mt-1 h-5 w-5 shrink-0 accent-text-primary"
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-medium text-text-primary">{t.label}</span>
-                          <span className="block text-sm text-text-secondary">{t.summary}</span>
+              {TEMPLATE_GROUPS.map((group) => {
+                const inGroup = TEMPLATES.filter((t) => t.group === group.id);
+                const groupIds = inGroup.map((t) => t.id);
+                const count = groupIds.filter((id) => selected.includes(id)).length;
+                return (
+                  <div key={group.id} className="mt-8 first-of-type:mt-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <h3 className="type-eyebrow text-text-secondary">
+                        {group.label}{" "}
+                        <span className="font-mono font-normal normal-case tracking-normal text-text-tertiary">
+                          {count}/{inGroup.length}
                         </span>
-                      </label>
-                      {on && (
-                        <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:pl-8">
-                          {t.fields.map((f) => {
-                            const id = `prom-${t.id}-${f.key}`;
-                            return (
-                              <div key={f.key} className="min-w-0">
-                                <FieldLabel htmlFor={id} hint={f.hint}>
-                                  {f.label}
-                                </FieldLabel>
-                                {f.kind === "select" ? (
-                                  <select
-                                    id={id}
-                                    value={values[t.id][f.key]}
-                                    onChange={(e) => setValue(t.id, f.key, e.target.value)}
-                                    className={inputClass}
-                                  >
-                                    {f.options?.map((o) => (
-                                      <option key={o} value={o}>
-                                        {o}
-                                      </option>
-                                    ))}
-                                  </select>
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setGroupSelected(groupIds, count < inGroup.length)}
+                        className="tap text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary"
+                      >
+                        {count < inGroup.length ? "Select all" : "Clear"}
+                        <span className="sr-only"> in {group.label}</span>
+                      </button>
+                    </div>
+                    {group.id === "kubernetes-workloads" && (
+                      <p className="mt-1 text-sm text-text-tertiary">
+                        The Kubernetes rules, and why each threshold, are explained in{" "}
+                        <Link href="/blog/kubernetes-prometheus-alert-rules" className="underline decoration-primary decoration-2 underline-offset-4">
+                          Prometheus alert rules every Kubernetes cluster needs
+                        </Link>
+                        .
+                      </p>
+                    )}
+                    <ul className="mt-3 border-t border-text-primary">
+                      {inGroup.map((t) => {
+                        const on = selected.includes(t.id);
+                        return (
+                          <li key={t.id} className="border-b border-border py-4">
+                            <label className="flex cursor-pointer gap-3">
+                              <input
+                                type="checkbox"
+                                checked={on}
+                                onChange={() => toggle(t.id)}
+                                className="mt-1 h-5 w-5 shrink-0 accent-text-primary"
+                              />
+                              <span className="min-w-0">
+                                <span className="block font-medium text-text-primary">{t.label}</span>
+                                <span className="block text-sm text-text-secondary">{t.summary}</span>
+                              </span>
+                            </label>
+                            {on && (
+                              <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:pl-8">
+                                {t.fields.map((f) => {
+                                  const id = `prom-${t.id}-${f.key}`;
+                                  return (
+                                    <div key={f.key} className="min-w-0">
+                                      <FieldLabel htmlFor={id} hint={f.hint}>
+                                        {f.label}
+                                      </FieldLabel>
+                                      {f.kind === "select" ? (
+                                        <select
+                                          id={id}
+                                          value={values[t.id][f.key]}
+                                          onChange={(e) => setValue(t.id, f.key, e.target.value)}
+                                          className={inputClass}
+                                        >
+                                          {f.options?.map((o) => (
+                                            <option key={o} value={o}>
+                                              {o}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      ) : (
+                                        <input
+                                          id={id}
+                                          value={values[t.id][f.key]}
+                                          inputMode={f.kind === "number" ? "decimal" : undefined}
+                                          onChange={(e) => setValue(t.id, f.key, e.target.value)}
+                                          spellCheck={false}
+                                          autoComplete="off"
+                                          className={inputClass}
+                                        />
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {t.fixedRules ? (
+                                  <p className="text-sm text-text-tertiary sm:col-span-2">
+                                    Writes two alerts: ErrorBudgetBurnFast (critical, 14.4× over 1h and 5m) and ErrorBudgetBurnSlow
+                                    (warning, 6× over 6h and 30m).
+                                  </p>
                                 ) : (
-                                  <input
-                                    id={id}
-                                    value={values[t.id][f.key]}
-                                    inputMode={f.kind === "number" ? "decimal" : undefined}
-                                    onChange={(e) => setValue(t.id, f.key, e.target.value)}
-                                    spellCheck={false}
-                                    autoComplete="off"
-                                    className={inputClass}
-                                  />
+                                  <>
+                                    <div className="min-w-0">
+                                      <FieldLabel htmlFor={`prom-${t.id}-name`}>Alert name</FieldLabel>
+                                      <input
+                                        id={`prom-${t.id}-name`}
+                                        value={overrides[t.id].alertName}
+                                        onChange={(e) => setOverride(t.id, "alertName", e.target.value)}
+                                        spellCheck={false}
+                                        autoComplete="off"
+                                        className={inputClass}
+                                      />
+                                    </div>
+                                    <div className="grid min-w-0 grid-cols-2 gap-4">
+                                      <div className="min-w-0">
+                                        <FieldLabel htmlFor={`prom-${t.id}-for`}>for</FieldLabel>
+                                        <input
+                                          id={`prom-${t.id}-for`}
+                                          value={overrides[t.id].forDuration}
+                                          onChange={(e) => setOverride(t.id, "forDuration", e.target.value)}
+                                          spellCheck={false}
+                                          autoComplete="off"
+                                          className={inputClass}
+                                        />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <FieldLabel htmlFor={`prom-${t.id}-sev`}>Severity</FieldLabel>
+                                        <select
+                                          id={`prom-${t.id}-sev`}
+                                          value={overrides[t.id].severity}
+                                          onChange={(e) => setOverride(t.id, "severity", e.target.value)}
+                                          className={inputClass}
+                                        >
+                                          {[...new Set([...SEVERITIES, t.defaultSeverity])].map((s) => (
+                                            <option key={s} value={s}>
+                                              {s}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                    </div>
+                                  </>
                                 )}
                               </div>
-                            );
-                          })}
-                          {t.fixedRules ? (
-                            <p className="text-sm text-text-tertiary sm:col-span-2">
-                              Writes two alerts: ErrorBudgetBurnFast (critical, 14.4× over 1h and 5m) and ErrorBudgetBurnSlow
-                              (warning, 6× over 6h and 30m).
-                            </p>
-                          ) : (
-                            <>
-                              <div className="min-w-0">
-                                <FieldLabel htmlFor={`prom-${t.id}-name`}>Alert name</FieldLabel>
-                                <input
-                                  id={`prom-${t.id}-name`}
-                                  value={overrides[t.id].alertName}
-                                  onChange={(e) => setOverride(t.id, "alertName", e.target.value)}
-                                  spellCheck={false}
-                                  autoComplete="off"
-                                  className={inputClass}
-                                />
-                              </div>
-                              <div className="grid min-w-0 grid-cols-2 gap-4">
-                                <div className="min-w-0">
-                                  <FieldLabel htmlFor={`prom-${t.id}-for`}>for</FieldLabel>
-                                  <input
-                                    id={`prom-${t.id}-for`}
-                                    value={overrides[t.id].forDuration}
-                                    onChange={(e) => setOverride(t.id, "forDuration", e.target.value)}
-                                    spellCheck={false}
-                                    autoComplete="off"
-                                    className={inputClass}
-                                  />
-                                </div>
-                                <div className="min-w-0">
-                                  <FieldLabel htmlFor={`prom-${t.id}-sev`}>Severity</FieldLabel>
-                                  <select
-                                    id={`prom-${t.id}-sev`}
-                                    value={overrides[t.id].severity}
-                                    onChange={(e) => setOverride(t.id, "severity", e.target.value)}
-                                    className={inputClass}
-                                  >
-                                    {SEVERITIES.map((s) => (
-                                      <option key={s} value={s}>
-                                        {s}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
             </fieldset>
           </div>
 
@@ -406,9 +527,9 @@ export default function PromAlertBuilder() {
                     </>
                   ) : (
                     <>
-                      Apply it with <code className="font-mono text-text-secondary">{built.command}</code>. Your Prometheus
-                      resource&apos;s <code className="font-mono text-text-secondary">ruleSelector</code> decides which
-                      PrometheusRules it loads, so add the labels it expects to metadata.
+                      Apply it with <code className="font-mono text-text-secondary">{built.command}</code>. If the rules do
+                      not show up in Prometheus, compare the labels above with your Prometheus resource&apos;s{" "}
+                      <code className="font-mono text-text-secondary">ruleSelector</code>.
                     </>
                   )}
                 </p>
