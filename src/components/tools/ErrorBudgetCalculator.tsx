@@ -3,8 +3,11 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import {
+  achievedAvailability,
   allowedDowntime,
+  allowedSeconds,
   budgetStatus,
+  burnRateAlerts,
   combinedAvailability,
   formatDuration,
   formatPercent,
@@ -14,6 +17,7 @@ import {
   nines,
   parseIncidentMinutes,
   parseTarget,
+  REVERSE_PERIODS,
   TARGET_PRESETS,
   WINDOW_PRESETS,
   windowElapsed,
@@ -39,8 +43,16 @@ const DEFAULT_COMPONENTS: ComponentRow[] = [
   { name: "Database", availability: "99.95", copies: "1" },
 ];
 const MAX_ROWS = 20;
+const DEFAULT_DOWNTIME = "43m";
+const DEFAULT_REVERSE_PERIOD = "month";
 
-const SHARE_KEYS = ["t", "w", "e", "i", "c"];
+const SHARE_KEYS = ["t", "w", "e", "i", "c", "d", "p"];
+
+/** A share of the budget or of requests, as a readable percentage: 0.02 → "2%", 0.0144 → "1.44%". */
+const percentOf = (fraction: number) => `${Number((fraction * 100).toPrecision(4))}%`;
+
+const windowLabel = (seconds: number) =>
+  seconds % 86_400 === 0 ? `${seconds / 86_400}d` : seconds % 3600 === 0 ? `${seconds / 3600}h` : `${seconds / 60}m`;
 
 const chip = (active: boolean) =>
   `tech-pill min-h-9 font-mono normal-case tracking-normal transition-colors ${
@@ -55,6 +67,8 @@ export default function ErrorBudgetCalculator() {
   const [incidents, setIncidents] = useState<string[]>(DEFAULT_INCIDENTS);
   const [elapsed, setElapsed] = useState(DEFAULT_ELAPSED);
   const [components, setComponents] = useState<ComponentRow[]>(DEFAULT_COMPONENTS);
+  const [downtimeInput, setDowntimeInput] = useState(DEFAULT_DOWNTIME);
+  const [reversePeriod, setReversePeriod] = useState(DEFAULT_REVERSE_PERIOD);
   const used = useRef(false);
 
   function touch() {
@@ -80,6 +94,10 @@ export default function ErrorBudgetCalculator() {
       .filter((p) => p.length === 3 && p[0].length <= 40 && p[1].length <= 12 && /^\d{1,2}$/.test(p[2]))
       .map(([name, availability, copies]) => ({ name, availability, copies }));
     if (c.length > 0) setComponents(c);
+    const d = params.get("d");
+    if (d !== null && d.length <= 12 && Number.isFinite(parseIncidentMinutes(d))) setDowntimeInput(d);
+    const p = params.get("p");
+    if (p && REVERSE_PERIODS.some((period) => period.id === p)) setReversePeriod(p);
   });
 
   const parsed = useMemo(() => parseTarget(target), [target]);
@@ -96,6 +114,19 @@ export default function ErrorBudgetCalculator() {
     return budgetStatus({ target: parsed, windowDays: w, incidentMinutes: minutes, elapsedDays: e });
   }, [parsed, targetOk, windowDays, incidents, elapsed]);
 
+  const reversePeriodRow = REVERSE_PERIODS.find((p) => p.id === reversePeriod) ?? REVERSE_PERIODS[3];
+  const reverse = useMemo(
+    () => achievedAvailability(parseIncidentMinutes(downtimeInput), reversePeriodRow.seconds),
+    [downtimeInput, reversePeriodRow],
+  );
+
+  const burnWindow = num(windowDays);
+  const burnWindowOk = burnWindow > 0 && burnWindow <= 366;
+  const burnRows = useMemo(
+    () => (targetOk && burnWindowOk ? burnRateAlerts(parsed, burnWindow) : []),
+    [parsed, targetOk, burnWindow, burnWindowOk],
+  );
+
   const combined = useMemo(() => {
     const rows = components.map((c) => ({ name: c.name.trim() || "Component", a: num(c.availability), n: num(c.copies) }));
     const bad = rows.find((r) => !(r.a > 0 && r.a <= 100) || !Number.isInteger(r.n) || r.n < 1 || r.n > MAX_COPIES);
@@ -109,10 +140,18 @@ export default function ErrorBudgetCalculator() {
   const summary = targetOk
     ? [
         `Availability target ${parsed.percent}% allows ${monthRow ? formatDuration(monthRow.allowed) : ""} of downtime per 30-day month.`,
+        "error" in reverse
+          ? ""
+          : `${downtimeInput.trim()} of downtime over ${reversePeriodRow.label.toLowerCase()} is ${formatPercent(reverse.availability)} availability.`,
         budget && !("error" in budget)
           ? `Over a ${windowDays.trim()}-day window: ${
               budget.usedFraction === Infinity ? "over budget" : `${Math.round(budget.usedFraction * 1000) / 10}% of the error budget used`
             }${budget.burnRate !== undefined ? `, burn rate ${budget.burnRate.toFixed(2)}` : ""}.`
+          : "",
+        burnRows.length > 0
+          ? `Burn-rate alerts over a ${windowDays.trim()}-day window: ${burnRows
+              .map((r) => `${r.severity} at burn rate ${r.burnRate} (${windowLabel(r.longSeconds)}/${windowLabel(r.shortSeconds)}, error rate above ${percentOf(r.errorRate)})`)
+              .join("; ")}.`
           : "",
         "error" in combined ? "" : `Combined availability of ${combined.rows.length} components: ${formatPercent(combined.combined)}.`,
       ]
@@ -203,11 +242,88 @@ export default function ErrorBudgetCalculator() {
         </div>
       </section>
 
-      {/* 2. Remaining budget ------------------------------------------------ */}
+      {/* 2. Downtime to uptime --------------------------------------------- */}
+      <section aria-labelledby="eb-reverse" className="grid gap-x-14 gap-y-10 border-t border-border pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div>
+          <h2 id="eb-reverse" className="type-headline text-text-primary">
+            2. Downtime to uptime
+          </h2>
+          <p className="mt-2 text-text-secondary">The availability you achieved with a given amount of downtime.</p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="eb-downtime" hint="43m, 1h30m, 90s">
+                Downtime
+              </FieldLabel>
+              <input
+                id="eb-downtime"
+                value={downtimeInput}
+                onChange={(e) => {
+                  setDowntimeInput(e.target.value);
+                  touch();
+                }}
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={"error" in reverse}
+                aria-describedby={"error" in reverse ? "eb-downtime-error" : undefined}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <FieldLabel htmlFor="eb-reverse-period">Over</FieldLabel>
+              <select
+                id="eb-reverse-period"
+                value={reversePeriodRow.id}
+                onChange={(e) => {
+                  setReversePeriod(e.target.value);
+                  touch();
+                }}
+                className={inputClass}
+              >
+                {REVERSE_PERIODS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div aria-live="polite" className="panel self-start p-6 sm:p-8">
+          <p className="type-eyebrow text-text-tertiary">Availability achieved</p>
+          {"error" in reverse ? (
+            <p id="eb-downtime-error" role="alert" className="mt-4 text-primary">
+              {reverse.error}
+            </p>
+          ) : (
+            <>
+              <p className="mt-3 type-display-md text-text-primary">{formatPercent(reverse.availability)}</p>
+              <p className="mt-1 text-sm text-text-tertiary">
+                {formatDuration(reverse.downtimeSeconds)} down over {reversePeriodRow.label.toLowerCase()}
+              </p>
+              {targetOk && (
+                <dl className="mt-6 border-t border-text-primary">
+                  <Row
+                    label={`Allowed at ${parsed.percent}%`}
+                    value={formatDuration(allowedSeconds(parsed, reversePeriodRow.seconds))}
+                    note={
+                      reverse.availability >= 1 - parsed.unavailable - 1e-12
+                        ? "Within the target in section 1."
+                        : `Misses the target in section 1 by ${formatDuration(reverse.downtimeSeconds - allowedSeconds(parsed, reversePeriodRow.seconds))}.`
+                    }
+                  />
+                </dl>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Remaining budget ------------------------------------------------ */}
       <section aria-labelledby="eb-budget" className="grid gap-x-14 gap-y-10 border-t border-border pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <h2 id="eb-budget" className="type-headline text-text-primary">
-            2. Error budget left
+            3. Error budget left
           </h2>
           <p className="mt-2 text-text-secondary">Uses the target above.</p>
 
@@ -363,11 +479,84 @@ export default function ErrorBudgetCalculator() {
         </div>
       </section>
 
-      {/* 3. Combined availability ------------------------------------------- */}
+      {/* 4. Burn-rate alerts ------------------------------------------------ */}
+      <section aria-labelledby="eb-burn" className="border-t border-border pt-12">
+        <h2 id="eb-burn" className="type-headline text-text-primary">
+          4. Burn-rate alerts
+        </h2>
+        <p className="mt-2 max-w-3xl text-text-secondary">
+          The multiwindow, multi-burn-rate alerts from the{" "}
+          <a href="https://sre.google/workbook/alerting-on-slos/" target="_blank" rel="noopener noreferrer">
+            Google SRE workbook
+          </a>
+          , for the target in section 1 and the SLO window in section 3. An alert fires when the error rate is above the
+          threshold over both the long and the short window.
+        </p>
+        {!targetOk ? (
+          <p className="mt-4 text-text-secondary">Enter a valid target in section 1.</p>
+        ) : !burnWindowOk ? (
+          <p className="mt-4 text-text-secondary">Enter an SLO window between 1 and 366 days in section 3.</p>
+        ) : parsed.num === 0 ? (
+          <p className="mt-4 text-text-secondary">A 100% target has no error budget, so any error at all exhausts it.</p>
+        ) : (
+          <>
+            <div className="mt-6 border-t border-text-primary sm:overflow-x-auto">
+              <table role="table" className="stack-table w-full text-left sm:min-w-[40rem]">
+                <thead role="rowgroup">
+                  <tr role="row" className="border-b border-border">
+                    {["Alert", "Burn rate", "Long / short window", "Budget spent", "Error rate above", "Budget gone in"].map((h) => (
+                      <th key={h} role="columnheader" scope="col" className="py-3 pr-4 type-eyebrow text-text-tertiary">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody role="rowgroup" className="font-mono text-sm">
+                  {burnRows.map((r, i) => (
+                    <tr key={i} role="row" className="border-b border-border">
+                      <td role="cell" className="stack-title py-2.5 pr-4 font-sans font-medium text-text-primary">
+                        {r.severity === "page" ? "Page" : "Ticket"}
+                      </td>
+                      <td role="cell" data-label="Burn rate" className="py-2.5 pr-4 text-text-primary">
+                        <span>{r.burnRate}</span>
+                      </td>
+                      <td role="cell" data-label="Long / short window" className="py-2.5 pr-4 text-text-primary">
+                        <span>
+                          {windowLabel(r.longSeconds)} / {windowLabel(r.shortSeconds)}
+                        </span>
+                      </td>
+                      <td role="cell" data-label="Budget spent" className="py-2.5 pr-4 text-text-primary">
+                        <span>{percentOf(r.budgetConsumed)}</span>
+                      </td>
+                      <td role="cell" data-label="Error rate above" className="py-2.5 pr-4 text-text-primary">
+                        <span>{r.reachable ? percentOf(r.errorRate) : `${percentOf(r.errorRate)} (can never fire)`}</span>
+                      </td>
+                      <td role="cell" data-label="Budget gone in" className="py-2.5 text-text-secondary">
+                        <span>{formatDuration(r.exhaustionSeconds)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 max-w-3xl text-sm text-text-tertiary">
+              Budget spent is the share of the window&rsquo;s budget used by burning at that rate for the whole long window.
+              The workbook&rsquo;s 2%, 5% and 10% assume a 30-day window
+              {burnWindow === 30 ? "" : `; with ${windowDays.trim()} days the same burn rates spend the shares shown`}.
+              Budget gone in is how long a full budget lasts at that rate. The short window, 1/12 of the long one, checks that
+              the budget is still burning, so the alert resets soon after the errors stop.
+              {burnRows.some((r) => !r.reachable) &&
+                " A threshold above 100% can never be reached, so that alert never fires for this target."}
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* 5. Combined availability ------------------------------------------- */}
       <section aria-labelledby="eb-combined" className="grid gap-x-14 gap-y-10 border-t border-border pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <h2 id="eb-combined" className="type-headline text-text-primary">
-            3. Combined availability
+            5. Combined availability
           </h2>
           <p className="mt-2 text-text-secondary">
             Every component is needed for a request to succeed. Copies are redundant: any one of them is enough.
@@ -448,6 +637,8 @@ export default function ErrorBudgetCalculator() {
                 setIncidents(DEFAULT_INCIDENTS);
                 setElapsed(DEFAULT_ELAPSED);
                 setComponents(DEFAULT_COMPONENTS);
+                setDowntimeInput(DEFAULT_DOWNTIME);
+                setReversePeriod(DEFAULT_REVERSE_PERIOD);
               }}
               className="btn-ghost"
             >
@@ -494,6 +685,8 @@ export default function ErrorBudgetCalculator() {
                 e: elapsed.trim(),
                 i: incidents.filter((m) => m.trim() !== "").map((m) => m.trim()),
                 c: components.map((c) => `${c.name.trim()}~${c.availability.trim()}~${c.copies.trim()}`),
+                d: downtimeInput.trim(),
+                p: reversePeriodRow.id,
               })}
               topic="Monitoring & observability"
               summary={summary}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { errorBudget } from "./prom-alerts";
 import {
+  achievedAvailability,
   allowedDowntime,
+  BURN_RATE_ALERTS,
+  burnRateAlerts,
+  REVERSE_PERIODS,
   allowedSeconds,
   budgetConsumed,
   budgetStatus,
@@ -274,5 +279,98 @@ describe("combined availability", () => {
     expect(combinedAvailability([]).combined).toBe(1);
     expect(monthlyDowntime(0.999)).toBeCloseTo(2592, 6);
     expect(monthlyDowntime(1)).toBe(0);
+  });
+});
+
+describe("average month", () => {
+  it("is 365.25 ÷ 12 = 30.4375 days and sits after the 30-day month", () => {
+    const ids = PERIODS.map((p) => p.id);
+    expect(ids.indexOf("avg-month")).toBe(ids.indexOf("month") + 1);
+    expect(period("avg-month")).toBe(30.4375 * 86_400);
+    expect(PERIODS.find((p) => p.id === "avg-month")!.label).toMatch(/average month/i);
+    expect(PERIODS.find((p) => p.id === "avg-month")!.note).toMatch(/30\.44 days/);
+  });
+
+  it("gives the usual figures for an average month", () => {
+    // 2,629,800 s × 0.001 = 2629.8 s = 43m 49.8s.
+    expect(allowedSeconds(t("99.9"), period("avg-month"))).toBe(2629.8);
+    expect(formatDuration(allowedSeconds(t("99.9"), period("avg-month")))).toBe("43m 49.8s");
+    expect(formatDuration(allowedSeconds(t("99.99"), period("avg-month")))).toBe("4m 23s");
+  });
+});
+
+describe("achievedAvailability (downtime to uptime)", () => {
+  it("turns downtime over a period into availability", () => {
+    const r = achievedAvailability(43.2, 30 * 86_400);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.availability).toBeCloseTo(0.999, 12);
+    expect(r.downtimeSeconds).toBeCloseTo(2592, 9);
+  });
+
+  it("reads durations through parseIncidentMinutes", () => {
+    const r = achievedAvailability(parseIncidentMinutes("1h30m"), 7 * 86_400);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.availability).toBeCloseTo(1 - 5400 / 604_800, 12);
+    expect(formatPercent(r.availability)).toBe("99.1071%");
+  });
+
+  it("is 100% with no downtime and 0% when down the whole period", () => {
+    expect(achievedAvailability(0, 86_400)).toMatchObject({ availability: 1 });
+    expect(achievedAvailability(1440, 86_400)).toMatchObject({ availability: 0 });
+  });
+
+  it("rejects downtime that cannot be read, is negative or is longer than the period", () => {
+    expect(achievedAvailability(NaN, 86_400)).toHaveProperty("error");
+    expect(achievedAvailability(-1, 86_400)).toHaveProperty("error");
+    expect(achievedAvailability(1441, 86_400)).toHaveProperty("error");
+    expect(achievedAvailability(10, 0)).toHaveProperty("error");
+  });
+
+  it("offers each period of the downtime table, including the month variants", () => {
+    const ids = REVERSE_PERIODS.map((p) => p.id);
+    for (const id of ["day", "week", "28d", "month", "avg-month", "31d", "quarter", "year"]) expect(ids).toContain(id);
+  });
+});
+
+describe("burnRateAlerts (SRE workbook, Table 5-8)", () => {
+  it("uses the workbook's three alerts", () => {
+    expect(BURN_RATE_ALERTS.map((a) => [a.severity, a.burnRate, a.longSeconds / 3600, a.shortSeconds / 60, a.workbookBudget])).toEqual([
+      ["page", 14.4, 1, 5, 0.02],
+      ["page", 6, 6, 30, 0.05],
+      ["ticket", 1, 72, 360, 0.1],
+    ]);
+  });
+
+  it("matches the workbook figures for a 99.9% SLO over 30 days", () => {
+    const rows = burnRateAlerts(t("99.9"), 30);
+    rows.forEach((r, i) => expect(r.budgetConsumed).toBeCloseTo([0.02, 0.05, 0.1][i], 12));
+    rows.forEach((r, i) => expect(r.errorRate).toBeCloseTo([0.0144, 0.006, 0.001][i], 12));
+    // Table 5-4: burn rate 1 exhausts a 30-day budget in 30 days.
+    expect(rows[2].exhaustionSeconds).toBe(30 * 86_400);
+    expect(formatDuration(rows[0].exhaustionSeconds)).toBe("2d 2h");
+    expect(rows.every((r) => r.reachable)).toBe(true);
+  });
+
+  it("keeps the burn rates for another window and recomputes the budget each alert spends", () => {
+    const rows = burnRateAlerts(t("99.9"), 28);
+    expect(rows[0].burnRate).toBe(14.4);
+    expect(rows[0].budgetConsumed).toBeCloseTo(14.4 / (28 * 24), 12);
+    expect(rows[2].budgetConsumed).toBeCloseTo(72 / (28 * 24), 12);
+    expect(rows[2].exhaustionSeconds).toBe(28 * 86_400);
+  });
+
+  it("flags an error-rate threshold above 100% as unreachable", () => {
+    const rows = burnRateAlerts(t("90"), 30);
+    expect(rows[0].errorRate).toBeCloseTo(1.44, 12);
+    expect(rows[0].reachable).toBe(false);
+    expect(rows[1].reachable).toBe(true);
+  });
+
+  it("uses the same threshold as the Prometheus alert builder's SLO burn rule", () => {
+    for (const slo of ["99", "99.5", "99.9", "99.95", "99.99"]) {
+      const rows = burnRateAlerts(t(slo), 30);
+      expect(rows[0].errorRate).toBeCloseTo(14.4 * Number(errorBudget(Number(slo))), 12);
+      expect(rows[1].errorRate).toBeCloseTo(6 * Number(errorBudget(Number(slo))), 12);
+    }
   });
 });
