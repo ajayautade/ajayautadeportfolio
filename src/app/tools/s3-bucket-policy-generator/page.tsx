@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "S3 Bucket Policy Generator and CORS Configuration Builder";
 const description =
-  "Free S3 bucket policy generator: CloudFront origin access control, HTTPS only, one VPC endpoint, cross-account access, SSE-KMS uploads and public read, plus an S3 CORS configuration. JSON, Terraform or AWS CLI.";
+  "Free S3 bucket policy generator: CloudFront origin access control, HTTPS only, VPC endpoint, IP allowlist, organization-only access, cross-account access, SSE-KMS with a specific key and public read, plus S3 CORS. JSON, Terraform or AWS CLI.";
 const path = "/tools/s3-bucket-policy-generator";
 
 export const metadata: Metadata = {
@@ -42,6 +42,31 @@ export default function S3PolicyPage() {
               S3 evaluates every statement, and an explicit <code>Deny</code> overrides any <code>Allow</code>. That is why
               HTTPS-only and VPC endpoint rules are written as Denies for everyone (<code>&quot;Principal&quot;: &quot;*&quot;</code>
               ): they fence in every request, including ones IAM policies would otherwise allow.
+            </>
+          ),
+        },
+        {
+          title: "IP and organization fences",
+          body: (
+            <>
+              The IP rule denies requests whose <code>aws:SourceIp</code> is not in your list. Requests through a VPC
+              endpoint carry no <code>aws:SourceIp</code> at all, so list those endpoints too (<code>aws:SourceVpce</code>)
+              or they are refused. The organization rule denies principals whose <code>aws:PrincipalOrgID</code> is not
+              yours. Both add <code>aws:PrincipalIsAWSService</code> set to <code>false</code>, the exception AWS
+              recommends, so services that use their own service principal, such as CloudFront with OAC or CloudTrail,
+              are not blocked by the Deny.
+            </>
+          ),
+        },
+        {
+          title: "One KMS key, and 404s through CloudFront",
+          body: (
+            <>
+              With a key ARN, uploads must name that key in{" "}
+              <code>x-amz-server-side-encryption-aws-kms-key-id</code>; asking for <code>aws:kms</code> without a key
+              uses the AWS managed key <code>aws/s3</code> and is refused. For CloudFront, S3 answers a missing object
+              with 403 unless the caller may list the bucket. Granting CloudFront <code>s3:ListBucket</code> turns those
+              into 404s, but set a default root object, or the root URL can show a listing of your keys.
             </>
           ),
         },
