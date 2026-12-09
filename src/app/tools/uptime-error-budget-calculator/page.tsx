@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "SLA Uptime and Error Budget Calculator: Downtime per Month";
 const description =
-  "Free SLA uptime calculator and error budget calculator: see how much downtime 99.9%, 99.95% or 99.99% allows per day, week, month and year, how much budget your incidents have used, the burn rate, and the combined availability of services that depend on each other.";
+  "Free SLA uptime calculator and error budget calculator: see how much downtime 99.9%, 99.95% or 99.99% allows per day, week, month and year, turn downtime back into uptime, see how much budget your incidents have used, the burn-rate alert thresholds for your SLO, and the combined availability of services that depend on each other.";
 const path = "/tools/uptime-error-budget-calculator";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function ErrorBudgetPage() {
   return (
     <ToolShell
       slug="uptime-error-budget-calculator"
-      lead="Turn an availability target into allowed downtime, see how much of this window's error budget your incidents have used, and work out the availability of a chain of services."
+      lead="Turn an availability target into allowed downtime and downtime back into uptime, see how much of this window's error budget your incidents have used and when to alert on it, and work out the availability of a chain of services."
       description={description}
       notesHeading="Uptime targets and error budgets"
       notes={[
@@ -57,9 +57,10 @@ export default function ErrorBudgetPage() {
           title: "Which month length",
           body: (
             <>
-              This calculator uses a 30-day month, a 91.25-day quarter and a 365-day year. Rolling windows of 28 or 30 days
-              are common for SLOs because every window is the same length; the 28- and 31-day figures are shown under the
-              monthly row.
+              This calculator uses a 30-day month, a 91.25-day quarter and a 365-day year. Many uptime tables use the
+              average month instead, 365.25 ÷ 12 = 30.44 days, which allows 43 minutes 49.8 seconds at 99.9%; it has its
+              own row. Rolling windows of 28 or 30 days are common for SLOs because every window is the same length; the
+              28- and 31-day figures are shown under the monthly row.
             </>
           ),
         },
@@ -73,7 +74,10 @@ export default function ErrorBudgetPage() {
                 Google SRE workbook
               </a>{" "}
               suggests alerting on burn rate over more than one time window, for example paging when the rate over the last
-              hour passes 14.4, which spends 2% of a 30-day budget in that hour.
+              hour passes 14.4, which spends 2% of a 30-day budget in that hour. Its recommended set pages at 14.4 (1 hour,
+              checked against 5 minutes) and 6 (6 hours against 30 minutes) and opens a ticket at 1 (3 days against 6
+              hours). The alert threshold is the burn rate times the allowed error rate: at 99.9%, 14.4 × 0.1% = 1.44% of
+              requests failing.
             </>
           ),
         },

@@ -16,11 +16,15 @@ export interface Period {
   note?: string;
 }
 
-/** Calendar lengths used throughout. A month is 30 days; the alternatives are shown separately. */
+/**
+ * Calendar lengths used throughout. A month is 30 days; the average month (365.25 ÷ 12 = 30.4375 days) is shown next
+ * to it because many uptime tables use that length, and the other month lengths are shown separately.
+ */
 export const PERIODS: Period[] = [
   { id: "day", label: "Per day", seconds: DAY },
   { id: "week", label: "Per week", seconds: 7 * DAY },
   { id: "month", label: "Per month", seconds: 30 * DAY, note: "30 days" },
+  { id: "avg-month", label: "Per average month", seconds: (365.25 * DAY) / 12, note: "30.44 days: 365.25 ÷ 12" },
   { id: "quarter", label: "Per quarter", seconds: (365 * DAY) / 4, note: "91.25 days, a quarter of 365" },
   { id: "year", label: "Per year", seconds: 365 * DAY, note: "365 days" },
 ];
@@ -30,6 +34,34 @@ export const MONTH_VARIANTS: Period[] = [
   { id: "28d", label: "28 days", seconds: 28 * DAY },
   { id: "31d", label: "31 days", seconds: 31 * DAY },
 ];
+
+/** Periods offered when turning downtime back into availability, shortest first. */
+export const REVERSE_PERIODS: Period[] = [
+  { id: "day", label: "1 day", seconds: DAY },
+  { id: "week", label: "7 days", seconds: 7 * DAY },
+  { id: "28d", label: "28 days", seconds: 28 * DAY },
+  { id: "month", label: "30 days", seconds: 30 * DAY },
+  { id: "avg-month", label: "Average month (30.44 days)", seconds: (365.25 * DAY) / 12 },
+  { id: "31d", label: "31 days", seconds: 31 * DAY },
+  { id: "quarter", label: "Quarter (91.25 days)", seconds: (365 * DAY) / 4 },
+  { id: "year", label: "Year (365 days)", seconds: 365 * DAY },
+];
+
+/**
+ * Downtime to uptime: the availability achieved with `downtimeMinutes` of downtime over a period. Pass the minutes from
+ * parseIncidentMinutes, so "43m" and "1h30m" work as they do for incidents.
+ */
+export function achievedAvailability(
+  downtimeMinutes: number,
+  periodSeconds: number,
+): { availability: number; downtimeSeconds: number } | { error: string } {
+  if (!(periodSeconds > 0)) return { error: "Choose a period." };
+  if (!Number.isFinite(downtimeMinutes) || downtimeMinutes < 0)
+    return { error: "Enter the downtime as minutes (43) or a duration such as 1h30m or 90s." };
+  const downtimeSeconds = downtimeMinutes * 60;
+  if (downtimeSeconds > periodSeconds + 1e-9) return { error: "The downtime is longer than the period." };
+  return { availability: Math.max(0, 1 - downtimeSeconds / periodSeconds), downtimeSeconds };
+}
 
 export const TARGET_PRESETS = ["99", "99.5", "99.9", "99.95", "99.99", "99.999"];
 
@@ -210,6 +242,55 @@ export function budgetStatus(input: BudgetInput): BudgetResult | { error: string
 /** Share of a window's budget consumed by burning at `rate` for `hours`. 14.4 × 1h of 720h = 2%. */
 export function budgetConsumed(rate: number, hours: number, windowHours: number): number {
   return (rate * hours) / windowHours;
+}
+
+export interface BurnRateAlert {
+  severity: "page" | "ticket";
+  burnRate: number;
+  longSeconds: number;
+  shortSeconds: number;
+  /** Share of a 30-day budget spent when the alert fires, as the workbook states it. */
+  workbookBudget: number;
+}
+
+/**
+ * The multiwindow, multi-burn-rate alerts recommended in the Google SRE Workbook, "Alerting on SLOs", Table 5-8
+ * (https://sre.google/workbook/alerting-on-slos/). The workbook assumes a 30-day SLO window; the short window is 1/12
+ * of the long one.
+ */
+export const BURN_RATE_ALERTS: BurnRateAlert[] = [
+  { severity: "page", burnRate: 14.4, longSeconds: 3600, shortSeconds: 5 * 60, workbookBudget: 0.02 },
+  { severity: "page", burnRate: 6, longSeconds: 6 * 3600, shortSeconds: 30 * 60, workbookBudget: 0.05 },
+  { severity: "ticket", burnRate: 1, longSeconds: 3 * DAY, shortSeconds: 6 * 3600, workbookBudget: 0.1 },
+];
+
+export interface BurnRateRow extends BurnRateAlert {
+  /** Share of this window's budget spent by burning at the rate for the whole long window. */
+  budgetConsumed: number;
+  /** Error rate (as a fraction of requests) that reaches the burn rate: burn rate × (1 − SLO). */
+  errorRate: number;
+  /** False when the threshold is above 100% of requests, so the alert can never fire. */
+  reachable: boolean;
+  /** Time for a full budget to run out at this burn rate: window ÷ burn rate. */
+  exhaustionSeconds: number;
+}
+
+/**
+ * The workbook's alerts applied to a target and SLO window. The burn rates and windows stay as published; the budget
+ * each alert spends is recomputed for the window, so it only matches the workbook's 2%, 5% and 10% at 30 days.
+ */
+export function burnRateAlerts(target: Target, windowDays: number): BurnRateRow[] {
+  const windowSeconds = windowDays * DAY;
+  return BURN_RATE_ALERTS.map((alert) => {
+    const errorRate = (alert.burnRate * target.num) / target.den;
+    return {
+      ...alert,
+      budgetConsumed: budgetConsumed(alert.burnRate, alert.longSeconds, windowSeconds),
+      errorRate,
+      reachable: errorRate <= 1,
+      exhaustionSeconds: windowSeconds / alert.burnRate,
+    };
+  });
 }
 
 /* ------------------------------------------------------------------ */
