@@ -118,3 +118,425 @@ export function splitCidr({ ip, prefix }: Cidr, newPrefix: number, limit = 64): 
   }
   return { count, subnets };
 }
+
+/** First and last address of a block as numbers. */
+function bounds({ ip, prefix }: Cidr): { start: number; end: number } {
+  const start = (ip & maskOf(prefix)) >>> 0;
+  return { start, end: start + 2 ** (32 - prefix) - 1 };
+}
+
+/** The canonical form of a block: host bits cleared. */
+export const normaliseCidr = (cidr: Cidr): Cidr => ({ ip: bounds(cidr).start, prefix: cidr.prefix });
+
+export const formatCidr = ({ ip, prefix }: Cidr) => `${toIp(ip)}/${prefix}`;
+
+/** Number of zero bits at the low end of an address (32 for 0). */
+function trailingZeros(n: number): number {
+  let count = 0;
+  while (count < 32 && n % 2 ** (count + 1) === 0) count++;
+  return count;
+}
+
+/**
+ * The fewest aligned CIDR blocks that exactly cover the addresses from `start` to `end` inclusive, in address
+ * order. Used for the space left over after planning subnets.
+ */
+export function rangeToCidrs(start: number, end: number): string[] {
+  const out: string[] = [];
+  let at = start;
+  while (at <= end) {
+    // Largest block aligned at `at` that does not run past `end`.
+    let size = 2 ** trailingZeros(at);
+    while (at + size - 1 > end) size /= 2;
+    out.push(`${toIp(at)}/${32 - Math.log2(size)}`);
+    at += size;
+  }
+  return out;
+}
+
+/** True when `inner` lies wholly inside `outer`. */
+function within(inner: Cidr, outer: Cidr): boolean {
+  return inner.prefix >= outer.prefix && (inner.ip & maskOf(outer.prefix)) >>> 0 === bounds(outer).start;
+}
+
+/** True when two blocks share any address. CIDR blocks are either disjoint or one contains the other. */
+const overlaps = (a: Cidr, b: Cidr) => within(a, b) || within(b, a);
+
+const block = (cidr: string) => parseCidr(cidr) as Cidr;
+
+/* AWS VPC subnet planner ------------------------------------------------------------------------------------- */
+
+/** AWS allows IPv4 VPC and subnet blocks from /16 to /28. */
+export const AWS_MIN_PREFIX = 16;
+export const AWS_MAX_PREFIX = 28;
+/** AWS reserves the first four addresses and the last one in every subnet. */
+export const AWS_RESERVED = 5;
+export const MAX_AZS = 6;
+
+export type TierId = "public" | "private" | "database";
+
+export const TIERS: { id: TierId; label: string; note: string }[] = [
+  { id: "public", label: "Public", note: "Will route to an internet gateway; instances get a public IP." },
+  { id: "private", label: "Private", note: "Reaches the internet only through a NAT device." },
+  { id: "database", label: "Database", note: "Isolated: no route outside the VPC." },
+];
+
+export interface VpcPlanInput {
+  vpc: string;
+  azs: number;
+  tiers: TierId[];
+  /** "auto" gives every subnet the same, largest size that fits; "custom" uses a prefix per tier. */
+  sizing: "auto" | "custom";
+  prefixes: Record<TierId, number>;
+  /** Used in Name tags in the Terraform output. */
+  name: string;
+}
+
+export interface PlannedSubnet {
+  name: string;
+  tier: TierId;
+  /** Zero-based Availability Zone index. */
+  az: number;
+  cidr: string;
+  prefix: number;
+  total: number;
+  usable: number;
+  firstUsable: string;
+  lastUsable: string;
+}
+
+export interface VpcPlan {
+  vpc: string;
+  /** The input as typed, when it had host bits set and was moved to the network address. */
+  normalisedFrom: string | null;
+  /** In tier order, then zone. */
+  subnets: PlannedSubnet[];
+  /** Unallocated space as aligned blocks, in address order. */
+  spare: string[];
+  spareAddresses: number;
+  total: number;
+  warnings: string[];
+  terraform: string;
+}
+
+/** Ranges AWS does not accept for a VPC block. */
+const VPC_FORBIDDEN: [string, string][] = [
+  ["0.0.0.0/8", "0.0.0.0/8"],
+  ["127.0.0.0/8", "the loopback range 127.0.0.0/8"],
+  ["169.254.0.0/16", "the link-local range 169.254.0.0/16"],
+  ["224.0.0.0/4", "the multicast range 224.0.0.0/4"],
+];
+
+const RFC1918 = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"].map(block);
+
+export const VPC_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+
+const en = (n: number) => n.toLocaleString("en-US");
+
+export function planVpc(input: VpcPlanInput): VpcPlan | { error: string } {
+  const parsed = parseCidr(input.vpc);
+  if ("error" in parsed) return parsed;
+  if (parsed.prefix < AWS_MIN_PREFIX || parsed.prefix > AWS_MAX_PREFIX) {
+    return {
+      error: `An AWS VPC block must be between /${AWS_MIN_PREFIX} and /${AWS_MAX_PREFIX}; this one is /${parsed.prefix}.`,
+    };
+  }
+  const vpc = normaliseCidr(parsed);
+  const forbidden = VPC_FORBIDDEN.find(([range]) => overlaps(vpc, block(range)));
+  if (forbidden) return { error: `AWS does not allow a VPC block in ${forbidden[1]}.` };
+  if (!Number.isInteger(input.azs) || input.azs < 1 || input.azs > MAX_AZS) {
+    return { error: `Choose between 1 and ${MAX_AZS} Availability Zones.` };
+  }
+  const tiers = TIERS.map((t) => t.id).filter((id) => input.tiers.includes(id));
+  if (tiers.length === 0) return { error: "Choose at least one tier." };
+  const name = input.name.trim();
+  if (!VPC_NAME_PATTERN.test(name)) {
+    return { error: "Use a name of up to 40 letters, digits, hyphens or underscores, starting with a letter or digit." };
+  }
+
+  const count = tiers.length * input.azs;
+  const prefixOf: Record<TierId, number> = { ...input.prefixes };
+  if (input.sizing === "auto") {
+    const prefix = vpc.prefix + Math.ceil(Math.log2(count));
+    if (prefix > AWS_MAX_PREFIX) {
+      return {
+        error: `${count} equal subnets do not fit in a /${vpc.prefix}: each would be a /${prefix}, smaller than the /${AWS_MAX_PREFIX} minimum. Use a larger VPC block, fewer zones or fewer tiers.`,
+      };
+    }
+    for (const tier of tiers) prefixOf[tier] = prefix;
+  } else {
+    for (const tier of tiers) {
+      const prefix = prefixOf[tier];
+      const label = TIERS.find((t) => t.id === tier)!.label;
+      if (!Number.isInteger(prefix) || prefix < AWS_MIN_PREFIX || prefix > AWS_MAX_PREFIX) {
+        return { error: `${label} subnets must be between /${AWS_MIN_PREFIX} and /${AWS_MAX_PREFIX}.` };
+      }
+      if (prefix < vpc.prefix) {
+        return { error: `${label} subnets (/${prefix}) are larger than the VPC block (/${vpc.prefix}).` };
+      }
+    }
+  }
+
+  const vpcSize = 2 ** (32 - vpc.prefix);
+  const needed = tiers.reduce((sum, tier) => sum + input.azs * 2 ** (32 - prefixOf[tier]), 0);
+  if (needed > vpcSize) {
+    return {
+      error: `These subnets need ${en(needed)} addresses but a /${vpc.prefix} has ${en(vpcSize)}. Use a larger VPC block or smaller subnets.`,
+    };
+  }
+
+  // Largest subnets first, then tier order, then zone. Sizes only shrink, so each running offset is a multiple of
+  // the next subnet's size: every subnet lands on its own boundary and no space is lost between them.
+  const requests = tiers
+    .flatMap((tier, tierIndex) =>
+      Array.from({ length: input.azs }, (_, az) => ({ tier, tierIndex, az, prefix: prefixOf[tier] })),
+    )
+    .sort((a, b) => a.prefix - b.prefix || a.tierIndex - b.tierIndex || a.az - b.az);
+
+  let offset = 0;
+  const placed = new Map<string, PlannedSubnet>();
+  for (const r of requests) {
+    const size = 2 ** (32 - r.prefix);
+    const ip = vpc.ip + offset;
+    offset += size;
+    const key = `${r.tier}-${r.az + 1}`;
+    placed.set(key, {
+      name: key,
+      tier: r.tier,
+      az: r.az,
+      cidr: `${toIp(ip)}/${r.prefix}`,
+      prefix: r.prefix,
+      total: size,
+      usable: size - AWS_RESERVED,
+      firstUsable: toIp(ip + 4),
+      lastUsable: toIp(ip + size - 2),
+    });
+  }
+  const subnets = tiers.flatMap((tier) =>
+    Array.from({ length: input.azs }, (_, az) => placed.get(`${tier}-${az + 1}`)!),
+  );
+
+  const warnings: string[] = [];
+  if (!RFC1918.some((range) => within(vpc, range))) {
+    warnings.push(
+      "This block is outside the private RFC 1918 ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) that AWS recommends for a VPC.",
+    );
+  }
+  if (overlaps(vpc, block("172.17.0.0/16"))) {
+    warnings.push("Some AWS services use 172.17.0.0/16, so AWS advises against it for a VPC.");
+  }
+
+  const plan = {
+    vpc: formatCidr(vpc),
+    normalisedFrom: vpc.ip !== parsed.ip ? formatCidr(parsed) : null,
+    subnets,
+    spare: offset < vpcSize ? rangeToCidrs(vpc.ip + offset, vpc.ip + vpcSize - 1) : [],
+    spareAddresses: vpcSize - offset,
+    total: vpcSize,
+    warnings,
+  };
+  return { ...plan, terraform: vpcTerraform(plan, name, input.azs) };
+}
+
+function vpcTerraform(plan: Omit<VpcPlan, "terraform">, name: string, azs: number): string {
+  const width = Math.max(...plan.subnets.map((s) => s.name.length)) + 2;
+  const rows = plan.subnets.map(
+    (s) => `    ${`"${s.name}"`.padEnd(width)} = { cidr = "${s.cidr}", az = ${s.az}, tier = "${s.tier}" }`,
+  );
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return `# VPC ${plan.vpc}: ${plural(plan.subnets.length, "subnet")} across ${plural(azs, "Availability Zone")}.
+# Unallocated, kept for growth: ${plan.spare.length > 0 ? plan.spare.join(", ") : "none"}
+
+# Availability Zones only, no Local Zones. The Region needs at least ${azs}.
+data "aws_availability_zones" "available" {
+  state = "available"
+
+  filter {
+    name   = "opt-in-status"
+    values = ["opt-in-not-required"]
+  }
+}
+
+resource "aws_vpc" "main" {
+  cidr_block           = "${plan.vpc}"
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+
+  tags = {
+    Name = "${name}"
+  }
+}
+
+locals {
+  # az is an index into data.aws_availability_zones.available.names.
+  subnets = {
+${rows.join("\n")}
+  }
+}
+
+resource "aws_subnet" "this" {
+  for_each = local.subnets
+
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = each.value.cidr
+  availability_zone       = data.aws_availability_zones.available.names[each.value.az]
+  map_public_ip_on_launch = each.value.tier == "public"
+
+  tags = {
+    Name = "${name}-\${each.key}"
+    Tier = each.value.tier
+  }
+}
+
+output "subnet_ids" {
+  value = { for key, subnet in aws_subnet.this : key => subnet.id }
+}
+`;
+}
+
+/* Hosts to prefix -------------------------------------------------------------------------------------------- */
+
+export type ReserveMode = "aws" | "standard";
+
+/**
+ * Usable addresses in a block. AWS keeps 5 in every subnet. Elsewhere the network and broadcast addresses are
+ * kept, except in a /31 (both usable on a point-to-point link, RFC 3021) and a /32 (one host).
+ */
+export function usableFor(prefix: number, mode: ReserveMode): number {
+  const total = 2 ** (32 - prefix);
+  if (mode === "aws") return total - AWS_RESERVED;
+  return prefix >= 31 ? total : total - 2;
+}
+
+export interface PrefixSize {
+  prefix: number;
+  total: number;
+  usable: number;
+  netmask: string;
+}
+
+export interface PrefixFit extends PrefixSize {
+  /** One size larger, or null when there is none (an AWS /16, or /0). */
+  next: PrefixSize | null;
+}
+
+export function prefixForHosts(hosts: number, mode: ReserveMode): PrefixFit | { error: string } {
+  if (!Number.isSafeInteger(hosts) || hosts < 1) return { error: "Enter a whole number of hosts, 1 or more." };
+  const [largest, smallest] = mode === "aws" ? [AWS_MIN_PREFIX, AWS_MAX_PREFIX] : [0, 32];
+  if (hosts > usableFor(largest, mode)) {
+    return {
+      error:
+        mode === "aws"
+          ? `The largest AWS subnet, a /16, has ${en(usableFor(16, "aws"))} usable addresses. Spread the hosts over several subnets.`
+          : `An IPv4 block holds at most ${en(usableFor(0, "standard"))} hosts.`,
+    };
+  }
+  let prefix = smallest;
+  while (usableFor(prefix, mode) < hosts) prefix--;
+  const size = (p: number): PrefixSize => ({
+    prefix: p,
+    total: 2 ** (32 - p),
+    usable: usableFor(p, mode),
+    netmask: toIp(maskOf(p)),
+  });
+  return { ...size(prefix), next: prefix > largest ? size(prefix - 1) : null };
+}
+
+/* Overlap check ---------------------------------------------------------------------------------------------- */
+
+export interface ListedCidr {
+  /** One-based line number in the input. */
+  line: number;
+  label: string;
+  /** The block as typed. */
+  input: string;
+  /** Canonical form. */
+  cidr: string;
+  /** True when the input had host bits set and was moved to the network address. */
+  normalised: boolean;
+  /** True when the input was a bare address, read as a /32. */
+  bareAddress: boolean;
+}
+
+export interface OverlapReport {
+  entries: ListedCidr[];
+  invalid: { line: number; text: string; error: string }[];
+  /** The same block listed more than once. */
+  duplicates: { a: ListedCidr; b: ListedCidr }[];
+  /** `outer` contains `inner`. Two CIDR blocks either do not overlap or one contains the other. */
+  overlaps: { outer: ListedCidr; inner: ListedCidr }[];
+  /** True when the input had more than MAX_OVERLAP_ITEMS items and the rest were skipped. */
+  capped: boolean;
+}
+
+export const MAX_OVERLAP_ITEMS = 500;
+
+const CIDR_TOKEN = /(?:^|[\s:=])(\d{1,3}(?:\.\d{1,3}){3})(?:\s*\/\s*(\d{1,3}))?(?=[\s:=]|$)/;
+
+/**
+ * Reads a list of blocks, one per line or separated by commas, each with an optional label before or after it:
+ * "prod-vpc 10.0.0.0/16", "10.1.0.0/16 staging" or "office: 192.168.0.0/24". Blank lines and lines starting
+ * with # are skipped. A bare address is read as a /32.
+ */
+export function parseCidrList(text: string): Pick<OverlapReport, "entries" | "invalid" | "capped"> {
+  const entries: ListedCidr[] = [];
+  const invalid: OverlapReport["invalid"] = [];
+  let items = 0;
+  let capped = false;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length && !capped; i++) {
+    const line = lines[i].trim();
+    if (line === "" || line.startsWith("#")) continue;
+    for (const raw of line.split(",")) {
+      const item = raw.trim();
+      if (item === "") continue;
+      if (++items > MAX_OVERLAP_ITEMS) {
+        capped = true;
+        break;
+      }
+      const match = CIDR_TOKEN.exec(item);
+      if (!match) {
+        invalid.push({ line: i + 1, text: item, error: "No IPv4 block found. Write it like 10.0.0.0/16." });
+        continue;
+      }
+      const bareAddress = match[2] === undefined;
+      const typed = bareAddress ? match[1] : `${match[1]}/${match[2]}`;
+      const parsed = parseCidr(`${match[1]}/${bareAddress ? 32 : match[2]}`);
+      if ("error" in parsed) {
+        invalid.push({ line: i + 1, text: item, error: parsed.error });
+        continue;
+      }
+      const start = match.index + match[0].indexOf(match[1]);
+      const label = `${item.slice(0, start)} ${item.slice(match.index + match[0].length)}`
+        .replace(/[:=]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const cidr = normaliseCidr(parsed);
+      entries.push({
+        line: i + 1,
+        label,
+        input: typed,
+        cidr: formatCidr(cidr),
+        normalised: cidr.ip !== parsed.ip,
+        bareAddress,
+      });
+    }
+  }
+  return { entries, invalid, capped };
+}
+
+export function checkOverlaps(text: string): OverlapReport {
+  const { entries, invalid, capped } = parseCidrList(text);
+  const blocks = entries.map((e) => block(e.cidr));
+  const duplicates: OverlapReport["duplicates"] = [];
+  const found: OverlapReport["overlaps"] = [];
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const [a, b] = [blocks[i], blocks[j]];
+      if (a.ip === b.ip && a.prefix === b.prefix) duplicates.push({ a: entries[i], b: entries[j] });
+      else if (within(b, a)) found.push({ outer: entries[i], inner: entries[j] });
+      else if (within(a, b)) found.push({ outer: entries[j], inner: entries[i] });
+    }
+  }
+  return { entries, invalid, duplicates, overlaps: found, capped };
+}

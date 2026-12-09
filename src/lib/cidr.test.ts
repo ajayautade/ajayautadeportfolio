@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { type Cidr, COPY_LIMIT, describeCidr, parseCidr, splitCidr, subnetList, toIp } from "./cidr";
+import {
+  type Cidr,
+  checkOverlaps,
+  COPY_LIMIT,
+  describeCidr,
+  parseCidr,
+  parseCidrList,
+  planVpc,
+  prefixForHosts,
+  rangeToCidrs,
+  splitCidr,
+  subnetList,
+  toIp,
+  usableFor,
+  type VpcPlan,
+  type VpcPlanInput,
+} from "./cidr";
 
 function parsed(input: string): Cidr {
   const result = parseCidr(input);
@@ -218,5 +234,262 @@ describe("splitCidr", () => {
     const { subnets } = splitCidr(parsed("255.255.255.0/24"), 25);
     expect(subnets.map((s) => s.cidr)).toEqual(["255.255.255.0/25", "255.255.255.128/25"]);
     expect(subnets[1].last).toBe("255.255.255.254");
+  });
+});
+
+describe("rangeToCidrs", () => {
+  it("covers a range with the fewest aligned blocks", () => {
+    const start = parsed("10.0.144.0/32").ip;
+    const end = parsed("10.0.255.255/32").ip;
+    expect(rangeToCidrs(start, end)).toEqual(["10.0.144.0/20", "10.0.160.0/19", "10.0.192.0/18"]);
+  });
+
+  it("handles single addresses and the whole space", () => {
+    expect(rangeToCidrs(5, 5)).toEqual(["0.0.0.5/32"]);
+    expect(rangeToCidrs(0, 0xffffffff)).toEqual(["0.0.0.0/0"]);
+  });
+});
+
+const basePlan: VpcPlanInput = {
+  vpc: "10.0.0.0/16",
+  azs: 3,
+  tiers: ["public", "private", "database"],
+  sizing: "auto",
+  prefixes: { public: 24, private: 20, database: 24 },
+  name: "main",
+};
+
+function plan(overrides: Partial<VpcPlanInput> = {}): VpcPlan {
+  const result = planVpc({ ...basePlan, ...overrides });
+  if ("error" in result) throw new Error(`expected a plan: ${result.error}`);
+  return result;
+}
+
+const planError = (overrides: Partial<VpcPlanInput>) => {
+  const result = planVpc({ ...basePlan, ...overrides });
+  return "error" in result ? result.error : null;
+};
+
+describe("planVpc", () => {
+  it("gives every subnet the same largest size in automatic mode", () => {
+    const result = plan();
+    expect(result.subnets.map((s) => `${s.name} ${s.cidr}`)).toEqual([
+      "public-1 10.0.0.0/20",
+      "public-2 10.0.16.0/20",
+      "public-3 10.0.32.0/20",
+      "private-1 10.0.48.0/20",
+      "private-2 10.0.64.0/20",
+      "private-3 10.0.80.0/20",
+      "database-1 10.0.96.0/20",
+      "database-2 10.0.112.0/20",
+      "database-3 10.0.128.0/20",
+    ]);
+    expect(result.subnets.every((s) => s.total === 4096 && s.usable === 4091)).toBe(true);
+    expect(result.subnets[0]).toMatchObject({ az: 0, tier: "public", firstUsable: "10.0.0.4", lastUsable: "10.0.15.254" });
+    expect(result.spare).toEqual(["10.0.144.0/20", "10.0.160.0/19", "10.0.192.0/18"]);
+    expect(result.spareAddresses).toBe(65536 - 9 * 4096);
+    expect(result.warnings).toEqual([]);
+    expect(result.normalisedFrom).toBeNull();
+  });
+
+  it("places larger subnets first so every block stays aligned", () => {
+    const result = plan({ azs: 2, sizing: "custom" });
+    expect(result.subnets.map((s) => `${s.name} ${s.cidr}`)).toEqual([
+      "public-1 10.0.32.0/24",
+      "public-2 10.0.33.0/24",
+      "private-1 10.0.0.0/20",
+      "private-2 10.0.16.0/20",
+      "database-1 10.0.34.0/24",
+      "database-2 10.0.35.0/24",
+    ]);
+    expect(result.spare).toEqual(["10.0.36.0/22", "10.0.40.0/21", "10.0.48.0/20", "10.0.64.0/18", "10.0.128.0/17"]);
+    for (const s of result.subnets) {
+      const { ip, prefix } = parsed(s.cidr);
+      expect(ip % 2 ** (32 - prefix)).toBe(0);
+    }
+  });
+
+  it("uses only the chosen tiers, in a fixed order", () => {
+    const result = plan({ azs: 2, tiers: ["private", "public"] });
+    expect(result.subnets.map((s) => s.name)).toEqual(["public-1", "public-2", "private-1", "private-2"]);
+    expect(result.subnets[0].cidr).toBe("10.0.0.0/18");
+    expect(result.spare).toEqual([]);
+  });
+
+  it("fills a whole VPC exactly with no spare space", () => {
+    const result = plan({ vpc: "10.0.0.0/24", azs: 4, tiers: ["private"] });
+    expect(result.subnets.map((s) => s.cidr)).toEqual(["10.0.0.0/26", "10.0.0.64/26", "10.0.0.128/26", "10.0.0.192/26"]);
+    expect(result.spare).toEqual([]);
+    expect(result.spareAddresses).toBe(0);
+  });
+
+  it("moves a block with host bits set to its network address", () => {
+    const result = plan({ vpc: "10.0.5.0/16" });
+    expect(result.vpc).toBe("10.0.0.0/16");
+    expect(result.normalisedFrom).toBe("10.0.5.0/16");
+  });
+
+  it("warns about public ranges and 172.17.0.0/16", () => {
+    expect(plan({ vpc: "100.64.0.0/16" }).warnings).toEqual([expect.stringContaining("RFC 1918")]);
+    expect(plan({ vpc: "172.17.0.0/16" }).warnings).toEqual([expect.stringContaining("172.17.0.0/16")]);
+  });
+
+  it.each([
+    [{ vpc: "10.0.0.0/15" }, "between /16 and /28"],
+    [{ vpc: "10.0.0.0/29" }, "between /16 and /28"],
+    [{ vpc: "nope" }, "CIDR form"],
+    [{ vpc: "169.254.0.0/16" }, "link-local"],
+    [{ vpc: "127.0.0.0/16" }, "loopback"],
+    [{ vpc: "224.0.0.0/16" }, "multicast"],
+    [{ azs: 0 }, "between 1 and 6"],
+    [{ azs: 7 }, "between 1 and 6"],
+    [{ tiers: [] }, "at least one tier"],
+    [{ name: "my vpc" }, "letters, digits"],
+    [{ vpc: "10.0.0.0/24", azs: 6 }, "18 equal subnets do not fit"],
+    [{ vpc: "10.0.0.0/24", sizing: "custom" as const }, "larger than the VPC block"],
+    [{ sizing: "custom" as const, prefixes: { public: 29, private: 20, database: 24 } }, "between /16 and /28"],
+    [
+      {
+        vpc: "10.0.0.0/24",
+        azs: 2,
+        tiers: ["public" as const, "private" as const],
+        sizing: "custom" as const,
+        prefixes: { public: 25, private: 25, database: 28 },
+      },
+      "need 512 addresses but a /24 has 256",
+    ],
+  ])("rejects %o", (overrides, message) => {
+    expect(planError(overrides)).toContain(message);
+  });
+
+  it("generates Terraform with a for_each over a locals map", () => {
+    const tf = plan({ name: "prod" }).terraform;
+    expect(tf).toContain('cidr_block           = "10.0.0.0/16"');
+    expect(tf).toMatch(/"public-1"\s+= \{ cidr = "10\.0\.0\.0\/20", az = 0, tier = "public" \}/);
+    expect(tf).toMatch(/"database-3"\s+= \{ cidr = "10\.0\.128\.0\/20", az = 2, tier = "database" \}/);
+    expect(tf).toContain("for_each = local.subnets");
+    expect(tf).toContain("availability_zone       = data.aws_availability_zones.available.names[each.value.az]");
+    expect(tf).toContain('map_public_ip_on_launch = each.value.tier == "public"');
+    expect(tf).toContain('values = ["opt-in-not-required"]');
+    expect(tf).toContain('Name = "prod-${each.key}"');
+    expect(tf).toContain("# Unallocated, kept for growth: 10.0.144.0/20, 10.0.160.0/19, 10.0.192.0/18");
+    expect(tf).not.toContain("aws_route_table");
+  });
+});
+
+describe("usableFor and prefixForHosts", () => {
+  it("counts usable addresses per reservation rule", () => {
+    expect(usableFor(24, "standard")).toBe(254);
+    expect(usableFor(31, "standard")).toBe(2);
+    expect(usableFor(32, "standard")).toBe(1);
+    expect(usableFor(24, "aws")).toBe(251);
+    expect(usableFor(28, "aws")).toBe(11);
+  });
+
+  it.each([
+    [1, 32, 1],
+    [2, 31, 2],
+    [3, 29, 6],
+    [6, 29, 6],
+    [7, 28, 14],
+    [100, 25, 126],
+    [254, 24, 254],
+    [255, 23, 510],
+  ])("standard: %i hosts → /%i (%i usable)", (hosts, prefix, usable) => {
+    expect(prefixForHosts(hosts, "standard")).toMatchObject({ prefix, usable });
+  });
+
+  it.each([
+    [1, 28, 11],
+    [11, 28, 11],
+    [12, 27, 27],
+    [251, 24, 251],
+    [252, 23, 507],
+    [65531, 16, 65531],
+  ])("AWS: %i hosts → /%i (%i usable)", (hosts, prefix, usable) => {
+    expect(prefixForHosts(hosts, "aws")).toMatchObject({ prefix, usable });
+  });
+
+  it("gives the next size up with its mask", () => {
+    expect(prefixForHosts(200, "aws")).toEqual({
+      prefix: 24,
+      total: 256,
+      usable: 251,
+      netmask: "255.255.255.0",
+      next: { prefix: 23, total: 512, usable: 507, netmask: "255.255.254.0" },
+    });
+  });
+
+  it("has no next size at the largest block", () => {
+    expect(prefixForHosts(65531, "aws")).toMatchObject({ next: null });
+    expect(prefixForHosts(2 ** 32 - 2, "standard")).toMatchObject({ prefix: 0, next: null });
+  });
+
+  it("rejects counts that are not whole, positive or that do not fit", () => {
+    expect(prefixForHosts(0, "aws")).toEqual({ error: expect.stringContaining("1 or more") });
+    expect(prefixForHosts(1.5, "standard")).toEqual({ error: expect.stringContaining("whole number") });
+    expect(prefixForHosts(65532, "aws")).toEqual({ error: expect.stringContaining("65,531") });
+    expect(prefixForHosts(2 ** 32 - 1, "standard")).toEqual({ error: expect.stringContaining("at most") });
+  });
+});
+
+describe("parseCidrList and checkOverlaps", () => {
+  const sample = [
+    "# comment",
+    "prod-vpc 10.0.0.0/16",
+    "staging: 10.1.0.0/16",
+    "10.0.5.0/24 app",
+    "10.0.0.5/16 copy",
+    "bad line",
+    "192.168.1.10, corp 172.16.0.0/12",
+    "",
+    "300.1.1.1/8",
+  ].join("\n");
+
+  it("reads labels before or after the block, commas, comments and bare addresses", () => {
+    const { entries, invalid, capped } = parseCidrList(sample);
+    expect(entries.map((e) => [e.line, e.label, e.cidr])).toEqual([
+      [2, "prod-vpc", "10.0.0.0/16"],
+      [3, "staging", "10.1.0.0/16"],
+      [4, "app", "10.0.5.0/24"],
+      [5, "copy", "10.0.0.0/16"],
+      [7, "", "192.168.1.10/32"],
+      [7, "corp", "172.16.0.0/12"],
+    ]);
+    expect(entries[3]).toMatchObject({ input: "10.0.0.5/16", normalised: true });
+    expect(entries[4]).toMatchObject({ input: "192.168.1.10", bareAddress: true, normalised: false });
+    expect(invalid).toEqual([
+      { line: 6, text: "bad line", error: expect.stringContaining("No IPv4 block") },
+      { line: 9, text: "300.1.1.1/8", error: expect.stringContaining("between 0 and 255") },
+    ]);
+    expect(capped).toBe(false);
+  });
+
+  it("reports duplicates and which block contains which", () => {
+    const report = checkOverlaps(sample);
+    expect(report.duplicates.map(({ a, b }) => [a.label, b.label])).toEqual([["prod-vpc", "copy"]]);
+    expect(report.overlaps.map(({ outer, inner }) => [outer.label, inner.label])).toEqual([
+      ["prod-vpc", "app"],
+      ["copy", "app"],
+    ]);
+  });
+
+  it("finds containment whichever comes first", () => {
+    const report = checkOverlaps("a 10.0.1.0/24\nb 10.0.0.0/8\nc 11.0.0.0/8");
+    expect(report.overlaps.map(({ outer, inner }) => [outer.label, inner.label])).toEqual([["b", "a"]]);
+    expect(report.duplicates).toEqual([]);
+  });
+
+  it("reports nothing for disjoint neighbours", () => {
+    const report = checkOverlaps("10.0.0.0/17\n10.0.128.0/17");
+    expect(report.overlaps).toEqual([]);
+    expect(report.duplicates).toEqual([]);
+  });
+
+  it("stops after the item limit", () => {
+    const text = Array.from({ length: 501 }, (_, i) => `10.${Math.floor(i / 256)}.${i % 256}.0/24`).join("\n");
+    const report = parseCidrList(text);
+    expect(report.capped).toBe(true);
+    expect(report.entries).toHaveLength(500);
   });
 });
