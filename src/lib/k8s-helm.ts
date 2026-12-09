@@ -5,8 +5,9 @@
  * values-prod.yaml, templates/_helpers.tpl and one template per object. The settings people
  * change between installs move into values: image repository and tag, replicas, resources,
  * literal env values, Service type and ports, Ingress host and class, ConfigMap data and Secret
- * keys. Names get the release's fullname as a prefix, references between the pasted objects are
- * renamed to match, and namespaces follow the release.
+ * keys. Names other than Services get the release's fullname as a prefix, references between the
+ * pasted objects are renamed to match, and namespaces follow the release. A workload scaled by a
+ * HorizontalPodAutoscaler gets an autoscaling switch and leaves replicas to the HPA while it is on.
  *
  * Templates are written in two steps: the object is built as plain data with placeholder tokens,
  * written out with toYaml, then each token is swapped for its Go template expression. That keeps
@@ -195,6 +196,7 @@ export function splitImage(image: string): ImageParts {
 class Placeholders {
   private inlines = new Map<string, string>();
   private blocks = new Map<string, (childIndent: number) => string[]>();
+  private lines = new Map<string, (indent: number) => string[]>();
   private n = 0;
 
   inline(expr: string): string {
@@ -210,9 +212,21 @@ class Placeholders {
     return token;
   }
 
+  /** The whole `key: value` line is replaced by lines; `lines` receives the key's indent. */
+  line(lines: (indent: number) => string[]): string {
+    const token = `__HELM_L${this.n++}__`;
+    this.lines.set(token, lines);
+    return token;
+  }
+
   apply(yaml: string): string {
     const out: string[] = [];
     for (const line of yaml.replace(/\n$/, "").split("\n")) {
+      const whole = /^(\s*)[^\s-].*?: (__HELM_L\d+__)$/.exec(line);
+      if (whole && this.lines.has(whole[2])) {
+        out.push(...this.lines.get(whole[2])!(whole[1].length));
+        continue;
+      }
       const block = /^(\s*)(- )?([^\s].*?): (__HELM_B\d+__)$/.exec(line);
       if (block && this.blocks.has(block[4])) {
         const [, indent, dash = "", key, token] = block;
@@ -355,10 +369,29 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
     it.key = key;
   }
 
+  // Services keep the names they had. A Service name is also a DNS name, and apps reach it through
+  // host names written anywhere: env values (postgres://db:5432/app, REDIS_HOST=redis), ConfigMap
+  // data, command lines, config files baked into the image. Only structured references can be
+  // renamed reliably, so prefixing Services with the release name would break those connections
+  // after install. The cost is that two installs cannot share a namespace, which the unchanged
+  // selectors already rule out.
+  const keepsName = (kind: string) => kind === "Service";
+
   // Objects other objects may refer to by name, so the references can be renamed with them.
   const defined = new Set(items.map((it) => `${it.kind}/${it.name}`));
   const ref = (kind: string, name: Plain | undefined) =>
-    typeof name === "string" && defined.has(`${kind}/${name}`) ? `${fullname}-${name}` : undefined;
+    typeof name === "string" && defined.has(`${kind}/${name}`) && !keepsName(kind) ? `${fullname}-${name}` : undefined;
+
+  // Workloads scaled by a HorizontalPodAutoscaler in the input (`Kind/name` → its bounds). Their
+  // replicas are set only while autoscaling is off, or every helm upgrade would undo the HPA.
+  const autoscaled = new Map<string, { min: Plain; max: Plain }>();
+  for (const it of items) {
+    if (it.kind !== "HorizontalPodAutoscaler") continue;
+    const targetKind = asStr(at(it.obj, ["spec", "scaleTargetRef", "kind"]));
+    const targetName = asStr(at(it.obj, ["spec", "scaleTargetRef", "name"]));
+    if (targetKind && WITH_REPLICAS.has(targetKind) && defined.has(`${targetKind}/${targetName}`))
+      autoscaled.set(`${targetKind}/${targetName}`, { min: at(it.obj, ["spec", "minReplicas"]) ?? 1, max: at(it.obj, ["spec", "maxReplicas"]) ?? null });
+  }
 
   const values: PlainMap = { nameOverride: "", fullnameOverride: "" };
   const devValues: PlainMap = {};
@@ -391,7 +424,7 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
     const meta = (isMap(obj.metadata) ? obj.metadata : (obj.metadata = {})) as PlainMap;
 
     // Name, namespace and labels.
-    meta.name = ph.inline(`${fullname}-${name}`);
+    if (!keepsName(kind)) meta.name = ph.inline(`${fullname}-${name}`);
     if (meta.namespace !== undefined) {
       if (CLUSTER_SCOPED.has(kind)) delete meta.namespace;
       else meta.namespace = ph.inline("{{ .Release.Namespace }}");
@@ -416,11 +449,24 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
         const spec = (isMap(obj.spec) ? obj.spec : (obj.spec = {})) as PlainMap;
         const replicas = typeof spec.replicas === "number" ? spec.replicas : 1;
         v.replicaCount = replicas;
-        spec.replicas = ph.inline(`{{ ${valuesRef([key, "replicaCount"])} }}`);
-        did.push("replicas");
-        devValues[key] = { ...(devValues[key] as PlainMap), replicaCount: 1 };
-        if (replicas !== 1) devChanges.push(`${name}: 1 replica instead of ${replicas}.`);
-        if (kind === "Deployment" || kind === "ReplicaSet") {
+        const hpa = autoscaled.get(`${kind}/${name}`);
+        if (hpa) {
+          // The usual Helm pattern: replicas only when the HPA is switched off. The dev and prod
+          // files leave replicaCount alone, since it does nothing while the HPA is on.
+          v.autoscaling = { enabled: true, minReplicas: hpa.min, maxReplicas: hpa.max };
+          const replicasExpr = `{{ ${valuesRef([key, "replicaCount"])} }}`;
+          const cond = `{{- if not ${valuesRef([key, "autoscaling", "enabled"])} }}`;
+          spec.replicas = ph.line((indent) => [`${sp(indent)}${cond}`, `${sp(indent)}replicas: ${replicasExpr}`, `${sp(indent)}{{- end }}`]);
+          did.push("replicas when autoscaling is off");
+        } else {
+          spec.replicas = ph.inline(`{{ ${valuesRef([key, "replicaCount"])} }}`);
+          did.push("replicas");
+          devValues[key] = { ...(devValues[key] as PlainMap), replicaCount: 1 };
+          if (replicas !== 1) devChanges.push(`${name}: 1 replica instead of ${replicas}.`);
+        }
+        if (hpa) {
+          prodChanges.push(`${name}: replicas left to the HorizontalPodAutoscaler (${key}.autoscaling in values.yaml).`);
+        } else if (kind === "Deployment" || kind === "ReplicaSet") {
           const prod = Math.max(replicas, 2);
           prodValues[key] = { ...(prodValues[key] as PlainMap), replicaCount: prod };
           if (prod !== replicas) prodChanges.push(`${name}: ${prod} replicas instead of ${replicas}, so one pod can restart without downtime.`);
@@ -581,10 +627,21 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
       const renamed = ref("Service", obj.spec.serviceName);
       if (renamed) obj.spec.serviceName = ph.inline(renamed);
     }
+    let autoscalingSwitch: string | undefined;
     if (kind === "HorizontalPodAutoscaler" && isMap(obj.spec) && isMap(obj.spec.scaleTargetRef)) {
+      const spec = obj.spec;
       const target = obj.spec.scaleTargetRef;
-      const renamed = ref(asStr(target.kind) ?? "", target.name);
+      const targetKind = asStr(target.kind) ?? "";
+      const targetName = asStr(target.name);
+      const renamed = ref(targetKind, target.name);
       if (renamed) target.name = ph.inline(renamed);
+      if (targetName !== undefined && autoscaled.has(`${targetKind}/${targetName}`)) {
+        const targetKey = keys.get(targetName)!;
+        spec.minReplicas = ph.inline(`{{ ${valuesRef([targetKey, "autoscaling", "minReplicas"])} }}`);
+        spec.maxReplicas = ph.inline(`{{ ${valuesRef([targetKey, "autoscaling", "maxReplicas"])} }}`);
+        autoscalingSwitch = valuesRef([targetKey, "autoscaling", "enabled"]);
+        did.push("min and max replicas and an enabled switch");
+      }
     }
     if ((kind === "RoleBinding" || kind === "ClusterRoleBinding") && isMap(obj)) {
       if (isMap(obj.roleRef)) {
@@ -609,6 +666,7 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
 
     let content = ph.apply(toYaml(obj));
     if (wrapIngress) content = `{{- if ${valuesRef([key, "ingress", "enabled"])} }}\n${content}{{- end }}\n`;
+    if (autoscalingSwitch) content = `{{- if ${autoscalingSwitch} }}\n${content}{{- end }}\n`;
     files.push({ path, content, lang: "yaml" });
     objects.push({ kind, name, file: path });
     templated.push(`${kind}/${name}: ${did.length ? did.join(", ") : "name and labels only"}.`);
@@ -616,7 +674,7 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
 
   if (podSpecCount(items) > 0)
     warnings.push(
-      "Selectors and pod labels were left as they were, so an existing Deployment can be adopted without a selector change. If you will install this chart twice in one namespace, add the release name to them so the two installs do not select each other's pods.",
+      "Selectors and pod labels were left as they were, so an existing Deployment can be adopted without a selector change. Services keep their names too, so host names such as db in env values still resolve. If you will install this chart twice in one namespace, add the release name to the selectors, pod labels and Service names (and to the host names that point at them) so the two installs do not clash.",
     );
 
   const chartYaml = toYaml({
