@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Cron Expression Explainer, with Next Run Times";
 const description =
-  "Free cron explainer: paste a five-field cron expression to read it in plain English, field by field, and see the next five run times in UTC and your own time zone.";
+  "Free cron explainer for standard cron, AWS EventBridge, Quartz and Spring: read an expression in plain English, field by field, convert it between formats, and see the next five run times in any time zone, daylight saving included.";
 const path = "/tools/cron-expression-explainer";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function CronPage() {
   return (
     <ToolShell
       slug="cron-expression-explainer"
-      lead="Paste a cron expression to read it in plain English and see when it will next run."
+      lead="Paste a cron expression (standard, EventBridge, Quartz or Spring) to read it in plain English, convert it, and see when it will next run."
       description={description}
       notesHeading="Cron syntax, briefly"
       notes={[
@@ -57,12 +57,47 @@ export default function CronPage() {
           ),
         },
         {
-          title: "What this tool does not cover",
+          title: "AWS EventBridge cron and rate expressions",
           body: (
             <>
-              Six- and seven-field formats with seconds or years, and extensions such as <code>L</code>,{" "}
-              <code>W</code>, <code>#</code> and <code>?</code> used by Quartz and some cloud schedulers. GitHub
-              Actions and Kubernetes CronJobs use the five-field form shown here.
+              EventBridge uses six fields, <code>cron(minutes hours day-of-month month day-of-week year)</code>, with
+              day of week 1–7 for Sunday to Saturday. You cannot set both day fields: one must be <code>?</code>, as in{" "}
+              <code>cron(0 18 ? * MON-FRI *)</code>. <code>rate(5 minutes)</code> runs at a fixed interval counted from
+              when the schedule starts. Expressions run in UTC unless you give EventBridge Scheduler a time zone.
+            </>
+          ),
+        },
+        {
+          title: "Quartz and Spring",
+          body: (
+            <>
+              Both put seconds first: <code>0 15 10 ? * 6L</code> is 10:15 on the last Friday of the month. Quartz
+              takes an optional seventh field for the year, numbers the days of the week 1–7 from Sunday and needs{" "}
+              <code>?</code> in one day field. Spring&rsquo;s <code>@Scheduled</code> has exactly six fields and numbers
+              the days 0–7 like standard cron, with 0 and 7 both Sunday, so <code>2</code> is Monday in Quartz and
+              Tuesday in Spring.
+            </>
+          ),
+        },
+        {
+          title: "L, W and #",
+          body: (
+            <>
+              Quartz, Spring and EventBridge add <code>L</code> for last (<code>L</code> is the last day of the month,{" "}
+              <code>6L</code> the last Friday in Quartz), <code>W</code> for the nearest weekday (<code>15W</code>) and{" "}
+              <code>#</code> for the nth weekday (<code>6#3</code>, the third Friday in Quartz). Standard five-field
+              cron has none of them.
+            </>
+          ),
+        },
+        {
+          title: "Time zones and daylight saving",
+          body: (
+            <>
+              Pick the zone the scheduler reads the expression in. When the clocks change, schedulers differ: Vixie
+              cron and cronie run a fixed-time job from the skipped hour just after the change and do not repeat it in
+              the repeated hour; EventBridge Scheduler skips a time that does not exist and runs a repeated time once,
+              at the second occurrence. The next-run list follows the rule for the format.
             </>
           ),
         },
