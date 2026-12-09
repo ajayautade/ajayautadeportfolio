@@ -30,7 +30,10 @@ export default function HelmConverterPage() {
             <>
               Image repository and tag, pull policy, replica count, resources, literal env values, Service type and
               ports, Ingress host and class, ConfigMap data and Secret key names. Everything else stays in the template
-              as you wrote it. A pod with several containers gets one values block per container.
+              as you wrote it. A pod with several containers gets one values block per container. When a
+              HorizontalPodAutoscaler targets a workload, its min and max replicas move into an{" "}
+              <code>autoscaling</code> block, and the workload sets <code>replicas</code> only while autoscaling is
+              off, so <code>helm upgrade</code> does not undo the autoscaler.
             </>
           ),
         },
@@ -38,10 +41,12 @@ export default function HelmConverterPage() {
           title: "Names, labels and namespaces",
           body: (
             <>
-              Every name is prefixed with the release&apos;s full name from <code>_helpers.tpl</code>, the same helper{" "}
-              <code>helm create</code> writes, so two releases do not clash. References between the objects you
-              paste, such as a Service named in an Ingress or a ConfigMap in <code>envFrom</code>, are renamed to
-              match. A set namespace becomes <code>{"{{ .Release.Namespace }}"}</code>, and Namespace objects are left
+              Every name except a Service&apos;s is prefixed with the release&apos;s full name from{" "}
+              <code>_helpers.tpl</code>, the same helper <code>helm create</code> writes. References between the
+              objects you paste, such as a ConfigMap in <code>envFrom</code>, are renamed to match. Services keep
+              their names, because apps reach them through host names written anywhere, such as{" "}
+              <code>postgres://db:5432/app</code> in an env value or a config file, and those cannot all be
+              renamed safely. A set namespace becomes <code>{"{{ .Release.Namespace }}"}</code>, and Namespace objects are left
               out: use <code>--namespace</code> and <code>--create-namespace</code>.
             </>
           ),
@@ -62,7 +67,8 @@ export default function HelmConverterPage() {
             <>
               <code>values-dev.yaml</code> runs one replica and halves CPU and memory requests and limits.{" "}
               <code>values-prod.yaml</code> runs at least two replicas of each Deployment, so one pod can restart
-              without downtime. StatefulSets keep their count. Install with{" "}
+              without downtime. StatefulSets keep their count, and workloads with an autoscaler leave it to the
+              autoscaler. Install with{" "}
               <code>helm upgrade --install NAME ./CHART -f CHART/values-prod.yaml</code>. My{" "}
               <Link href="/blog/helm-chart-dev-prod-values">article on dev and prod values for one Helm chart</Link>{" "}
               covers the pattern in more depth.

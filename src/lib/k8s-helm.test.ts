@@ -157,13 +157,14 @@ function render(template: string, values: PlainMap, chart: string): string {
   const lines: string[] = [];
   const stack: boolean[] = [];
   for (const line of template.replace(/\n$/, "").split("\n")) {
-    const ifm = /^\{\{- if (\S+) \}\}$/.exec(line);
+    const ifm = /^\s*\{\{- if (not )?(\S+) \}\}$/.exec(line);
     if (ifm) {
-      const cond = lookup(values, ifm[1]);
-      stack.push(!!cond && cond !== "false");
+      const cond = lookup(values, ifm[2]);
+      const truthy = !!cond && cond !== "false";
+      stack.push(ifm[1] ? !truthy : truthy);
       continue;
     }
-    if (line === "{{- end }}") {
+    if (line.trim() === "{{- end }}") {
       stack.pop();
       continue;
     }
@@ -388,7 +389,8 @@ describe("k8s-helm: full chart", () => {
     expect(get(ing, "spec", "ingressClassName")).toBe("nginx");
     expect(get(ing, "spec", "rules", 0, "host")).toBe("shop.example.com");
     expect(get(ing, "spec", "tls", 0, "hosts", 0)).toBe("shop.example.com");
-    expect(get(ing, "spec", "rules", 0, "http", "paths", 0, "backend", "service", "name")).toBe("rel-web-app-web-app");
+    // Services keep their names, so the backend does too.
+    expect(get(ing, "spec", "rules", 0, "http", "paths", 0, "backend", "service", "name")).toBe("web-app");
     // web-tls is not in the input, so it keeps its name.
     expect(get(ing, "spec", "tls", 0, "secretName")).toBe("web-tls");
 
@@ -477,7 +479,7 @@ spec:
     expect(r.prodChanges.join(" ")).toMatch(/api: 2 replicas instead of 1/);
     expect(r.prodChanges.join(" ")).toMatch(/db: replicas left at 1/);
     const docs = renderAll(r);
-    expect(get(byKind(docs, "StatefulSet"), "spec", "serviceName")).toBe("rel-api-db");
+    expect(get(byKind(docs, "StatefulSet"), "spec", "serviceName")).toBe("db");
   });
 
   it("puts each container under its own key when a pod has several", () => {
@@ -611,5 +613,89 @@ spec:
 `);
     expect(r.files.find((f) => f.path === "values.yaml")!.content).toContain('tag: "1.10"');
     expect(r.files.find((f) => f.path === "Chart.yaml")!.content).toContain('appVersion: "1.10"');
+  });
+});
+
+describe("k8s-helm: Service names and autoscaling", () => {
+  const STACK = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: web:1.0.0
+          env:
+            - name: DATABASE_URL
+              value: postgres://db:5432/app
+            - name: REDIS_HOST
+              value: redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  ports:
+    - port: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  ports:
+    - port: 6379
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+  minReplicas: 2
+  maxReplicas: 10
+`;
+
+  it("keeps Service names, so host names in env values still resolve", () => {
+    const r = ok(STACK);
+    const docs = renderAll(r);
+    const names = docs.filter((d) => d.kind === "Service").map((d) => get(d, "metadata", "name"));
+    expect(names).toEqual(["db", "redis"]);
+    expect(get(byKind(docs, "Deployment"), "spec", "template", "spec", "containers", 0, "env")).toEqual([
+      { name: "DATABASE_URL", value: "postgres://db:5432/app" },
+      { name: "REDIS_HOST", value: "redis" },
+    ]);
+  });
+
+  it("leaves replicas to the HPA when autoscaling is on", () => {
+    const r = ok(STACK);
+    const values = parseValues(file(r, "values.yaml"));
+    expect(get(values, "web", "autoscaling")).toEqual({ enabled: "true", minReplicas: "2", maxReplicas: "10" });
+    expect(file(r, "templates/deployment-web.yaml")).toMatch(/\{\{- if not \.Values\.web\.autoscaling\.enabled \}\}\n\s+replicas:/);
+
+    const on = renderAll(r);
+    const dep = byKind(on, "Deployment");
+    expect(get(dep, "spec", "replicas")).toBeUndefined();
+    const hpa = byKind(on, "HorizontalPodAutoscaler");
+    expect(get(hpa, "spec", "minReplicas")).toBe("2");
+    expect(get(hpa, "spec", "maxReplicas")).toBe("10");
+    expect(get(hpa, "spec", "scaleTargetRef", "name")).toBe(get(dep, "metadata", "name"));
+
+    const off = renderAll(r, file(r, "values.yaml").replace("enabled: true", "enabled: false"));
+    expect(get(byKind(off, "Deployment"), "spec", "replicas")).toBe("3");
+    expect(off.some((d) => d.kind === "HorizontalPodAutoscaler")).toBe(false);
   });
 });
