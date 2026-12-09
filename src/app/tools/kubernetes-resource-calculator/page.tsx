@@ -63,6 +63,17 @@ export default function K8sResourcesPage() {
           ),
         },
         {
+          title: "A node also caps the number of pods",
+          body: (
+            <>
+              The kubelet refuses pods beyond its <code>--max-pods</code> setting, 110 by default, however small they
+              are. On EKS without prefix delegation the cap depends on how many IP addresses the instance type&apos;s
+              network interfaces hold. <code>kubectl describe node</code> shows it as <code>pods</code> under{" "}
+              <code>Allocatable</code>.
+            </>
+          ),
+        },
+        {
           title: "Where the numbers should come from",
           body: (
             <>

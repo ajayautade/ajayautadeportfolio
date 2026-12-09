@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import CopyButton from "@/components/site/CopyButton";
-import { calculate, formatCpu, formatMem } from "@/lib/k8s-resources";
+import { calculate, formatCpu, formatMem, type PodLimit, parseCpu, parseMemory } from "@/lib/k8s-resources";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, Row } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
@@ -11,66 +11,92 @@ type Values = Record<string, string>;
 
 const DEFAULTS: Values = {
   replicas: "3",
-  cpuRequest: "250",
-  cpuLimit: "500",
-  memRequest: "256",
-  memLimit: "512",
+  cpuRequest: "250m",
+  cpuLimit: "500m",
+  memRequest: "256Mi",
+  memLimit: "512Mi",
   nodeCpu: "2",
   nodeMemGiB: "4",
   reservedPercent: "10",
+  maxPods: "110",
 };
 
-const FIELDS: { id: string; label: string; hint: string; group: "pod" | "node" }[] = [
-  { id: "replicas", label: "Replicas", hint: "pods", group: "pod" },
-  { id: "cpuRequest", label: "CPU request", hint: "millicores, blank for none", group: "pod" },
-  { id: "cpuLimit", label: "CPU limit", hint: "millicores, blank for none", group: "pod" },
-  { id: "memRequest", label: "Memory request", hint: "MiB, blank for none", group: "pod" },
-  { id: "memLimit", label: "Memory limit", hint: "MiB, blank for none", group: "pod" },
-  { id: "nodeCpu", label: "Node CPU", hint: "vCPU", group: "node" },
-  { id: "nodeMemGiB", label: "Node memory", hint: "GiB", group: "node" },
-  { id: "reservedPercent", label: "Reserved for the system", hint: "% of the node", group: "node" },
+type Kind = "number" | "cpu" | "memory";
+
+const FIELDS: { id: string; label: string; hint: string; group: "pod" | "node"; kind: Kind }[] = [
+  { id: "replicas", label: "Replicas", hint: "pods", group: "pod", kind: "number" },
+  { id: "cpuRequest", label: "CPU request", hint: "cores (0.5) or millicores (500m), blank for none", group: "pod", kind: "cpu" },
+  { id: "cpuLimit", label: "CPU limit", hint: "cores (0.5) or millicores (500m), blank for none", group: "pod", kind: "cpu" },
+  { id: "memRequest", label: "Memory request", hint: "256Mi, 1Gi, 500M or bytes, blank for none", group: "pod", kind: "memory" },
+  { id: "memLimit", label: "Memory limit", hint: "256Mi, 1Gi, 500M or bytes, blank for none", group: "pod", kind: "memory" },
+  { id: "nodeCpu", label: "Node CPU", hint: "vCPU", group: "node", kind: "number" },
+  { id: "nodeMemGiB", label: "Node memory", hint: "GiB", group: "node", kind: "number" },
+  { id: "reservedPercent", label: "Reserved for the system", hint: "% of the node", group: "node", kind: "number" },
+  { id: "maxPods", label: "Max pods per node", hint: "kubelet --max-pods, 110 by default", group: "node", kind: "number" },
 ];
 
-/** Hash keys for a shared result. */
+/** Hash keys for a shared result. CPU and memory keys changed when the fields started taking Kubernetes quantities. */
 const HASH_KEYS: Record<string, string> = {
   replicas: "replicas",
-  cpuRequest: "cpureq",
-  cpuLimit: "cpulim",
-  memRequest: "memreq",
-  memLimit: "memlim",
+  cpuRequest: "cpurequest",
+  cpuLimit: "cpulimit",
+  memRequest: "memrequest",
+  memLimit: "memlimit",
   nodeCpu: "nodecpu",
   nodeMemGiB: "nodemem",
   reservedPercent: "reserved",
+  maxPods: "maxpods",
 };
-const SHARE_KEYS = Object.values(HASH_KEYS);
+/** Older links held plain millicores and MiB under these keys: give them their unit back. */
+const LEGACY_KEYS: Record<string, { key: string; unit: string }> = {
+  cpuRequest: { key: "cpureq", unit: "m" },
+  cpuLimit: { key: "cpulim", unit: "m" },
+  memRequest: { key: "memreq", unit: "Mi" },
+  memLimit: { key: "memlim", unit: "Mi" },
+};
+const SHARE_KEYS = [...Object.values(HASH_KEYS), ...Object.values(LEGACY_KEYS).map((legacy) => legacy.key)];
 
-const optional = (value: string) => (value.trim() === "" ? null : Math.max(0, Math.round(Number(value))));
+const isValid = (kind: Kind, value: string) =>
+  value.trim() === "" ||
+  (kind === "cpu" ? parseCpu(value) !== undefined : kind === "memory" ? parseMemory(value) !== undefined : Number.isFinite(Number(value)));
+
+const LIMIT_NAMES: Record<PodLimit, string> = { cpu: "CPU requests", memory: "memory requests", maxPods: "the max pods limit" };
+const limitedByText = (limits: PodLimit[]) => {
+  const names = limits.map((limit) => LIMIT_NAMES[limit]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+};
 
 export default function K8sResourceCalculator() {
   const [values, setValues] = useState<Values>(DEFAULTS);
   const used = useRef(false);
 
-  const invalid = FIELDS.filter((field) => values[field.id].trim() !== "" && !Number.isFinite(Number(values[field.id])));
+  const invalid = FIELDS.filter((field) => !isValid(field.kind, values[field.id]));
   const result = useMemo(() => {
     if (invalid.length > 0) return null;
     return calculate({
       replicas: Math.max(1, Math.round(Number(values.replicas) || 1)),
-      cpuRequest: optional(values.cpuRequest),
-      cpuLimit: optional(values.cpuLimit),
-      memRequest: optional(values.memRequest),
-      memLimit: optional(values.memLimit),
+      cpuRequest: parseCpu(values.cpuRequest) ?? null,
+      cpuLimit: parseCpu(values.cpuLimit) ?? null,
+      memRequest: parseMemory(values.memRequest) ?? null,
+      memLimit: parseMemory(values.memLimit) ?? null,
       nodeCpu: Math.max(0.1, Number(values.nodeCpu) || 0.1),
       nodeMemGiB: Math.max(0.1, Number(values.nodeMemGiB) || 0.1),
       reservedPercent: Math.min(90, Math.max(0, Number(values.reservedPercent) || 0)),
+      maxPods: Math.max(1, Math.round(Number(values.maxPods) || 110)),
     });
   }, [values, invalid.length]);
 
   useSharedHash(SHARE_KEYS, (params) => {
     const next: Values = { ...DEFAULTS };
     for (const field of FIELDS) {
-      const value = params.get(HASH_KEYS[field.id]);
-      // Same rule as the form: blank (no request or limit) or a finite number.
-      if (value !== null && value.length <= 20 && (value.trim() === "" || Number.isFinite(Number(value)))) next[field.id] = value.trim();
+      let value = params.get(HASH_KEYS[field.id]);
+      const legacy = LEGACY_KEYS[field.id];
+      if (value === null && legacy) {
+        const old = params.get(legacy.key);
+        value = old !== null && old.trim() !== "" && Number.isFinite(Number(old)) ? `${old.trim()}${legacy.unit}` : old;
+      }
+      // Same rule as the form: blank (no request or limit) or a value the field can read.
+      if (value !== null && value.length <= 20 && isValid(field.kind, value)) next[field.id] = value.trim();
     }
     setValues(next);
   });
@@ -78,9 +104,9 @@ export default function K8sResourceCalculator() {
   const describe = (value: string, unit: string) => (value.trim() === "" ? "none" : `${value.trim()}${unit}`);
   const summary = result
     ? [
-        `Kubernetes resources: ${values.replicas.trim() || "1"} replicas; CPU request ${describe(values.cpuRequest, "m")}, limit ${describe(values.cpuLimit, "m")}; memory request ${describe(values.memRequest, " MiB")}, limit ${describe(values.memLimit, " MiB")}.`,
-        `Nodes: ${describe(values.nodeCpu, " vCPU")}, ${describe(values.nodeMemGiB, " GiB")}, ${describe(values.reservedPercent, "%")} reserved for the system.`,
-        `Result: QoS ${result.qos}; requests reserve ${formatCpu(result.totalCpuRequest)} and ${formatMem(result.totalMemRequest)}; ${result.podsPerNode === null ? "no per-node limit from requests" : `${result.podsPerNode} pods fit per node`}; ${result.nodes === null ? "nodes needed: n/a" : `${result.nodes} ${result.nodes === 1 ? "node" : "nodes"} needed`}.`,
+        `Kubernetes resources: ${values.replicas.trim() || "1"} replicas; CPU request ${describe(values.cpuRequest, "")}, limit ${describe(values.cpuLimit, "")}; memory request ${describe(values.memRequest, "")}, limit ${describe(values.memLimit, "")}.`,
+        `Nodes: ${describe(values.nodeCpu, " vCPU")}, ${describe(values.nodeMemGiB, " GiB")}, ${describe(values.reservedPercent, "%")} reserved for the system, at most ${describe(values.maxPods, "")} pods.`,
+        `Result: QoS ${result.qos}; requests reserve ${formatCpu(result.totalCpuRequest)} and ${formatMem(result.totalMemRequest)}; ${result.podsPerNode} pods fit per node (limited by ${limitedByText(result.limitedBy)}); ${result.nodes === null ? "nodes needed: n/a" : `${result.nodes} ${result.nodes === 1 ? "node" : "nodes"} needed`}.`,
         ...result.warnings.map((warning) => `- ${warning}`),
       ].join("\n")
     : "";
@@ -106,7 +132,9 @@ export default function K8sResourceCalculator() {
               id={`k8s-${field.id}`}
               value={values[field.id]}
               onChange={(event) => change(field.id, event.target.value)}
-              inputMode="decimal"
+              inputMode={field.kind === "number" ? "decimal" : "text"}
+              spellCheck={false}
+              autoCapitalize="off"
               autoComplete="off"
               aria-invalid={invalid.some((bad) => bad.id === field.id)}
               className={inputClass}
@@ -133,7 +161,8 @@ export default function K8sResourceCalculator() {
         </h2>
         {!result ? (
           <p role="alert" className="mt-4 text-primary">
-            {invalid.map((field) => field.label).join(", ")}: enter a number.
+            {invalid.map((field) => field.label).join(", ")}:{" "}
+            {invalid.every((field) => field.kind === "number") ? "enter a number." : "enter a number or a Kubernetes quantity such as 500m or 1Gi."}
           </p>
         ) : (
           <>
@@ -160,8 +189,8 @@ export default function K8sResourceCalculator() {
               />
               <Row
                 label="Pods that fit per node"
-                value={result.podsPerNode === null ? "no limit from requests" : String(result.podsPerNode)}
-                note="By requests alone. Other pods on the node, and the node's pod limit, reduce this."
+                value={String(result.podsPerNode)}
+                note={`Limited by ${limitedByText(result.limitedBy)}. Max pods counts every pod on the node, DaemonSets included; on EKS without prefix delegation it depends on the instance type's network interfaces.`}
               />
               <Row
                 label="Nodes needed"
