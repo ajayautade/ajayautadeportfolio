@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import CodeBlock from "@/components/site/CodeBlock";
 import { downloadName } from "@/lib/download";
@@ -27,7 +28,7 @@ const OUTPUTS = [
 
 type OutputId = (typeof OUTPUTS)[number]["id"];
 
-const SHARE_KEYS = ["account", "owner", "repo", "role", "sub", "out"];
+const SHARE_KEYS = ["account", "owner", "repo", "role", "ownerid", "repoid", "names", "region", "sub", "out"];
 const MAX_SUBJECTS = 10;
 
 export default function OidcTrustGenerator() {
@@ -35,14 +36,19 @@ export default function OidcTrustGenerator() {
   const [owner, setOwner] = useState("my-org");
   const [repo, setRepo] = useState("my-repo");
   const [roleName, setRoleName] = useState("github-actions-deploy");
+  const [ownerId, setOwnerId] = useState("");
+  const [repoId, setRepoId] = useState("");
+  const [keepNameForm, setKeepNameForm] = useState(false);
+  const [region, setRegion] = useState("us-east-1");
   const [subjects, setSubjects] = useState<TrustSubject[]>([{ kind: "branch", value: "main" }]);
   const [output, setOutput] = useState<OutputId>("json");
   const used = useRef(false);
 
   const result = useMemo(
-    () => buildTrust({ accountId, owner, repo, roleName, subjects }),
-    [accountId, owner, repo, roleName, subjects],
+    () => buildTrust({ accountId, owner, repo, roleName, subjects, ownerId, repoId, keepNameForm, region }),
+    [accountId, owner, repo, roleName, subjects, ownerId, repoId, keepNameForm, region],
   );
+  const hasIds = ownerId.trim() !== "";
 
   useSharedHash(SHARE_KEYS, (params) => {
     const account = cleanText(params.get("account"), 64);
@@ -53,6 +59,13 @@ export default function OidcTrustGenerator() {
     if (nextRepo !== null) setRepo(nextRepo);
     const role = cleanText(params.get("role"), 100);
     if (role !== null) setRoleName(role);
+    const nextOwnerId = cleanText(params.get("ownerid"), 20);
+    if (nextOwnerId !== null) setOwnerId(nextOwnerId);
+    const nextRepoId = cleanText(params.get("repoid"), 20);
+    if (nextRepoId !== null) setRepoId(nextRepoId);
+    if (params.get("names") === "1") setKeepNameForm(true);
+    const nextRegion = cleanText(params.get("region"), 30);
+    if (nextRegion !== null) setRegion(nextRegion);
     // Each subject is "kind:value", for example "branch:main" or "pull_request:".
     const shared = params
       .getAll("sub")
@@ -130,7 +143,31 @@ export default function OidcTrustGenerator() {
             {text("role", "Role name", roleName, setRoleName)}
             {text("owner", "GitHub owner", owner, setOwner, "user or org")}
             {text("repo", "Repository", repo, setRepo, "or * for all")}
+            {text("ownerid", "Owner ID", ownerId, setOwnerId, "optional")}
+            {text("repoid", "Repository ID", repoId, setRepoId, "optional")}
+            {text("region", "AWS region", region, setRegion, "for the workflow")}
           </div>
+          <p className="mt-4 text-sm text-text-tertiary">
+            Repositories created, renamed or transferred after 15 July 2026 send a subject with numeric IDs, such as{" "}
+            <code className="font-mono text-text-secondary">repo:my-org@123/my-repo@456:…</code>; older ones can opt
+            in. A new repository that takes an old name gets new IDs, so it cannot assume the role. Find the IDs with{" "}
+            <code className="font-mono text-text-secondary">gh api repos/OWNER/REPO --jq &apos;.owner.id, .id&apos;</code>.
+            Leave them empty for the name-only form.
+          </p>
+          {hasIds && (
+            <label className="mt-3 flex min-h-11 items-center gap-2 text-sm text-text-primary">
+              <input
+                type="checkbox"
+                checked={keepNameForm}
+                onChange={(event) => {
+                  touch();
+                  setKeepNameForm(event.target.checked);
+                }}
+                className="h-4 w-4 accent-[var(--color-text-primary)]"
+              />
+              Also accept the name-only form while the repository switches over
+            </label>
+          )}
         </fieldset>
 
         <fieldset>
@@ -227,6 +264,18 @@ export default function OidcTrustGenerator() {
                 ))}
               </ul>
             )}
+            {result.notes.length > 0 && (
+              <ul className="mt-6 space-y-2 text-sm text-text-tertiary">
+                {result.notes.map((note) => (
+                  <li key={note}>
+                    {note}{" "}
+                    <Link href="/blog/github-actions-oidc-not-authorized-assumerolewithwebidentity">
+                      More on this error
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div role="tablist" aria-label="Output format" className="mt-8 flex flex-wrap gap-2">
               {OUTPUTS.map((o) => (
@@ -268,6 +317,10 @@ export default function OidcTrustGenerator() {
                 owner,
                 repo,
                 role: roleName,
+                ownerid: ownerId,
+                repoid: repoId,
+                names: keepNameForm ? "1" : "",
+                region,
                 sub: subjects.map((subject) => `${subject.kind}:${subject.value}`),
                 out: output,
               })}

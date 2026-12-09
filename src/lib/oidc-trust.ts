@@ -17,6 +17,19 @@ export interface TrustInput {
   repo: string;
   subjects: TrustSubject[];
   roleName: string;
+  /** Numeric GitHub IDs. With both, subjects use the immutable form repo:OWNER@OWNER_ID/REPO@REPO_ID:... */
+  ownerId?: string;
+  repoId?: string;
+  /** With IDs, also accept the name-only form, for the switch from one form to the other. */
+  keepNameForm?: boolean;
+  /** Region for the example workflow. Defaults to us-east-1. */
+  region?: string;
+}
+
+export interface TrustIds {
+  ownerId: string;
+  /** Empty when repo is "*". */
+  repoId: string;
 }
 
 export interface TrustResult {
@@ -26,6 +39,8 @@ export interface TrustResult {
   workflow: string;
   subjects: string[];
   warnings: string[];
+  /** Advice that is not a risk in the policy itself. */
+  notes: string[];
 }
 
 export const PROVIDER_HOST = "token.actions.githubusercontent.com";
@@ -34,15 +49,22 @@ const ACCOUNT_RE = /^\d{12}$/;
 const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$|^\*$/;
 const ROLE_RE = /^[\w+=,.@-]{1,64}$/;
+const ID_RE = /^\d{1,20}$/;
+const REGION_RE = /^[a-z]{2}(-[a-z]+)+-\d{1,2}$/;
+
+/** "refs/heads/main" and "main" name the same branch; the same goes for refs/tags/. */
+const stripPrefix = (value: string, prefix: string) => (value.startsWith(prefix) ? value.slice(prefix.length) : value);
 
 /** The `sub` claim GitHub puts in the token for one kind of run. */
-export function subjectFor(owner: string, repo: string, subject: TrustSubject): string {
-  const base = `repo:${owner}/${repo}`;
+export function subjectFor(owner: string, repo: string, subject: TrustSubject, ids?: TrustIds): string {
+  const base = ids
+    ? `repo:${owner}@${ids.ownerId}/${repo === "*" ? "*" : `${repo}@${ids.repoId}`}`
+    : `repo:${owner}/${repo}`;
   switch (subject.kind) {
     case "branch":
-      return `${base}:ref:refs/heads/${subject.value}`;
+      return `${base}:ref:refs/heads/${stripPrefix(subject.value, "refs/heads/")}`;
     case "tag":
-      return `${base}:ref:refs/tags/${subject.value}`;
+      return `${base}:ref:refs/tags/${stripPrefix(subject.value, "refs/tags/")}`;
     case "environment":
       return `${base}:environment:${subject.value}`;
     case "pull_request":
@@ -63,12 +85,29 @@ export function buildTrust(input: TrustInput): { error: string } | TrustResult {
   if (!REPO_RE.test(repo)) return { error: "Enter the repository name, or * for every repository the owner has." };
   if (!ROLE_RE.test(roleName)) return { error: "Role names use letters, numbers and +=,.@_- and are at most 64 characters." };
 
+  const ownerId = (input.ownerId ?? "").trim();
+  const repoId = (input.repoId ?? "").trim();
+  if ((ownerId !== "" && !ID_RE.test(ownerId)) || (repoId !== "" && !ID_RE.test(repoId)))
+    return { error: "GitHub owner and repository IDs are numbers only." };
+  if (repo === "*" && repoId !== "") return { error: "With repository *, leave the repository ID empty." };
+  if (repo !== "*" && (ownerId === "") !== (repoId === ""))
+    return { error: "Enter both the owner ID and the repository ID, or neither." };
+  const ids: TrustIds | undefined = ownerId !== "" ? { ownerId, repoId } : undefined;
+
+  const region = (input.region ?? "").trim() || "us-east-1";
+  if (!REGION_RE.test(region)) return { error: "Enter an AWS region such as eu-west-2." };
+
   const needsValue = input.subjects.filter((s) => s.kind === "branch" || s.kind === "tag" || s.kind === "environment");
   if (needsValue.some((s) => s.value.trim() === "")) return { error: "Fill in every branch, tag or environment name." };
   if (input.subjects.length === 0) return { error: "Add at least one kind of run that may assume the role." };
 
+  const trimmed = input.subjects.map((s) => ({ kind: s.kind, value: s.value.trim() }));
+  const keepNames = ids !== undefined && input.keepNameForm === true;
   const subjects = [
-    ...new Set(input.subjects.map((s) => subjectFor(owner, repo, { kind: s.kind, value: s.value.trim() }))),
+    ...new Set([
+      ...trimmed.map((s) => subjectFor(owner, repo, s, ids)),
+      ...(keepNames ? trimmed.map((s) => subjectFor(owner, repo, s)) : []),
+    ]),
   ];
   const wildcard = subjects.some((s) => s.includes("*"));
   const subOperator = wildcard ? "StringLike" : "StringEquals";
@@ -102,6 +141,16 @@ export function buildTrust(input: TrustInput): { error: string } | TrustResult {
     warnings.push("Pull request runs can assume this role. Keep its permissions read-only, because anyone who can open a pull request controls that code.");
   if (input.subjects.some((s) => (s.kind === "branch" || s.kind === "tag") && s.value.includes("*")))
     warnings.push("A wildcard branch or tag matches names anyone with push access can create. Protect those branches or tags in GitHub.");
+  if (keepNames)
+    warnings.push(
+      "Remove the name-only subjects once your runs send the form with IDs: they trust the repository by name, which is what the IDs are there to stop.",
+    );
+
+  const notes: string[] = [];
+  if (!trimmed.some((s) => s.kind === "environment" || s.kind === "any"))
+    notes.push(
+      "A job that sets environment: sends the environment subject (…:environment:NAME), not the branch, so this policy rejects it with \"Not authorized to perform sts:AssumeRoleWithWebIdentity\". Add that environment as a subject if your deploy job uses one.",
+    );
 
   const tfValues = subjects.map((s) => `"${s}"`).join(",\n        ");
   const terraform = `resource "aws_iam_openid_connect_provider" "github" {
@@ -151,8 +200,27 @@ aws iam create-role \\
   --assume-role-policy-document file://trust-policy.json
 `;
 
-  const environment = input.subjects.find((s) => s.kind === "environment")?.value.trim();
-  const workflow = `permissions:
+  // The trigger matches the runs the policy allows. A job with an environment sends the environment
+  // subject whatever triggered it, so an environment-only policy is run by hand.
+  const quoted = (list: string[]) => `[${[...new Set(list)].map((v) => JSON.stringify(v)).join(", ")}]`;
+  const branches = trimmed.filter((s) => s.kind === "branch").map((s) => stripPrefix(s.value, "refs/heads/"));
+  const tags = trimmed.filter((s) => s.kind === "tag").map((s) => stripPrefix(s.value, "refs/tags/"));
+  const on: string[] = [];
+  if (trimmed.some((s) => s.kind === "any")) on.push("  push:");
+  else if (branches.length > 0 || tags.length > 0)
+    on.push(
+      "  push:",
+      ...(branches.length > 0 ? [`    branches: ${quoted(branches)}`] : []),
+      ...(tags.length > 0 ? [`    tags: ${quoted(tags)}`] : []),
+    );
+  if (trimmed.some((s) => s.kind === "pull_request")) on.push("  pull_request:");
+  if (on.length === 0) on.push("  workflow_dispatch:");
+
+  const environment = trimmed.find((s) => s.kind === "environment")?.value;
+  const workflow = `on:
+${on.join("\n")}
+
+permissions:
   id-token: write   # lets the job request the OIDC token
   contents: read
 
@@ -161,12 +229,12 @@ jobs:
     runs-on: ubuntu-latest${environment ? `\n    environment: ${environment}` : ""}
     steps:
       - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${accountId}:role/${roleName}
-          aws-region: us-east-1
+          aws-region: ${region}
       - run: aws sts get-caller-identity
 `;
 
-  return { policyJson, terraform, cli, workflow, subjects, warnings };
+  return { policyJson, terraform, cli, workflow, subjects, warnings, notes };
 }

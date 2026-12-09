@@ -55,6 +55,17 @@ export default function OidcTrustPage() {
           ),
         },
         {
+          title: "Subjects with IDs",
+          body: (
+            <>
+              Repositories created, renamed or transferred after 15 July 2026 send{" "}
+              <code>repo:ORG@ORG_ID/REPO@REPO_ID:ref:refs/heads/main</code> instead of the name-only form, and older
+              repositories can opt in. GitHub Enterprise Server keeps the name-only form. Fill in both IDs to get the new
+              form; tick the box to accept both while you switch, then drop the name-only entries.
+            </>
+          ),
+        },
+        {
           title: "StringEquals or StringLike",
           body: (
             <>
