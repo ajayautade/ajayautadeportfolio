@@ -15,7 +15,7 @@ import {
 } from "@/lib/prom-alerts";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass } from "./fields";
+import { FieldLabel, inputClass, InputActions } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 type Mode = "build" | "check";
@@ -445,22 +445,13 @@ export default function PromAlertBuilder() {
               wrap="off"
               className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
             />
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-sm text-text-tertiary">Try:</span>
-              {EXAMPLES.map((example) => (
-                <button
-                  key={example.label}
-                  type="button"
-                  onClick={() => {
-                    touch();
-                    setRulesText(example.text);
-                  }}
-                  className="tech-pill min-h-8 hover:text-text-primary transition-colors"
-                >
-                  {example.label}
-                </button>
-              ))}
-            </div>
+            <InputActions
+          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => { touch(); setRulesText(example.text); } }))}
+          onPick={(text) => { touch(); setRulesText(text); }}
+          onClear={() => { touch(); setRulesText(""); }}
+          accept=".yaml,.yml"
+          canClear={rulesText.length > 0}
+        />
             <div className="mt-6 max-w-[12rem]">
               <FieldLabel htmlFor="prom-scrape" hint="from prometheus.yml">
                 Scrape interval

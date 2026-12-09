@@ -5,7 +5,7 @@ import Link from "next/link";
 import { checkWorkflow, type Severity } from "@/lib/gha-workflow";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass } from "./fields";
+import { FieldLabel, inputClass, InputActions } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -157,19 +157,13 @@ export default function WorkflowChecker() {
           wrap="off"
           className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
         />
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-sm text-text-tertiary">Try:</span>
-          {EXAMPLES.map((example) => (
-            <button
-              key={example.label}
-              type="button"
-              onClick={() => change(example.text)}
-              className="tech-pill min-h-8 hover:text-text-primary transition-colors"
-            >
-              {example.label}
-            </button>
-          ))}
-        </div>
+        <InputActions
+          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
+          onPick={change}
+          onClear={() => change("")}
+          accept=".yaml,.yml"
+          canClear={input.length > 0}
+        />
       </div>
 
       <section aria-labelledby="workflow-result" aria-live="polite" className="min-w-0 self-start">
