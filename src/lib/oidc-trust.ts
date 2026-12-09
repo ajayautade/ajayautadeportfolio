@@ -228,7 +228,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest${environment ? `\n    environment: ${environment}` : ""}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${accountId}:role/${roleName}
