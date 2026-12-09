@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checkWorkflow } from "./gha-workflow";
 import { buildTrust, PROVIDER_HOST, subjectFor, type TrustInput, type TrustResult, type TrustSubject } from "./oidc-trust";
 
 const base: TrustInput = {
@@ -285,5 +286,13 @@ describe("buildTrust notes", () => {
   it("leaves the note out when the policy already lists an environment or any run", () => {
     expect(build({ subjects: [{ kind: "branch", value: "main" }, { kind: "environment", value: "prod" }] }).notes).toEqual([]);
     expect(build({ subjects: [{ kind: "any", value: "" }] }).notes).toEqual([]);
+  });
+});
+
+describe("the example workflow", () => {
+  it("uses action versions that this site's workflow checker considers current", () => {
+    const result = checkWorkflow(build().workflow);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.findings.filter((f) => f.id === "outdated-action")).toEqual([]);
   });
 });
