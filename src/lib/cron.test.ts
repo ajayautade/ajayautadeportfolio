@@ -98,10 +98,35 @@ describe("parseCron summary", () => {
     ["0 9 * * 1-5", "At 09:00, on Monday through Friday."],
     ["0 0 1,15 * *", "At 00:00, on day 1 and 15 of the month."],
     ["0 0 1 1 *", "At 00:00, on day 1 of the month, in January."],
-    ["0 0 1 * 1", "At 00:00, on day 1 of the month, and also on Monday."],
+    ["0 0 1 * 1", "At 00:00, on day 1 of the month or on Monday (either day field matching is enough)."],
     ["0 9,17 * * *", "At 09:00 and 17:00, every day."],
   ])("summarises %s", (expression, summary) => {
     expect(cron(expression).summary).toBe(summary);
+  });
+
+  // Regression test, fixed 2026-12-09. Was: */7 summarised as "every 7 minutes", but it fires at 0, 7 … 56 and then
+  // 0 again, a 4-minute gap. evenStep only checked the values against their own step, not that the step divides 60.
+  it.each([
+    ["*/7 * * * *", "Every 7th minute from 0 (0, 7, 14 … 56) of every hour, every day."],
+    ["*/7 9 * * *", "At every 7th minute from 0 (0, 7, 14 … 56), during hours 9, every day."],
+    ["0 */5 * * *", "At 00:00, 05:00, 10:00, 15:00 and 20:00, every day."],
+  ])("does not claim a regular interval for a step that does not divide the range: %s", (expression, summary) => {
+    expect(cron(expression).summary).toBe(summary);
+  });
+
+  it("still uses a regular interval when the step divides the range", () => {
+    expect(cron("*/20 * * * *").summary).toBe("Every 20 minutes, every day.");
+    expect(cron("0 */8 * * *").summary).toBe("At minute 0, every 8 hours, every day.");
+    expect(cron("*/7 * * * *").fields[0].meaning).toBe("every 7th minute from 0 (0, 7, 14 … 56)");
+  });
+
+  // Regression test, fixed 2026-12-09. Was: a day field starting with "*" (such as */2) still used the OR rule; Vixie cron
+  // then requires both day fields to match.
+  it("says both day fields must match when one starts with *", () => {
+    expect(cron("0 0 */2 * 1").summary).toMatch(/only when .*Monday.*both day fields/);
+    expect(cron("0 0 */2 * 1").dayMatch).toBe("both");
+    expect(cron("0 0 1 * 1").dayMatch).toBe("either");
+    expect(cron("0 0 1 * *").dayMatch).toBeNull();
   });
 });
 
@@ -187,6 +212,24 @@ describe("nextRuns (UTC)", () => {
       "2026-12-11T00:00:00.000Z",
       "2026-12-13T00:00:00.000Z",
       "2026-12-18T00:00:00.000Z",
+    ]);
+  });
+
+  it("uses the AND rule when a restricted day field starts with * (Vixie cron)", () => {
+    // Odd days of the month that are also Mondays: Mon 7 Dec, Mon 21 Dec, Mon 11 Jan.
+    expect(iso(nextRuns(cron("0 0 */2 * 1"), FROM, 3, true))).toEqual([
+      "2026-12-07T00:00:00.000Z",
+      "2026-12-21T00:00:00.000Z",
+      "2027-01-11T00:00:00.000Z",
+    ]);
+  });
+
+  it("runs */7 at minute 0 of the next hour after 56, not 7 minutes later", () => {
+    const from = new Date("2026-11-30T10:50:00Z");
+    expect(iso(nextRuns(cron("*/7 * * * *"), from, 3, true))).toEqual([
+      "2026-11-30T10:56:00.000Z",
+      "2026-11-30T11:00:00.000Z",
+      "2026-11-30T11:07:00.000Z",
     ]);
   });
 

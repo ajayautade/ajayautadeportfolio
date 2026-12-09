@@ -40,7 +40,8 @@ export default function CronPage() {
             <>
               <code>*</code> matches every value. <code>,</code> makes a list (<code>1,15</code>). <code>-</code>{" "}
               makes a range (<code>9-17</code>). <code>/</code> sets a step (<code>*/15</code> is every 15th value
-              starting from the lowest).
+              starting from the lowest). A step that does not divide the range restarts unevenly:{" "}
+              <code>*/7</code> in the minute field runs at 0, 7 … 56 and then at 0 again, four minutes later.
             </>
           ),
         },
@@ -50,7 +51,8 @@ export default function CronPage() {
             <>
               When both day fields are restricted, standard cron runs the job if <em>either</em> matches.{" "}
               <code>0 0 13 * 5</code> is not &ldquo;Friday the 13th&rdquo;; it is every 13th <em>and</em> every
-              Friday.
+              Friday. The exception: in Vixie cron and cronie, if either day field starts with <code>*</code>{" "}
+              (such as <code>*/2</code>), both have to match.
             </>
           ),
         },
