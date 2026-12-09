@@ -187,6 +187,100 @@ describe("trust policies", () => {
     expect(r.kind).toBe("trust");
     expect(r.statements[0].sentence).toBe("Lets the ec2.amazonaws.com service use STS AssumeRole on this role.");
   });
+
+  it("recognises the sub key of any OIDC provider, such as an EKS IRSA trust", () => {
+    const issuer = "oidc.eks.eu-west-2.amazonaws.com/id/EXAMPLED539D4633E53DE1B71EXAMPLE";
+    const [s] = explain(
+      policy({
+        Effect: "Allow",
+        Principal: { Federated: `arn:aws:iam::123456789012:oidc-provider/${issuer}` },
+        Action: "sts:AssumeRoleWithWebIdentity",
+        Condition: { StringEquals: { [`${issuer}:sub`]: "system:serviceaccount:apps:api", [`${issuer}:aud`]: "sts.amazonaws.com" } },
+      }),
+    ).statements;
+    expect(s.conditions).toEqual(['the token subject matches "system:serviceaccount:apps:api"', 'the token audience is "sts.amazonaws.com"']);
+    expect(s.warnings).toEqual([]);
+  });
+
+  it("still warns when the only sub condition is negated", () => {
+    const [s] = explain(
+      githubTrust({
+        StringEquals: { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
+        StringNotLike: { "token.actions.githubusercontent.com:sub": "repo:evil/*" },
+      }),
+    ).statements;
+    expect(s.conditions[1]).toBe('the GitHub token subject does not match "repo:evil/*"');
+    expect(s.warnings).toEqual([NO_SUB]);
+  });
+
+  it("treats an identity policy that allows sts:AssumeRole as an identity policy", () => {
+    const r = explain(policy({ Effect: "Allow", Action: "sts:AssumeRole", Resource: "arn:aws:iam::111122223333:role/deploy" }));
+    expect(r.kind).toBe("identity");
+    expect(r.statements[0].sentence).toBe("Allows STS AssumeRole on arn:aws:iam::111122223333:role/deploy.");
+    const web = explain(policy({ Effect: "Allow", Action: "sts:AssumeRoleWithWebIdentity", Resource: "*" }));
+    expect(web.kind).toBe("identity");
+    expect(web.statements[0].warnings).not.toContain(NO_SUB);
+  });
+});
+
+describe("condition operators", () => {
+  const conditionsFor = (Condition: Record<string, unknown>) =>
+    explain(policy({ Effect: "Deny", Principal: "*", Action: "s3:*", Resource: "arn:aws:s3:::d/*", Condition })).statements[0].conditions;
+
+  it("reads negated operators as negations", () => {
+    expect(conditionsFor({ StringNotEquals: { "aws:PrincipalOrgID": "o-abc123" } })).toEqual(['the caller does not belong to the organisation "o-abc123"']);
+    expect(conditionsFor({ StringNotEquals: { "aws:SourceVpce": "vpce-1" } })).toEqual(['the request does not come through VPC endpoint "vpce-1"']);
+    expect(conditionsFor({ ArnNotLike: { "aws:SourceArn": "arn:aws:sns:*:111122223333:*" } })).toEqual([
+      'the calling resource is not "arn:aws:sns:*:111122223333:*"',
+    ]);
+    expect(conditionsFor({ StringNotEquals: { "aws:SourceAccount": "111122223333" } })).toEqual([
+      'the calling resource does not belong to account "111122223333"',
+    ]);
+    expect(conditionsFor({ NotIpAddress: { "aws:SourceIp": "203.0.113.0/24" } })).toEqual(['the caller\'s IP is not in "203.0.113.0/24"']);
+    expect(conditionsFor({ NumericNotEquals: { "s3:max-keys": "10" } })).toEqual(['s3:max-keys is not "10"']);
+    expect(conditionsFor({ StringNotLike: { "s3:prefix": "home/*" } })).toEqual(['s3:prefix does not match "home/*"']);
+  });
+
+  it("reads positive operators on other keys in words", () => {
+    expect(conditionsFor({ StringLike: { "s3:prefix": "home/*" } })).toEqual(['s3:prefix matches "home/*"']);
+    expect(conditionsFor({ NumericLessThanEquals: { "s3:max-keys": "10" } })).toEqual(['s3:max-keys is at most "10"']);
+    expect(conditionsFor({ DateGreaterThan: { "aws:CurrentTime": "2026-01-01T00:00:00Z" } })).toEqual([
+      'aws:CurrentTime is after "2026-01-01T00:00:00Z"',
+    ]);
+  });
+
+  it("reads Null as a check for a missing key", () => {
+    expect(conditionsFor({ Null: { "aws:TokenIssueTime": "true" } })).toEqual(["aws:TokenIssueTime is missing from the request"]);
+    expect(conditionsFor({ Null: { "aws:TokenIssueTime": false } })).toEqual(["aws:TokenIssueTime is present in the request"]);
+  });
+
+  it("notes that IfExists also passes when the key is missing", () => {
+    expect(conditionsFor({ StringNotEqualsIfExists: { "aws:SourceVpc": "vpc-1" } })).toEqual([
+      'the request does not come from VPC "vpc-1" (or aws:SourceVpc is missing from the request)',
+    ]);
+    expect(conditionsFor({ BoolIfExists: { "aws:MultiFactorAuthPresent": "false" } })).toEqual([
+      "the caller did not sign in with MFA (or aws:MultiFactorAuthPresent is missing from the request)",
+    ]);
+  });
+
+  it("reads ForAnyValue and ForAllValues as set checks", () => {
+    expect(conditionsFor({ "ForAnyValue:StringEquals": { "aws:TagKeys": ["env", "team"] } })).toEqual([
+      'at least one value of aws:TagKeys is "env" or "team"',
+    ]);
+    expect(conditionsFor({ "ForAnyValue:StringNotLike": { "aws:TagKeys": "temp*" } })).toEqual([
+      'at least one value of aws:TagKeys does not match "temp*"',
+    ]);
+    expect(conditionsFor({ "ForAllValues:StringEquals": { "aws:TagKeys": ["env", "team"] } })).toEqual([
+      'every value of aws:TagKeys is "env" or "team" (also true when aws:TagKeys is missing from the request)',
+    ]);
+    expect(conditionsFor({ "ForAllValues:StringNotEquals": { "aws:TagKeys": "owner" } })).toEqual([
+      'no value of aws:TagKeys is "owner" (also true when aws:TagKeys is missing from the request)',
+    ]);
+  });
+
+  it("shows unknown operators as written", () => {
+    expect(conditionsFor({ MadeUpOperator: { "aws:Foo": "x" } })).toEqual(['aws:Foo MadeUpOperator "x"']);
+  });
 });
 
 describe("invalid input", () => {
