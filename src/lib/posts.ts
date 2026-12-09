@@ -20,6 +20,7 @@ import { meta as tfState } from "@/content/posts/terraform-remote-state-s3-locki
 import { meta as tfTemplates } from "@/content/posts/terraform-templates-aws-starting-points";
 import { meta as chatDeploy } from "@/content/posts/socketio-chat-app-nginx-docker-kubernetes";
 import { meta as djangoProd } from "@/content/posts/django-react-docker-compose-production";
+import { meta as k8sAlerts } from "@/content/posts/kubernetes-prometheus-alert-rules";
 
 export interface PostMeta {
   slug: string;
@@ -51,6 +52,7 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  k8sAlerts,
   djangoProd,
   chatDeploy,
   tfTemplates,
