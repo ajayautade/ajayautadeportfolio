@@ -21,10 +21,12 @@ import TfState, { headings as tfStateHeadings } from "./terraform-remote-state-s
 import TfTemplates, { headings as tfTemplatesHeadings } from "./terraform-templates-aws-starting-points";
 import ChatDeploy, { headings as chatDeployHeadings } from "./socketio-chat-app-nginx-docker-kubernetes";
 import DjangoProd, { headings as djangoProdHeadings } from "./django-react-docker-compose-production";
+import TfReplacement, { headings as tfReplacementHeadings } from "./terraform-plan-forces-replacement";
 import K8sAlerts, { headings as k8sAlertsHeadings } from "./kubernetes-prometheus-alert-rules";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "terraform-plan-forces-replacement": { Body: TfReplacement, headings: tfReplacementHeadings },
   "kubernetes-prometheus-alert-rules": { Body: K8sAlerts, headings: k8sAlertsHeadings },
   "shrink-ml-docker-image-multi-stage-build": { Body: ShrinkMlImage, headings: shrinkMlImageHeadings },
   "github-actions-aws-oidc-terraform": { Body: OidcTerraform, headings: oidcTerraformHeadings },
