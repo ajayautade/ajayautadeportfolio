@@ -20,12 +20,13 @@ export default function PageHero({ eyebrow, title, lead, crumbs, children, aside
     <header className="stage pt-20 pb-12 sm:pt-36 sm:pb-20">
       <div className="section-container">
         {crumbs && <Breadcrumbs items={crumbs} />}
-        <div className={`mt-4 sm:mt-8 grid gap-10 ${aside ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end" : ""}`}>
+        {/* minmax(0,1fr): without it, one long unbreakable word in the title widens the column past the screen */}
+        <div className={`mt-4 sm:mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 ${aside ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end" : ""}`}>
           <div className="max-w-4xl">
             {eyebrow && <p className="type-eyebrow text-text-tertiary mb-5">{eyebrow}</p>}
-            <h1 className="type-display-xl text-text-primary text-balance">{title}</h1>
+            <h1 className="type-display-xl text-text-primary text-balance break-words">{title}</h1>
             {lead && (
-              <p className="mt-6 max-w-2xl type-body-lg sm:type-subhead text-text-secondary text-pretty">
+              <p className="mt-6 max-w-2xl type-body-lg sm:type-subhead text-text-secondary text-pretty break-words">
                 {lead}
               </p>
             )}

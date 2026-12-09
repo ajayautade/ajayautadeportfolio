@@ -334,13 +334,13 @@ export default function Home() {
                   <li key={post.slug} className="border-b border-border">
                     <Link
                       href={`/blog/${post.slug}`}
-                      className="group grid gap-x-8 gap-y-2 py-7 sm:grid-cols-[9rem_minmax(0,1fr)]"
+                      className="group grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 py-7 sm:grid-cols-[9rem_minmax(0,1fr)]"
                     >
                       <time dateTime={post.date} className="font-mono text-sm text-text-tertiary sm:pt-1.5">
                         {new Date(post.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                       </time>
                       <div>
-                        <h3 className="type-headline text-text-primary group-hover:text-primary transition-colors text-balance">
+                        <h3 className="type-headline text-text-primary group-hover:text-primary transition-colors text-balance break-words">
                           {post.title}
                         </h3>
                         <p className="mt-2 max-w-2xl text-text-secondary">{post.description}</p>

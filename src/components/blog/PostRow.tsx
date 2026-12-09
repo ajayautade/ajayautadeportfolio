@@ -6,7 +6,7 @@ import { formatPostDate } from "./date";
 export default function PostRow({ post, headingLevel = "h2" }: { post: PostMeta; headingLevel?: "h2" | "h3" }) {
   const Title = headingLevel;
   return (
-    <article className="grid gap-3 border-t border-border py-8 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-10 sm:py-10">
+    <article className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-border py-8 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-10 sm:py-10">
       <p className="type-eyebrow text-text-tertiary sm:pt-2">
         <time dateTime={post.date}>{formatPostDate(post.date)}</time>
         <span className="sm:block sm:mt-2">
@@ -15,7 +15,7 @@ export default function PostRow({ post, headingLevel = "h2" }: { post: PostMeta;
         </span>
       </p>
       <div>
-        <Title className="type-headline sm:type-display-md text-text-primary text-balance">
+        <Title className="type-headline sm:type-display-md text-text-primary text-balance break-words">
           <Link href={`/blog/${post.slug}`} className="block py-2 hover:underline decoration-2 underline-offset-4">
             {post.title}
           </Link>
