@@ -12,9 +12,11 @@ import {
   monthlyDowntime,
   MONTH_VARIANTS,
   nines,
+  parseIncidentMinutes,
   parseTarget,
   TARGET_PRESETS,
   WINDOW_PRESETS,
+  windowElapsed,
 } from "@/lib/error-budget";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, Row } from "./fields";
@@ -69,7 +71,7 @@ export default function ErrorBudgetCalculator() {
     if (w && /^\d{1,3}$/.test(w)) setWindowDays(w);
     const e = params.get("e");
     if (e !== null && e.length <= 8 && (e === "" || Number.isFinite(Number(e)))) setElapsed(e);
-    const i = params.getAll("i").filter((v) => v.length <= 10 && Number.isFinite(Number(v))).slice(0, MAX_ROWS);
+    const i = params.getAll("i").filter((v) => v.length <= 10 && Number.isFinite(parseIncidentMinutes(v))).slice(0, MAX_ROWS);
     if (params.has("i")) setIncidents(i);
     const c = params
       .getAll("c")
@@ -89,7 +91,7 @@ export default function ErrorBudgetCalculator() {
   const budget = useMemo(() => {
     if (!targetOk) return null;
     const w = num(windowDays);
-    const minutes = incidents.filter((m) => m.trim() !== "").map(num);
+    const minutes = incidents.filter((m) => m.trim() !== "").map(parseIncidentMinutes);
     const e = elapsed.trim() === "" ? undefined : num(elapsed);
     return budgetStatus({ target: parsed, windowDays: w, incidentMinutes: minutes, elapsedDays: e });
   }, [parsed, targetOk, windowDays, incidents, elapsed]);
@@ -231,7 +233,10 @@ export default function ErrorBudgetCalculator() {
                     key={w}
                     type="button"
                     aria-pressed={windowDays.trim() === String(w)}
-                    onClick={() => setWindowDays(String(w))}
+                    onClick={() => {
+                      setWindowDays(String(w));
+                      setElapsed(windowElapsed(elapsed, w));
+                    }}
                     className={chip(windowDays.trim() === String(w))}
                   >
                     {w} days
@@ -258,12 +263,16 @@ export default function ErrorBudgetCalculator() {
           </div>
 
           <fieldset className="mt-8">
-            <legend className="type-eyebrow text-text-secondary">Incidents in this window, in minutes of downtime</legend>
+            <legend className="type-eyebrow text-text-secondary">Incidents in this window, downtime of each</legend>
+            <p className="mt-1 text-sm text-text-tertiary">
+              Minutes (<code className="font-mono">12</code>) or a duration such as{" "}
+              <code className="font-mono">1h30m</code> or <code className="font-mono">90s</code>.
+            </p>
             <ul className="mt-3 space-y-2">
               {incidents.map((m, i) => (
                 <li key={i} className="flex items-center gap-2">
                   <label htmlFor={`eb-incident-${i}`} className="sr-only">
-                    Incident {i + 1}, minutes
+                    Incident {i + 1}, downtime
                   </label>
                   <input
                     id={`eb-incident-${i}`}
@@ -274,8 +283,8 @@ export default function ErrorBudgetCalculator() {
                       setIncidents(next);
                       touch();
                     }}
-                    inputMode="decimal"
                     autoComplete="off"
+                    spellCheck={false}
                     className={inputClass.replace("mt-2 ", "")}
                   />
                   <button
