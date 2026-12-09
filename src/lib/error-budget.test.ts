@@ -12,7 +12,10 @@ import {
   nines,
   parseTarget,
   PERIODS,
+  parseIncidentMinutes,
   TARGET_PRESETS,
+  WINDOW_PRESETS,
+  windowElapsed,
   withRedundancy,
   type Target,
 } from "./error-budget";
@@ -181,6 +184,56 @@ describe("budgetStatus", () => {
     expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [NaN] })).toHaveProperty("error");
     expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [], elapsedDays: 31 })).toHaveProperty("error");
     expect(budgetStatus({ target: t("99.9"), windowDays: 30, incidentMinutes: [], elapsedDays: 0 })).toHaveProperty("error");
+  });
+});
+
+// Regression test, fixed 2026-12-09. Was: incident durations such as "1h", "30m", "1h30m" and "90s" were rejected;
+// only a plain number of minutes was read.
+describe("parseIncidentMinutes", () => {
+  it.each([
+    ["12", 12],
+    [" 7.5 ", 7.5],
+    ["0", 0],
+    ["1h", 60],
+    ["30m", 30],
+    ["1h30m", 90],
+    ["1h 30m", 90],
+    ["90s", 1.5],
+    ["2m30s", 2.5],
+    ["1h0m15s", 60.25],
+    ["1.5h", 90],
+    ["1H30M", 90],
+  ])("reads %s as %d minutes", (input, minutes) => {
+    expect(parseIncidentMinutes(input)).toBeCloseTo(minutes, 10);
+  });
+
+  it.each(["", "h", "abc", "1x", "30m1h", "-5", "1h-30m", "1d"])("rejects %j", (input) => {
+    expect(parseIncidentMinutes(input)).toBeNaN();
+  });
+});
+
+// Regression test, fixed 2026-12-09. Was: picking the 7-day window preset showed an error at once, because the
+// default "days passed" (10) is more than 7 and budgetStatus rejects that.
+describe("windowElapsed", () => {
+  it("clears days passed when it no longer fits the window, so every preset works with the defaults", () => {
+    for (const w of WINDOW_PRESETS) {
+      const elapsed = windowElapsed("10", w);
+      const r = budgetStatus({
+        target: t("99.9"),
+        windowDays: w,
+        incidentMinutes: [12, 8],
+        elapsedDays: elapsed === "" ? undefined : Number(elapsed),
+      });
+      expect(r, `${w} days`).not.toHaveProperty("error");
+    }
+    expect(windowElapsed("10", 7)).toBe("");
+  });
+
+  it("keeps days passed that fit the window, and leaves anything else alone", () => {
+    expect(windowElapsed("10", 30)).toBe("10");
+    expect(windowElapsed("7", 7)).toBe("7");
+    expect(windowElapsed("", 7)).toBe("");
+    expect(windowElapsed("abc", 7)).toBe("abc");
   });
 });
 

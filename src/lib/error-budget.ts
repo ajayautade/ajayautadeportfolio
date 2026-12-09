@@ -127,6 +127,28 @@ export function formatPercent(fraction: number): string {
 
 export const WINDOW_PRESETS = [7, 28, 30];
 
+/**
+ * Days passed to keep when the window changes to `windowDays`: unchanged if it still fits, cleared (no burn rate)
+ * if it is now longer than the window, so picking a shorter window does not turn the result into an error.
+ */
+export function windowElapsed(elapsed: string, windowDays: number): string {
+  const e = Number(elapsed.trim());
+  return elapsed.trim() !== "" && Number.isFinite(e) && e > windowDays ? "" : elapsed;
+}
+
+/**
+ * An incident's downtime in minutes. A plain number is minutes ("12", "7.5"); a duration uses h, m and s in that
+ * order ("1h", "30m", "1h30m", "1h 30m", "90s"). NaN when the input cannot be read.
+ */
+export function parseIncidentMinutes(input: string): number {
+  const s = input.trim().toLowerCase();
+  if (/^\d+(?:\.\d+)?$/.test(s)) return Number(s);
+  const m = /^(?:(\d+(?:\.\d+)?)h)?\s*(?:(\d+(?:\.\d+)?)m)?\s*(?:(\d+(?:\.\d+)?)s)?$/.exec(s);
+  if (!m || (m[1] === undefined && m[2] === undefined && m[3] === undefined)) return NaN;
+  const [h, min, sec] = [m[1], m[2], m[3]].map((v) => (v === undefined ? 0 : Number(v)));
+  return h * 60 + min + sec / 60;
+}
+
 export interface BudgetInput {
   target: Target;
   windowDays: number;
@@ -156,7 +178,8 @@ export interface BudgetResult {
 export function budgetStatus(input: BudgetInput): BudgetResult | { error: string } {
   const { target, windowDays, incidentMinutes, elapsedDays } = input;
   if (!(windowDays > 0) || windowDays > 366) return { error: "The window must be between 1 and 366 days." };
-  if (incidentMinutes.some((m) => !Number.isFinite(m) || m < 0)) return { error: "Incident minutes must be zero or more." };
+  if (incidentMinutes.some((m) => !Number.isFinite(m) || m < 0))
+    return { error: "Enter each incident as minutes (12) or a duration such as 1h30m or 90s." };
   if (elapsedDays !== undefined && (!(elapsedDays > 0) || elapsedDays > windowDays))
     return { error: "Days passed must be more than 0 and no more than the window." };
 
