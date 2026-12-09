@@ -270,7 +270,7 @@ export default function ManifestChecker() {
 
             {result.skipped.length > 0 && (
               <>
-                <h3 className="mt-8 type-eyebrow text-text-tertiary">Not checked</h3>
+                <h3 className="mt-8 type-eyebrow text-text-tertiary">Only the API version checked</h3>
                 <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
                   {result.skipped.map((s) => (
                     <li key={`${s.kind}-${s.name}-${s.line}`}>

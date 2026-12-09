@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Kubernetes Manifest Checker: Tags, Resources, Probes, Security";
 const description =
-  "Free Kubernetes manifest checker: paste YAML to find latest image tags, missing requests and limits, missing probes, containers running as root and privileged settings, with the fix for each.";
+  "Free Kubernetes manifest checker: paste YAML to find latest image tags, missing requests and limits, missing probes, containers running as root, privileged settings and removed API versions, with the fix for each.";
 const path = "/tools/kubernetes-manifest-checker";
 
 export const metadata: Metadata = {
@@ -68,12 +68,28 @@ export default function ManifestCheckerPage() {
           ),
         },
         {
+          title: "Removed and deprecated API versions",
+          body: (
+            <>
+              Every object&apos;s <code>apiVersion</code> and <code>kind</code> is checked against the{" "}
+              <a href="https://kubernetes.io/docs/reference/using-api/deprecation-guide/" target="_blank" rel="noopener noreferrer">
+                deprecated API migration guide
+              </a>
+              . A version the API server no longer serves, such as <code>extensions/v1beta1</code> Deployments (gone in
+              1.16), <code>networking.k8s.io/v1beta1</code> Ingress (1.22) or <code>policy/v1beta1</code>{" "}
+              PodDisruptionBudget (1.25), is high, with the version to move to and the fields that changed. v1{" "}
+              <code>Endpoints</code>, deprecated in 1.33 but still served, is medium. PodSecurityPolicy has no new version:
+              use Pod Security Admission instead.
+            </>
+          ),
+        },
+        {
           title: "What this tool does not cover",
           body: (
             <>
               It reads the YAML text. It does not render Helm templates, apply Kustomize overlays, or know about
               LimitRanges and admission policies that change the object in the cluster. Services, ConfigMaps and other
-              non-workload objects are listed but not checked. Run <code>helm template</code> or{" "}
+              non-workload objects are only checked for their API version. Run <code>helm template</code> or{" "}
               <code>kubectl kustomize</code> first and paste the output.
             </>
           ),

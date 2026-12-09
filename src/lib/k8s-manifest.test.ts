@@ -132,6 +132,7 @@ describe("checkManifest: a clean Deployment", () => {
       "No privileged containers or privilege escalation",
       "No host namespaces or hostPath volumes",
       "No secret-looking env values in plain text",
+      "No removed or deprecated API versions",
     ]);
   });
 });
@@ -653,5 +654,86 @@ describe("parseYamlDocuments", () => {
   it("skips empty documents and records where each starts", () => {
     const { docs } = parseYamlDocuments(yaml("---", "", "---", "# only a comment", "---", "a: 1", "...", "---", "b: 2"));
     expect(docs.map((d) => d.line)).toEqual([6, 9]);
+  });
+});
+
+describe("checkManifest: removed and deprecated API versions", () => {
+  const object = (apiVersion: string, kind: string) => yaml(`apiVersion: ${apiVersion}`, `kind: ${kind}`, "metadata:", "  name: x");
+
+  it("flags a removed Deployment apiVersion as high, on the apiVersion line, with the replacement", () => {
+    const text = CLEAN.replace("apiVersion: apps/v1", "apiVersion: extensions/v1beta1");
+    const [f] = byId(ok(text), "api-removed");
+    expect(f).toMatchObject({ severity: "high", line: 1, resource: "Deployment/web" });
+    expect(f.title).toBe("extensions/v1beta1 Deployment was removed in Kubernetes 1.16");
+    expect(f.detail).toContain("apps/v1");
+    expect(f.detail).toContain("spec.selector");
+    expect(f.fix).toBe("apiVersion: apps/v1\nkind: Deployment");
+    expect(ok(text).passed).not.toContain("No removed or deprecated API versions");
+  });
+
+  it.each([
+    ["apps/v1beta1", "Deployment", "1.16", "apps/v1"],
+    ["apps/v1beta2", "DaemonSet", "1.16", "apps/v1"],
+    ["apps/v1beta1", "StatefulSet", "1.16", "apps/v1"],
+    ["extensions/v1beta1", "NetworkPolicy", "1.16", "networking.k8s.io/v1"],
+    ["extensions/v1beta1", "Ingress", "1.22", "networking.k8s.io/v1"],
+    ["networking.k8s.io/v1beta1", "Ingress", "1.22", "networking.k8s.io/v1"],
+    ["rbac.authorization.k8s.io/v1beta1", "ClusterRoleBinding", "1.22", "rbac.authorization.k8s.io/v1"],
+    ["apiextensions.k8s.io/v1beta1", "CustomResourceDefinition", "1.22", "apiextensions.k8s.io/v1"],
+    ["storage.k8s.io/v1beta1", "StorageClass", "1.22", "storage.k8s.io/v1"],
+    ["batch/v1beta1", "CronJob", "1.25", "batch/v1"],
+    ["policy/v1beta1", "PodDisruptionBudget", "1.25", "policy/v1"],
+    ["autoscaling/v2beta1", "HorizontalPodAutoscaler", "1.25", "autoscaling/v2"],
+    ["autoscaling/v2beta2", "HorizontalPodAutoscaler", "1.26", "autoscaling/v2"],
+    ["storage.k8s.io/v1beta1", "CSIStorageCapacity", "1.27", "storage.k8s.io/v1"],
+    ["flowcontrol.apiserver.k8s.io/v1beta2", "FlowSchema", "1.29", "flowcontrol.apiserver.k8s.io/v1"],
+    ["flowcontrol.apiserver.k8s.io/v1beta3", "PriorityLevelConfiguration", "1.32", "flowcontrol.apiserver.k8s.io/v1"],
+  ])("flags %s %s as removed in %s", (apiVersion, kind, version, replacement) => {
+    const [f] = byId(ok(object(apiVersion, kind)), "api-removed");
+    expect(f.title).toBe(`${apiVersion} ${kind} was removed in Kubernetes ${version}`);
+    expect(f.fix).toBe(`apiVersion: ${replacement}\nkind: ${kind}`);
+  });
+
+  it("explains the Ingress v1 field changes", () => {
+    const [f] = byId(ok(object("networking.k8s.io/v1beta1", "Ingress")), "api-removed");
+    expect(f.detail).toContain("pathType");
+    expect(f.detail).toContain("service.port.number");
+    expect(f.detail).toContain("defaultBackend");
+  });
+
+  it("says PodSecurityPolicy has no replacement and points to Pod Security Admission", () => {
+    const [f] = byId(ok(object("policy/v1beta1", "PodSecurityPolicy")), "api-removed");
+    expect(f.severity).toBe("high");
+    expect(f.title).toBe("PodSecurityPolicy (policy/v1beta1) was removed in Kubernetes 1.25");
+    expect(f.detail).toContain("Pod Security Admission");
+    expect(f.fix).toContain("pod-security.kubernetes.io/enforce");
+    expect(byId(ok(object("extensions/v1beta1", "PodSecurityPolicy")), "api-removed")[0].title).toContain("1.16");
+  });
+
+  it("flags v1 Endpoints as deprecated (medium), pointing to EndpointSlice", () => {
+    const [f] = byId(ok(object("v1", "Endpoints")), "api-deprecated");
+    expect(f).toMatchObject({ severity: "medium", line: 1, resource: "Endpoints/x" });
+    expect(f.title).toBe("v1 Endpoints is deprecated since Kubernetes 1.33");
+    expect(f.fix).toBe("apiVersion: discovery.k8s.io/v1\nkind: EndpointSlice");
+  });
+
+  it("checks objects inside a List", () => {
+    const r = ok(yaml("apiVersion: v1", "kind: List", "items:", "  - apiVersion: batch/v1beta1", "    kind: CronJob", "    metadata: {name: c}"));
+    expect(byId(r, "api-removed").map((f) => [f.resource, f.line])).toEqual([["CronJob/c", 4]]);
+  });
+
+  it("does not flag current versions, or a version that never had that kind", () => {
+    for (const [v, k] of [
+      ["apps/v1", "Deployment"],
+      ["networking.k8s.io/v1", "Ingress"],
+      ["policy/v1", "PodDisruptionBudget"],
+      ["autoscaling/v2", "HorizontalPodAutoscaler"],
+      ["batch/v1", "CronJob"],
+      ["discovery.k8s.io/v1", "EndpointSlice"],
+      ["v1", "Service"],
+      ["apps/v1beta1", "DaemonSet"],
+      ["example.com/v1beta1", "Ingress"],
+    ])
+      expect(ids(ok(object(v, k))).filter((id) => id.startsWith("api-"))).toEqual([]);
   });
 });
