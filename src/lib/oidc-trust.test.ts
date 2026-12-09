@@ -190,4 +190,100 @@ describe("buildTrust validation", () => {
   it("does not need a value for pull_request or any", () => {
     expect(errorOf({ subjects: [{ kind: "pull_request", value: "" }, { kind: "any", value: "" }] })).toBeNull();
   });
+
+  it.each<[Partial<TrustInput>, RegExp]>([
+    [{ ownerId: "12a", repoId: "456" }, /numbers/],
+    [{ ownerId: "123", repoId: "-456" }, /numbers/],
+    [{ ownerId: "123", repoId: "" }, /both the owner ID and the repository ID/],
+    [{ ownerId: "", repoId: "456" }, /both the owner ID and the repository ID/],
+    [{ repo: "*", ownerId: "123", repoId: "456" }, /leave the repository ID empty/],
+    [{ region: "Frankfurt" }, /AWS region/],
+  ])("rejects %j", (overrides, message) => {
+    expect(errorOf(overrides)).toMatch(message);
+  });
+});
+
+describe("branch and tag names", () => {
+  it("accepts a full refs/heads/ or refs/tags/ name without doubling the prefix", () => {
+    expect(subjectFor("acme", "app", { kind: "branch", value: "refs/heads/main" })).toBe("repo:acme/app:ref:refs/heads/main");
+    expect(subjectFor("acme", "app", { kind: "tag", value: "refs/tags/v1.*" })).toBe("repo:acme/app:ref:refs/tags/v1.*");
+    const r = build({ subjects: [{ kind: "branch", value: " refs/heads/main " }, { kind: "branch", value: "main" }] });
+    expect(r.subjects).toEqual(["repo:acme/app:ref:refs/heads/main"]);
+    expect(r.workflow).toContain('branches: ["main"]');
+  });
+});
+
+describe("subjects with owner and repository IDs", () => {
+  const ids = { ownerId: "123456", repoId: "456789" };
+
+  it.each<[TrustSubject, string]>([
+    [{ kind: "branch", value: "main" }, "repo:acme@123456/app@456789:ref:refs/heads/main"],
+    [{ kind: "tag", value: "v1" }, "repo:acme@123456/app@456789:ref:refs/tags/v1"],
+    [{ kind: "environment", value: "prod" }, "repo:acme@123456/app@456789:environment:prod"],
+    [{ kind: "pull_request", value: "" }, "repo:acme@123456/app@456789:pull_request"],
+    [{ kind: "any", value: "" }, "repo:acme@123456/app@456789:*"],
+  ])("builds the immutable sub claim for %j", (subject, expected) => {
+    expect(subjectFor("acme", "app", subject, ids)).toBe(expected);
+  });
+
+  it("uses only the ID form when both IDs are given", () => {
+    const r = build({ ownerId: " 123456 ", repoId: "456789" });
+    expect(r.subjects).toEqual(["repo:acme@123456/app@456789:ref:refs/heads/main"]);
+    expect(statementOf(r).Condition.StringEquals[SUB]).toBe("repo:acme@123456/app@456789:ref:refs/heads/main");
+    expect(r.terraform).toContain('"repo:acme@123456/app@456789:ref:refs/heads/main"');
+  });
+
+  it("can accept both forms during the switch, in the policy and in Terraform", () => {
+    const r = build({ ...ids, keepNameForm: true });
+    expect(r.subjects).toEqual(["repo:acme@123456/app@456789:ref:refs/heads/main", "repo:acme/app:ref:refs/heads/main"]);
+    expect(statementOf(r).Condition).toEqual({ StringEquals: { [AUD]: "sts.amazonaws.com", [SUB]: r.subjects } });
+    expect(r.terraform).toContain('"repo:acme@123456/app@456789:ref:refs/heads/main",\n        "repo:acme/app:ref:refs/heads/main"');
+    expect(r.warnings).toEqual([expect.stringMatching(/^Remove the name-only subjects/)]);
+  });
+
+  it("ignores keepNameForm when no IDs are given", () => {
+    expect(build({ keepNameForm: true }).subjects).toEqual(["repo:acme/app:ref:refs/heads/main"]);
+  });
+
+  it("uses only the owner ID with repo *", () => {
+    const r = build({ repo: "*", ownerId: "123456", repoId: "" });
+    expect(r.subjects).toEqual(["repo:acme@123456/*:ref:refs/heads/main"]);
+    expect(statementOf(r).Condition.StringLike[SUB]).toBe("repo:acme@123456/*:ref:refs/heads/main");
+  });
+});
+
+describe("buildTrust workflow", () => {
+  it("adds an on: trigger matching the branches, tags and pull requests", () => {
+    const wf = build({
+      subjects: [
+        { kind: "branch", value: "main" },
+        { kind: "tag", value: "v*" },
+        { kind: "pull_request", value: "" },
+      ],
+    }).workflow;
+    expect(wf.startsWith('on:\n  push:\n    branches: ["main"]\n    tags: ["v*"]\n  pull_request:\n')).toBe(true);
+  });
+
+  it("runs an environment-only workflow by hand", () => {
+    const wf = build({ subjects: [{ kind: "environment", value: "production" }] }).workflow;
+    expect(wf.startsWith("on:\n  workflow_dispatch:\n")).toBe(true);
+  });
+
+  it("uses the chosen region and the current configure-aws-credentials", () => {
+    const wf = build({ region: "eu-west-2" }).workflow;
+    expect(wf).toContain("aws-region: eu-west-2");
+    expect(wf).toContain("aws-actions/configure-aws-credentials@v6");
+    expect(build().workflow).toContain("aws-region: us-east-1");
+  });
+});
+
+describe("buildTrust notes", () => {
+  it("explains that an environment job sends the environment subject, not the branch", () => {
+    expect(build().notes).toEqual([expect.stringMatching(/environment:.*not the branch/)]);
+  });
+
+  it("leaves the note out when the policy already lists an environment or any run", () => {
+    expect(build({ subjects: [{ kind: "branch", value: "main" }, { kind: "environment", value: "prod" }] }).notes).toEqual([]);
+    expect(build({ subjects: [{ kind: "any", value: "" }] }).notes).toEqual([]);
+  });
 });
