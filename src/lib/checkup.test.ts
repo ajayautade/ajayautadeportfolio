@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkupQuestions, priorityLabels, type Priority } from "./checkup";
+import { areaScores, checkupAreas, checkupQuestions, orderedGaps, priorityLabels, type Answer, type Priority } from "./checkup";
 import { services } from "./services";
 import { posts } from "./posts";
 import { getTool } from "./tools";
@@ -54,5 +54,62 @@ describe("checkupQuestions", () => {
     if (stated === undefined) return; // the summary no longer states a count
     const n = /^\d+$/.test(stated) ? Number(stated) : numberWords.indexOf(stated.toLowerCase());
     expect(n).toBe(checkupQuestions.length);
+  });
+});
+
+describe("first steps", () => {
+  it("gives every question, and so every possible gap, one short first step", () => {
+    for (const q of checkupQuestions) {
+      const step = q.firstStep.trim();
+      expect(step, q.id).not.toBe("");
+      expect(step, q.id).toMatch(/^[A-Z].*\.$/);
+      // One sentence: no full stop before the end
+      expect(step.slice(0, -1), q.id).not.toMatch(/\.\s/);
+      expect(step.length, q.id).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it("has a first step for each gap in any set of answers", () => {
+    const all: Record<string, Answer> = Object.fromEntries(checkupQuestions.map((q, i) => [q.id, i % 2 ? "no" : "unsure"]));
+    const gaps = orderedGaps(all);
+    expect(gaps).toHaveLength(checkupQuestions.length);
+    for (const q of gaps) expect(q.firstStep.trim(), q.id).not.toBe("");
+  });
+
+  it("makes no promises and quotes no figures", () => {
+    for (const q of checkupQuestions) {
+      expect(q.firstStep, q.id).not.toMatch(/\d|%|guarantee|always|never|will save/i);
+    }
+  });
+});
+
+describe("orderedGaps", () => {
+  it("lists only no and not sure, highest priority first, then question order", () => {
+    const answers: Record<string, Answer> = Object.fromEntries(checkupQuestions.map((q) => [q.id, "no"]));
+    const gaps = orderedGaps(answers);
+    for (let i = 1; i < gaps.length; i++) {
+      const [a, b] = [gaps[i - 1], gaps[i]];
+      expect(a.priority < b.priority || (a.priority === b.priority && checkupQuestions.indexOf(a) < checkupQuestions.indexOf(b))).toBe(true);
+    }
+    const first = checkupQuestions[0].id;
+    expect(orderedGaps({ ...answers, [first]: "yes" }).map((q) => q.id)).not.toContain(first);
+    expect(orderedGaps({})).toEqual([]);
+  });
+});
+
+describe("areaScores", () => {
+  it("covers every area once, in order, with all questions counted", () => {
+    const scores = areaScores({});
+    expect(scores.map((s) => s.area)).toEqual(checkupAreas);
+    expect(scores.reduce((sum, s) => sum + s.total, 0)).toBe(checkupQuestions.length);
+    expect(scores.every((s) => s.inPlace === 0 && s.total > 0)).toBe(true);
+  });
+
+  it("counts only yes as in place", () => {
+    const backups = checkupQuestions.filter((q) => q.area === "Backups");
+    const answers: Record<string, Answer> = { [backups[0].id]: "yes", [backups[1].id]: "unsure" };
+    expect(areaScores(answers).find((s) => s.area === "Backups")).toEqual({ area: "Backups", inPlace: 1, total: backups.length });
+    const allYes: Record<string, Answer> = Object.fromEntries(checkupQuestions.map((q) => [q.id, "yes"]));
+    expect(areaScores(allYes).every((s) => s.inPlace === s.total)).toBe(true);
   });
 });

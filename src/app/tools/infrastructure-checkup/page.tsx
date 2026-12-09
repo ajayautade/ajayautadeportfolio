@@ -12,7 +12,7 @@ import { absoluteUrl, site } from "@/lib/site";
 
 const title = "Infrastructure Checkup: A Free DevOps Self-Assessment";
 const description =
-  "Twelve yes-or-no questions about backups, releases, access, monitoring and cost. Get a prioritised list of what to fix first. Runs in your browser; nothing is stored.";
+  "Twelve yes-or-no questions about backups, releases, access, monitoring and cost. Get a score for each area and a prioritised list of gaps, each with a first step. Runs in your browser; nothing is stored.";
 const path = "/tools/infrastructure-checkup";
 
 export const metadata: Metadata = {
@@ -35,7 +35,7 @@ export default function InfrastructureCheckupPage() {
         <PageHero
           eyebrow="Free tool"
           title="Infrastructure checkup"
-          lead={`${checkupQuestions.length} yes-or-no questions about how your application is run. At the end you get a list of gaps in the order I would fix them, with a link to how.`}
+          lead={`${checkupQuestions.length} yes-or-no questions about how your application is run. At the end you get a score for each area and a list of gaps in the order I would fix them, each with a first step and a link to how.`}
           crumbs={[
             { name: "Tools", path: "/tools" },
             { name: "Infrastructure checkup", path },
@@ -77,6 +77,13 @@ export default function InfrastructureCheckupPage() {
                 <dd className="mt-2 max-w-2xl text-text-secondary">
                   Things that can lose data or leave you unable to recover come first. Things that slow you down
                   come next. It is a general judgement, not a measurement of your systems.
+                </dd>
+              </div>
+              <div className="border-b border-border py-5">
+                <dt className="type-card-title text-text-primary">Area scores and first steps</dt>
+                <dd className="mt-2 max-w-2xl text-text-secondary">
+                  Each area shows how many of its practices you answered yes to; &ldquo;not sure&rdquo; counts as a
+                  gap. Each gap comes with one first step: a small, concrete action to start with, not the whole fix.
                 </dd>
               </div>
               <div className="border-b border-border py-5">

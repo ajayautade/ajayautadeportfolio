@@ -4,10 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, RotateCcw } from "lucide-react";
 import { trackEvent } from "@/lib/track";
-import { checkupQuestions, priorityLabels, type Priority } from "@/lib/checkup";
+import { areaScores, checkupQuestions, orderedGaps, priorityLabels, type Answer, type Priority } from "@/lib/checkup";
+import BookCallButton from "@/components/site/BookCallButton";
 import { ShareButton, useSharedHash } from "./ResultActions";
-
-type Answer = "yes" | "no" | "unsure";
 
 const OPTIONS: { value: Answer; label: string }[] = [
   { value: "yes", label: "Yes" },
@@ -34,25 +33,28 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
   const answered = Object.keys(answers).length;
   const done = answered === total;
 
-  const gaps = useMemo(
-    () =>
-      checkupQuestions
-        .filter((q) => answers[q.id] === "no" || answers[q.id] === "unsure")
-        .sort((a, b) => a.priority - b.priority),
-    [answers],
-  );
+  const gaps = useMemo(() => orderedGaps(answers), [answers]);
+  const scores = useMemo(() => areaScores(answers), [answers]);
   const inPlace = checkupQuestions.filter((q) => answers[q.id] === "yes");
 
-  const summary = useMemo(() => {
-    const lines = [`Infrastructure checkup: ${inPlace.length} of ${total} in place.`];
+  /** Plain-text results. The contact link leaves out the first steps to stay short; the copied text has them. */
+  const summaryText = (withSteps: boolean) => {
+    const lines = [
+      `Infrastructure checkup: ${inPlace.length} of ${total} in place.`,
+      `By area: ${scores.map((s) => `${s.area} ${s.inPlace}/${s.total}`).join(", ")}.`,
+    ];
     ([1, 2, 3] as Priority[]).forEach((priority) => {
       const group = gaps.filter((q) => q.priority === priority);
       if (group.length === 0) return;
       lines.push("", `${priorityLabels[priority]}:`);
-      group.forEach((q) => lines.push(`- ${q.question} ${answers[q.id] === "unsure" ? "Not sure." : "No."}`));
+      group.forEach((q) => {
+        lines.push(`- ${q.question} ${answers[q.id] === "unsure" ? "Not sure." : "No."}`);
+        if (withSteps) lines.push(`  First step: ${q.firstStep}`);
+      });
     });
     return lines.join("\n");
-  }, [answers, gaps, inPlace.length, total]);
+  };
+  const summary = summaryText(false);
 
   const contactHref = `/contact?topic=${encodeURIComponent("Something else")}&summary=${encodeURIComponent(`${summary}\n\n`)}`;
 
@@ -80,7 +82,7 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(summary);
+      await navigator.clipboard.writeText(summaryText(true));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -163,6 +165,22 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
               in place
             </p>
 
+            <h3 className="mt-8 type-eyebrow text-text-tertiary">By area</h3>
+            <ul className="mt-3 grid gap-x-10 border-t border-text-primary sm:grid-cols-2">
+              {scores.map((s) => (
+                <li key={s.area} className="flex items-center gap-4 border-b border-border py-3">
+                  <span className="min-w-0 flex-1 font-medium text-text-primary">{s.area}</span>
+                  <span className="h-1 w-16 shrink-0 bg-surface-elevated sm:w-20" aria-hidden="true">
+                    <span className="block h-full bg-text-primary" style={{ width: `${(s.inPlace / s.total) * 100}%` }} />
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-right font-mono text-sm text-text-secondary">
+                    {s.inPlace} / {s.total}
+                    <span className="sr-only"> in place</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
             {gaps.length === 0 ? (
               <p className="mt-5 max-w-2xl type-body-lg text-text-secondary">
                 Every item is covered. The next step is checking that each one still works as you believe it does:
@@ -184,6 +202,10 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
                       <div>
                         <h3 className="type-card-title text-text-primary text-pretty">{q.question}</h3>
                         <p className="mt-2 text-text-secondary">{q.why}</p>
+                        <p className="mt-3 text-text-primary">
+                          <span className="type-eyebrow mr-2 text-text-tertiary">First step</span>
+                          {q.firstStep}
+                        </p>
                         <p className="mt-3 flex flex-col gap-x-6 text-sm sm:flex-row sm:flex-wrap">
                           <Link
                             href={`/services/${q.serviceId}`}
@@ -205,8 +227,9 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
             )}
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <BookCallButton source="tool-checkup" className="btn-primary" />
               {gaps.length > 0 && (
-                <Link href={contactHref} className="btn-primary">
+                <Link href={contactHref} className="btn-outline">
                   Send me this list
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
@@ -222,8 +245,13 @@ export default function InfraCheckup({ serviceTitles, postTitles }: Props) {
               </button>
             </div>
             <p className="mt-5 text-sm text-text-tertiary">
-              &ldquo;Send me this list&rdquo; opens the contact form with your answers filled in. Nothing is sent
-              until you submit that form.
+              &ldquo;Book a free call&rdquo; lets you pick a time to talk it through.{gaps.length > 0 && (
+                <>
+                  {" "}
+                  &ldquo;Send me this list&rdquo; opens the contact form with your answers filled in.
+                </>
+              )}{" "}
+              Nothing is sent until you submit a form.
             </p>
           </>
         )}
