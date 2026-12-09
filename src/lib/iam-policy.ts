@@ -99,23 +99,82 @@ function describePrincipal(principal: Json | undefined, notPrincipal: boolean): 
   return notPrincipal ? `everyone except ${list}` : list;
 }
 
-/** Known condition keys get a short reading; everything else is shown as key, operator and value. */
-function describeCondition(operator: string, key: string, values: string[]): string {
-  const v = joinWords(values.map((x) => `"${x}"`), "or");
+/**
+ * Splits an operator such as "ForAnyValue:StringNotLikeIfExists" into its parts. Every negated
+ * operator (StringNotEquals, ArnNotLike, NotIpAddress, ...) is its positive form with "Not" added.
+ */
+function parseOperator(operator: string) {
+  const colon = operator.indexOf(":");
+  const set = colon > 0 ? operator.slice(0, colon) : undefined;
+  let base = colon > 0 ? operator.slice(colon + 1) : operator;
+  const ifExists = base.endsWith("IfExists");
+  if (ifExists) base = base.slice(0, -"IfExists".length);
+  const negated = base.includes("Not");
+  return { set, base: base.replace("Not", ""), ifExists, negated };
+}
+
+/** The verb for a positive operator and its negation, or undefined for an operator this does not know. */
+function operatorVerbs(base: string): [string, string] | undefined {
+  if (/^(String|Arn)Like$/.test(base)) return ["matches", "does not match"];
+  if (base === "IpAddress") return ["is in", "is not in"];
+  const order: Record<string, string> = {
+    NumericLessThan: "is less than",
+    NumericLessThanEquals: "is at most",
+    NumericGreaterThan: "is more than",
+    NumericGreaterThanEquals: "is at least",
+    DateLessThan: "is before",
+    DateLessThanEquals: "is on or before",
+    DateGreaterThan: "is after",
+    DateGreaterThanEquals: "is on or after",
+  };
+  if (order[base]) return [order[base], `is not ${order[base].slice(3)}`];
+  if (/^(StringEquals(IgnoreCase)?|NumericEquals|DateEquals|ArnEquals|Bool|BinaryEquals)$/.test(base)) return ["is", "is not"];
+  return undefined;
+}
+
+/** A short reading for well-known keys, given the values and whether the operator is negated. */
+function describeKnownKey(key: string, values: string[], v: string, not: boolean): string | undefined {
   const k = key.toLowerCase();
   if (k === "aws:securetransport") return values[0] === "false" ? "the request does not use HTTPS" : "the request uses HTTPS";
-  if (k === "aws:sourceip") return operator.startsWith("Not") ? `the caller's IP is not in ${v}` : `the caller's IP is in ${v}`;
   if (k === "aws:multifactorauthpresent") return values[0] === "true" ? "the caller signed in with MFA" : "the caller did not sign in with MFA";
-  if (k === "aws:principalorgid") return `the caller belongs to the organisation ${v}`;
-  if (k === "aws:sourcevpce") return operator.startsWith("Not") ? `the request does not come through VPC endpoint ${v}` : `the request comes through VPC endpoint ${v}`;
-  if (k === "aws:sourcevpc") return operator.startsWith("Not") ? `the request does not come from VPC ${v}` : `the request comes from VPC ${v}`;
-  if (k === "aws:sourcearn") return `the calling resource is ${v}`;
-  if (k === "aws:sourceaccount") return `the calling resource belongs to account ${v}`;
-  if (k.endsWith(":sub") && k.includes("token.actions")) return `the GitHub token subject matches ${v}`;
-  if (k.endsWith(":aud")) return `the token audience is ${v}`;
-  if (k === "s3:x-amz-server-side-encryption") return `the upload asks for ${v} encryption`;
-  if (k === "s3:x-amz-acl") return `the upload sets the ACL ${v}`;
-  return `${key} ${operator} ${v}`;
+  if (k === "aws:sourceip") return not ? `the caller's IP is not in ${v}` : `the caller's IP is in ${v}`;
+  if (k === "aws:principalorgid") return not ? `the caller does not belong to the organisation ${v}` : `the caller belongs to the organisation ${v}`;
+  if (k === "aws:sourcevpce") return not ? `the request does not come through VPC endpoint ${v}` : `the request comes through VPC endpoint ${v}`;
+  if (k === "aws:sourcevpc") return not ? `the request does not come from VPC ${v}` : `the request comes from VPC ${v}`;
+  if (k === "aws:sourcearn") return not ? `the calling resource is not ${v}` : `the calling resource is ${v}`;
+  if (k === "aws:sourceaccount") return not ? `the calling resource does not belong to account ${v}` : `the calling resource belongs to account ${v}`;
+  if (k.endsWith(":sub")) {
+    // Any OIDC provider: token.actions.githubusercontent.com:sub, oidc.eks.<region>.amazonaws.com/id/<id>:sub, ...
+    const who = k.startsWith("token.actions.githubusercontent.com") ? "the GitHub token subject" : "the token subject";
+    return not ? `${who} does not match ${v}` : `${who} matches ${v}`;
+  }
+  if (k.endsWith(":aud")) return not ? `the token audience is not ${v}` : `the token audience is ${v}`;
+  if (k === "s3:x-amz-server-side-encryption") return not ? `the upload does not ask for ${v} encryption` : `the upload asks for ${v} encryption`;
+  if (k === "s3:x-amz-acl") return not ? `the upload does not set the ACL ${v}` : `the upload sets the ACL ${v}`;
+  return undefined;
+}
+
+/** Known condition keys get a short reading; other keys are read from the operator; unknown operators are shown as written. */
+function describeCondition(operator: string, key: string, values: string[]): string {
+  const v = joinWords(values.map((x) => `"${x}"`), "or");
+  const missing = `${key} is missing from the request`;
+  const { set, base, ifExists, negated } = parseOperator(operator);
+
+  // Null checks whether the key is in the request at all: "true" means it is absent.
+  if (base === "Null" && !set) return values[0] === "true" ? missing : `${key} is present in the request`;
+
+  const verbs = operatorVerbs(base);
+  if (!verbs) return `${key} ${operator} ${v}`;
+
+  let text: string;
+  if (set === "ForAnyValue") text = `at least one value of ${key} ${negated ? verbs[1] : verbs[0]} ${v}`;
+  // ForAllValues is also true when the request has no values for the key.
+  else if (set === "ForAllValues") text = `${negated ? "no" : "every"} value of ${key} ${verbs[0]} ${v} (also true when ${missing})`;
+  else if (set) return `${key} ${operator} ${v}`;
+  else text = describeKnownKey(key, values, v, negated) ?? `${key} ${negated ? verbs[1] : verbs[0]} ${v}`;
+
+  // IfExists makes the condition pass when the key is absent.
+  return ifExists ? `${text} (or ${missing})` : text;
 }
 
 function conditionsOf(condition: Json | undefined): string[] {
@@ -126,6 +185,16 @@ function conditionsOf(condition: Json | undefined): string[] {
     for (const [key, value] of Object.entries(block)) out.push(describeCondition(operator, key, asList(value)));
   }
   return out;
+}
+
+/** True when the condition limits the token subject (a positive test on any provider's :sub key). */
+function limitsSubject(condition: Json | undefined): boolean {
+  if (!condition || typeof condition !== "object" || Array.isArray(condition)) return false;
+  return Object.entries(condition).some(([operator, block]) => {
+    const { base, negated } = parseOperator(operator);
+    if (negated || base === "Null" || !block || typeof block !== "object" || Array.isArray(block)) return false;
+    return Object.keys(block).some((key) => key.toLowerCase().endsWith(":sub"));
+  });
 }
 
 export function explainPolicy(text: string): { error: string } | Explanation {
@@ -169,7 +238,10 @@ export function explainPolicy(text: string): { error: string } | Explanation {
 
     const principalJson = notPrincipal ? s.NotPrincipal : s.Principal;
     if (principalJson !== undefined) hasPrincipal = true;
-    if (actions.some((a) => a.toLowerCase().startsWith("sts:assumerole"))) isTrust = true;
+    // A trust policy is a role's resource policy: it names a Principal that may call sts:AssumeRole*.
+    // An identity policy that allows sts:AssumeRole on a role ARN is an ordinary permissions policy.
+    const trustStatement = principalJson !== undefined && actions.some((a) => a.toLowerCase().startsWith("sts:assumerole"));
+    if (trustStatement) isTrust = true;
     const who = describePrincipal(principalJson, notPrincipal);
 
     const actionText = notAction
@@ -177,7 +249,7 @@ export function explainPolicy(text: string): { error: string } | Explanation {
       : joinWords(actions.map(describeAction));
     const resourceText =
       resources.length === 0
-        ? isTrust
+        ? trustStatement
           ? "this role"
           : "the resource this policy is attached to"
         : notResource
@@ -215,7 +287,7 @@ export function explainPolicy(text: string): { error: string } | Explanation {
       own.push("Object actions such as s3:GetObject apply to object ARNs (bucket/*), not the bucket ARN. As written, this matches nothing.");
     if (actions.some((a) => /^s3:ListBucket$/i.test(a)) && s3HasObjects && !s3BucketOnly)
       own.push("s3:ListBucket applies to the bucket ARN (no /*). As written, listing will be denied.");
-    if (isTrust && actions.some((a) => a === "sts:AssumeRoleWithWebIdentity") && !conditions.some((c) => c.includes("subject")))
+    if (trustStatement && actions.some((a) => a.toLowerCase() === "sts:assumerolewithwebidentity") && !limitsSubject(s.Condition))
       own.push("A web identity trust with no sub condition lets every repository or user of that provider assume the role.");
 
     statements.push({
