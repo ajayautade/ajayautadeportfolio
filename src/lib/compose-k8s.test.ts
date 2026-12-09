@@ -423,3 +423,83 @@ secrets:
     expect(r.yaml.split("\n---\n")).toHaveLength(r.resources.length);
   });
 });
+
+describe("convertCompose: anchors, variables and env files", () => {
+  it("keeps settings pulled in through anchors and merge keys, local keys winning", () => {
+    const r = ok(`x-common: &common
+  image: myorg/app:1.4.0
+  environment: &env
+    LOG_LEVEL: info
+  deploy:
+    resources:
+      limits:
+        memory: 512m
+x-ports: &ports
+  ports:
+    - "8080:8080"
+services:
+  api:
+    <<: [*common, *ports]
+  worker:
+    <<: *common
+    image: myorg/worker:2.0.0
+    environment:
+      <<: *env
+      QUEUE: jobs
+`);
+    expect(container(r, "api")).toMatchObject({ image: "myorg/app:1.4.0", env: [{ name: "LOG_LEVEL", value: "info" }], resources: { limits: { memory: "512Mi" } } });
+    expect(r.resources).toContainEqual({ kind: "Service", name: "api" });
+    expect(container(r, "worker").image).toBe("myorg/worker:2.0.0");
+    expect(container(r, "worker").env).toEqual([
+      { name: "LOG_LEVEL", value: "info" },
+      { name: "QUEUE", value: "jobs" },
+    ]);
+    expect(r.notCarried.some((n) => n.key === "<<")).toBe(false);
+  });
+
+  it("fills in ${VAR:-default} and ${VAR-default} in ports and images", () => {
+    const r = ok(`services:
+  web:
+    image: "myorg/web:\${TAG:-1.2.0}"
+    ports:
+      - "\${PORT:-3000}:3000"
+      - \${METRICS-9100}
+`);
+    expect(container(r, "web").image).toBe("myorg/web:1.2.0");
+    expect(get(find(r, "Service", "web"), "spec", "ports")).toEqual([
+      { name: "tcp-3000", port: "3000", targetPort: "3000" },
+      { name: "tcp-9100", port: "9100", targetPort: "9100" },
+    ]);
+    expect(r.notCarried.some((n) => n.key === "ports")).toBe(false);
+    expect(r.warnings.some((w) => /no tag/.test(w.detail))).toBe(false);
+  });
+
+  it("warns when a variable has no default", () => {
+    const r = ok(`services:
+  web:
+    image: "myorg/web:\${TAG}"
+    ports:
+      - "\${HOST_PORT}:80"
+`);
+    expect(r.resources).toContainEqual({ kind: "Service", name: "web" });
+    expect(r.warnings.find((w) => w.key === "ports")?.detail).toMatch(/HOST_PORT/);
+    expect(r.warnings.find((w) => w.key === "image")?.detail).toMatch(/TAG/);
+  });
+
+  it("names the env_file Secret apart from the generated one and references it from the Deployment", () => {
+    const r = ok(`services:
+  api:
+    image: myorg/api:1.0.0
+    env_file:
+      - .env
+      - path: ./secrets.env
+    environment:
+      DB_PASSWORD: hunter2
+`);
+    const note = r.notCarried.find((n) => n.service === "api" && n.key === "env_file")!.detail;
+    expect(note).toMatch(/kubectl create secret generic api-env --from-env-file=\.env --from-env-file=\.\/secrets\.env/);
+    expect(note).not.toMatch(/api-secrets/);
+    expect(container(r, "api").envFrom).toEqual([{ secretRef: { name: "api-env" } }]);
+    expect(r.resources).toContainEqual({ kind: "Secret", name: "api-secrets" });
+  });
+});
