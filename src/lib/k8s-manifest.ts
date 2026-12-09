@@ -459,6 +459,185 @@ const PLACEHOLDER_RE = /^(?:\$\(.*\)|\$\{.*\}|<[^<>]*>|\{\{.*\}\}|x+|\*+|\.\.\.|
 
 const SELECTOR_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"]);
 
+export interface ApiChange {
+  /** The Kubernetes minor version that stopped serving it; undefined while it is deprecated but still served. */
+  removedIn?: string;
+  deprecatedIn?: string;
+  /** apiVersion to move to; undefined when there is no direct replacement. */
+  replacement?: string;
+  /** A different kind to move to, when the kind itself is replaced. */
+  replacementKind?: string;
+  /** Field changes needed in the new version, in one short sentence. */
+  changes?: string;
+}
+
+const APPS_V1 =
+  "apps/v1 requires spec.selector (immutable after creation): set spec.selector.matchLabels to the pod template's labels.";
+const FLOWCONTROL_V1 = "In v1, spec.limited.assuredConcurrencyShares is renamed nominalConcurrencyShares.";
+const HPA_V2 =
+  "In autoscaling/v2, targetAverageUtilization becomes target.type: Utilization with target.averageUtilization.";
+
+/**
+ * apiVersion/kind pairs that Kubernetes no longer serves, or has deprecated, from the Deprecated API Migration Guide:
+ * https://kubernetes.io/docs/reference/using-api/deprecation-guide/ (checked 2026-12-09, last removal listed: v1.32).
+ * Keyed by "apiVersion kind".
+ */
+export const API_CHANGES: Record<string, ApiChange> = {
+  // v1.16
+  "extensions/v1beta1 NetworkPolicy": { removedIn: "1.16", replacement: "networking.k8s.io/v1" },
+  "extensions/v1beta1 DaemonSet": { removedIn: "1.16", replacement: "apps/v1", changes: `${APPS_V1} updateStrategy now defaults to RollingUpdate.` },
+  "apps/v1beta2 DaemonSet": { removedIn: "1.16", replacement: "apps/v1", changes: APPS_V1 },
+  "extensions/v1beta1 Deployment": { removedIn: "1.16", replacement: "apps/v1", changes: `${APPS_V1} spec.rollbackTo is removed.` },
+  "apps/v1beta1 Deployment": { removedIn: "1.16", replacement: "apps/v1", changes: `${APPS_V1} spec.rollbackTo is removed.` },
+  "apps/v1beta2 Deployment": { removedIn: "1.16", replacement: "apps/v1", changes: APPS_V1 },
+  "apps/v1beta1 StatefulSet": { removedIn: "1.16", replacement: "apps/v1", changes: `${APPS_V1} updateStrategy now defaults to RollingUpdate.` },
+  "apps/v1beta2 StatefulSet": { removedIn: "1.16", replacement: "apps/v1", changes: APPS_V1 },
+  "extensions/v1beta1 ReplicaSet": { removedIn: "1.16", replacement: "apps/v1", changes: APPS_V1 },
+  "apps/v1beta1 ReplicaSet": { removedIn: "1.16", replacement: "apps/v1", changes: APPS_V1 },
+  "apps/v1beta2 ReplicaSet": { removedIn: "1.16", replacement: "apps/v1", changes: APPS_V1 },
+  "extensions/v1beta1 PodSecurityPolicy": { removedIn: "1.16" },
+  // v1.22
+  "admissionregistration.k8s.io/v1beta1 MutatingWebhookConfiguration": {
+    removedIn: "1.22",
+    replacement: "admissionregistration.k8s.io/v1",
+    changes: "In v1, webhooks[*].sideEffects and admissionReviewVersions are required, and failurePolicy now defaults to Fail.",
+  },
+  "admissionregistration.k8s.io/v1beta1 ValidatingWebhookConfiguration": {
+    removedIn: "1.22",
+    replacement: "admissionregistration.k8s.io/v1",
+    changes: "In v1, webhooks[*].sideEffects and admissionReviewVersions are required, and failurePolicy now defaults to Fail.",
+  },
+  "apiextensions.k8s.io/v1beta1 CustomResourceDefinition": {
+    removedIn: "1.22",
+    replacement: "apiextensions.k8s.io/v1",
+    changes: "In v1, spec.scope is required, spec.version and spec.validation are gone, and each entry in spec.versions needs a structural schema.openAPIV3Schema.",
+  },
+  "apiregistration.k8s.io/v1beta1 APIService": { removedIn: "1.22", replacement: "apiregistration.k8s.io/v1" },
+  "authentication.k8s.io/v1beta1 TokenReview": { removedIn: "1.22", replacement: "authentication.k8s.io/v1" },
+  ...Object.fromEntries(
+    ["LocalSubjectAccessReview", "SelfSubjectAccessReview", "SubjectAccessReview", "SelfSubjectRulesReview"].map((k) => [
+      `authorization.k8s.io/v1beta1 ${k}`,
+      { removedIn: "1.22", replacement: "authorization.k8s.io/v1", changes: "In v1, spec.group is renamed spec.groups." },
+    ]),
+  ),
+  "certificates.k8s.io/v1beta1 CertificateSigningRequest": {
+    removedIn: "1.22",
+    replacement: "certificates.k8s.io/v1",
+    changes: "In v1, spec.signerName and spec.usages are required.",
+  },
+  "coordination.k8s.io/v1beta1 Lease": { removedIn: "1.22", replacement: "coordination.k8s.io/v1" },
+  ...Object.fromEntries(
+    ["extensions/v1beta1", "networking.k8s.io/v1beta1"].map((v) => [
+      `${v} Ingress`,
+      {
+        removedIn: "1.22",
+        replacement: "networking.k8s.io/v1",
+        changes:
+          "In v1, spec.backend is spec.defaultBackend, serviceName and servicePort become service.name and service.port.number (or .name), and every path needs a pathType.",
+      },
+    ]),
+  ),
+  "networking.k8s.io/v1beta1 IngressClass": { removedIn: "1.22", replacement: "networking.k8s.io/v1" },
+  ...Object.fromEntries(
+    ["ClusterRole", "ClusterRoleBinding", "Role", "RoleBinding"].map((k) => [
+      `rbac.authorization.k8s.io/v1beta1 ${k}`,
+      { removedIn: "1.22", replacement: "rbac.authorization.k8s.io/v1" },
+    ]),
+  ),
+  "scheduling.k8s.io/v1beta1 PriorityClass": { removedIn: "1.22", replacement: "scheduling.k8s.io/v1" },
+  ...Object.fromEntries(
+    ["CSIDriver", "CSINode", "StorageClass", "VolumeAttachment"].map((k) => [
+      `storage.k8s.io/v1beta1 ${k}`,
+      { removedIn: "1.22", replacement: "storage.k8s.io/v1" },
+    ]),
+  ),
+  // v1.25
+  "batch/v1beta1 CronJob": { removedIn: "1.25", replacement: "batch/v1" },
+  "discovery.k8s.io/v1beta1 EndpointSlice": {
+    removedIn: "1.25",
+    replacement: "discovery.k8s.io/v1",
+    changes: "In v1, use each endpoint's nodeName and zone fields instead of topology.",
+  },
+  "events.k8s.io/v1beta1 Event": {
+    removedIn: "1.25",
+    replacement: "events.k8s.io/v1",
+    changes: "In v1, involvedObject is renamed regarding, type is limited to Normal or Warning, and action, reason, reportingController and reportingInstance are required.",
+  },
+  "autoscaling/v2beta1 HorizontalPodAutoscaler": { removedIn: "1.25", replacement: "autoscaling/v2", changes: HPA_V2 },
+  "policy/v1beta1 PodDisruptionBudget": {
+    removedIn: "1.25",
+    replacement: "policy/v1",
+    changes: "In policy/v1 an empty spec.selector ({}) selects every pod in the namespace instead of none.",
+  },
+  "policy/v1beta1 PodSecurityPolicy": { removedIn: "1.25" },
+  "node.k8s.io/v1beta1 RuntimeClass": { removedIn: "1.25", replacement: "node.k8s.io/v1" },
+  // v1.26
+  "flowcontrol.apiserver.k8s.io/v1beta1 FlowSchema": { removedIn: "1.26", replacement: "flowcontrol.apiserver.k8s.io/v1" },
+  "flowcontrol.apiserver.k8s.io/v1beta1 PriorityLevelConfiguration": {
+    removedIn: "1.26",
+    replacement: "flowcontrol.apiserver.k8s.io/v1",
+    changes: FLOWCONTROL_V1,
+  },
+  "autoscaling/v2beta2 HorizontalPodAutoscaler": { removedIn: "1.26", replacement: "autoscaling/v2", changes: HPA_V2 },
+  // v1.27
+  "storage.k8s.io/v1beta1 CSIStorageCapacity": { removedIn: "1.27", replacement: "storage.k8s.io/v1" },
+  // v1.29
+  "flowcontrol.apiserver.k8s.io/v1beta2 FlowSchema": { removedIn: "1.29", replacement: "flowcontrol.apiserver.k8s.io/v1" },
+  "flowcontrol.apiserver.k8s.io/v1beta2 PriorityLevelConfiguration": {
+    removedIn: "1.29",
+    replacement: "flowcontrol.apiserver.k8s.io/v1",
+    changes: FLOWCONTROL_V1,
+  },
+  // v1.32
+  "flowcontrol.apiserver.k8s.io/v1beta3 FlowSchema": { removedIn: "1.32", replacement: "flowcontrol.apiserver.k8s.io/v1" },
+  "flowcontrol.apiserver.k8s.io/v1beta3 PriorityLevelConfiguration": { removedIn: "1.32", replacement: "flowcontrol.apiserver.k8s.io/v1" },
+  // Deprecated but still served. https://kubernetes.io/blog/2025/04/24/endpoints-deprecation/
+  "v1 Endpoints": {
+    deprecatedIn: "1.33",
+    replacement: "discovery.k8s.io/v1",
+    replacementKind: "EndpointSlice",
+    changes: "An EndpointSlice links to its Service with the label kubernetes.io/service-name, and lists addresses under endpoints with ports alongside.",
+  },
+};
+
+function apiVersionFinding(apiVersion: string, kind: string, line: number, resource: string): Finding | undefined {
+  const change = API_CHANGES[`${apiVersion} ${kind}`];
+  if (!change) return undefined;
+  const target = change.replacement ? `${change.replacement}${change.replacementKind ? ` ${change.replacementKind}` : ""}` : "";
+  const fix = change.replacement
+    ? `apiVersion: ${change.replacement}\nkind: ${change.replacementKind ?? kind}`
+    : undefined;
+  if (kind === "PodSecurityPolicy")
+    return {
+      id: "api-removed",
+      severity: "high",
+      line,
+      resource,
+      title: `PodSecurityPolicy (${apiVersion}) was removed in Kubernetes ${change.removedIn}`,
+      detail: `The API server no longer serves PodSecurityPolicy at all${change.removedIn === "1.16" ? " (this version went in 1.16, and policy/v1beta1 in 1.25)" : ""}, so the apply fails and nothing enforces it. There is no new version: label namespaces for Pod Security Admission (pod-security.kubernetes.io/enforce), or use a policy engine such as Kyverno or Gatekeeper.`,
+      fix: "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: app\n  labels:\n    pod-security.kubernetes.io/enforce: restricted",
+    };
+  if (change.removedIn)
+    return {
+      id: "api-removed",
+      severity: "high",
+      line,
+      resource,
+      title: `${apiVersion} ${kind} was removed in Kubernetes ${change.removedIn}`,
+      detail: `Clusters on ${change.removedIn} or later do not serve this apiVersion, so kubectl apply fails with "no matches for kind". Move to ${target}.${change.changes ? ` ${change.changes}` : ""}`,
+      fix,
+    };
+  return {
+    id: "api-deprecated",
+    severity: "medium",
+    line,
+    resource,
+    title: `${apiVersion} ${kind} is deprecated since Kubernetes ${change.deprecatedIn}`,
+    detail: `It still works, but the API server returns a deprecation warning on every read and write, and new features land only in ${target}.${change.changes ? ` ${change.changes}` : ""}`,
+    fix,
+  };
+}
+
 /**
  * The first selector requirement the pod template labels fail, as text (`app: web`), or undefined
  * when they all match. Templated values and operators it does not know are skipped, not guessed.
@@ -782,6 +961,10 @@ export function checkManifest(text: string): { error: string } | CheckResult {
 
   for (const o of objects) {
     const ref = { kind: o.kind, name: o.name, line: o.line };
+    const apiEntry = entry(o.node, "apiVersion");
+    const apiVersion = str(apiEntry?.value);
+    const apiFinding = apiVersion ? apiVersionFinding(apiVersion, o.kind, apiEntry!.line, `${o.kind}/${o.name}`) : undefined;
+    if (apiFinding) add(apiFinding);
     if (!(WORKLOADS as readonly string[]).includes(o.kind)) {
       skipped.push(ref);
       continue;
@@ -806,6 +989,7 @@ export function checkManifest(text: string): { error: string } | CheckResult {
     if (none("privileged", "privilege-escalation")) passed.push("No privileged containers or privilege escalation");
     if (none("host-namespace", "host-path")) passed.push("No host namespaces or hostPath volumes");
     if (none("plain-secret")) passed.push("No secret-looking env values in plain text");
+    if (none("api-removed", "api-deprecated")) passed.push("No removed or deprecated API versions");
   }
 
   const order: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
