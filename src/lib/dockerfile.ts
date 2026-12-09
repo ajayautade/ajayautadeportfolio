@@ -110,6 +110,35 @@ function assignedNames(op: string, args: string): string[] {
   return legacy ? [legacy[1]] : [];
 }
 
+/** The image (or earlier stage) a FROM starts from, and the stage name it gives, in lower case as Docker stores it. */
+function fromParts(args: string): { image: string; name?: string } {
+  const parts = args.split(/\s+/).filter((p) => p !== "" && !p.startsWith("--"));
+  const name = parts[1]?.toLowerCase() === "as" && parts[2] ? parts[2].toLowerCase() : undefined;
+  return { image: parts[0] ?? "", name };
+}
+
+/** The shell script of a shell-form RUN, without its flags, quoted strings and comment lines; null for exec form. */
+function shellScript(args: string): string | null {
+  const script = args.replace(/^(--\S+\s+)*/, "");
+  if (script.startsWith("[")) return null;
+  return script
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("#"))
+    .join("\n")
+    .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
+}
+
+/** A real pipe: | or |&, but not || and not an escaped \|. */
+const hasPipe = (script: string) => /(?<![|\\])\|(?!\|)/.test(script);
+
+const selfCopy = (line: number, from: string): Finding => ({
+  id: "stage-self",
+  severity: "high",
+  line,
+  title: `COPY --from=${from} copies from its own stage`,
+  detail: "A stage cannot read from itself, so the build stops with a circular dependency error. Point --from at an earlier stage, or copy from the build context without --from.",
+});
+
 export function checkDockerfile(text: string): { error: string } | CheckResult {
   if (text.trim() === "") return { error: "Paste a Dockerfile." };
   const instructions = parseDockerfile(text);
@@ -189,6 +218,108 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
       add({ id: "chown-r", severity: "low", line: run.line, title: "chown -R in a RUN", detail: "Changing ownership rewrites every file into a new layer, doubling its size. Use COPY --chown=user:group instead." });
     if (/^cd\s+\S+$/.test(a))
       add({ id: "cd", severity: "low", line: run.line, title: "RUN cd on its own", detail: "Each RUN starts a new shell, so the cd does not carry over. Use WORKDIR." });
+  }
+
+  // Pipes without pipefail (hadolint DL4006). SHELL carries over to later RUNs in the stage and to stages built FROM it.
+  const pipefailByStage = new Map<string, boolean>();
+  let pipefail = false;
+  let otherShell = false;
+  let stageName = "";
+  for (const i of instructions) {
+    if (i.op === "FROM") {
+      if (stageName) pipefailByStage.set(stageName, pipefail);
+      const { image, name } = fromParts(i.args);
+      pipefail = pipefailByStage.get(image.toLowerCase()) ?? false;
+      otherShell = false;
+      stageName = name ?? "";
+    } else if (i.op === "SHELL") {
+      const shell = i.args.toLowerCase();
+      pipefail = /pipefail/.test(shell);
+      otherShell = /powershell|pwsh|cmd(\.exe)?["\s]/.test(shell);
+    } else if (i.op === "RUN" && !pipefail && !otherShell) {
+      const script = shellScript(i.args);
+      if (script !== null && hasPipe(script) && !/\bset\s+[^;&|\n]*-[a-zA-Z]*o\s+pipefail\b/.test(script))
+        add({
+          id: "pipefail",
+          severity: "medium",
+          line: i.line,
+          title: "Pipe in RUN without pipefail",
+          detail:
+            'RUN runs under /bin/sh -c, which keeps only the exit code of the last command in a pipe, so curl ... | tar -x passes even when the download fails. Add SHELL ["/bin/bash", "-o", "pipefail", "-c"] before this RUN (on Alpine without bash: SHELL ["/bin/ash", "-eo", "pipefail", "-c"]). Starting the RUN with set -o pipefail && also works, but not on Debian 12 and older, whose /bin/sh (dash) rejects the option and fails the build.',
+        });
+    }
+  }
+
+  // Multi-stage references: COPY --from and FROM point at stages by name or index.
+  const definedAt = new Map<string, number>(); // stage name -> index of its FROM
+  const stageList = froms.map((f) => ({ ...fromParts(f.args), line: f.line }));
+  stageList.forEach((s, index) => {
+    if (!s.name) return;
+    const first = definedAt.get(s.name);
+    if (first !== undefined)
+      add({
+        id: "stage-duplicate",
+        severity: "medium",
+        line: s.line,
+        title: `Stage name "${s.name}" is used twice`,
+        detail: `Line ${stageList[first].line} already defines a stage called ${s.name}. Docker warns (DuplicateStageName), and every COPY --from=${s.name} copies from the last stage with that name, even a COPY written between the two. Give each stage its own name.`,
+      });
+    else definedAt.set(s.name, index);
+  });
+  const lastIndexOf = (name: string) => stageList.map((s) => s.name).lastIndexOf(name);
+  stageList.forEach((s, index) => {
+    const base = s.image.toLowerCase();
+    const later = lastIndexOf(base);
+    if (later > index && !stageList.slice(0, index).some((p) => p.name === base))
+      add({
+        id: "stage-order",
+        severity: "high",
+        line: s.line,
+        title: `FROM ${s.image} names a stage that is not defined yet`,
+        detail: `FROM only sees stages defined above it, so Docker looks for an image called ${s.image} instead of the stage on line ${stageList[later].line}, and the pull fails or picks up the wrong image. Move the ${base} stage above this one.`,
+      });
+  });
+  let stageIndex = -1;
+  for (const i of instructions) {
+    if (i.op === "FROM") stageIndex++;
+    if (i.op !== "COPY" || stageIndex < 0) continue;
+    const from = i.args.match(/(?:^|\s)--from=("[^"]*"|'[^']*'|\S+)/)?.[1].replace(/^["']|["']$/g, "");
+    if (!from || from.includes("$")) continue;
+    if (/^\d+$/.test(from)) {
+      const n = Number(from);
+      if (n >= stageList.length)
+        add({
+          id: "stage-missing",
+          severity: "high",
+          line: i.line,
+          title: `COPY --from=${from} points past the last stage`,
+          detail: `Stages are numbered from 0 and this file has ${stageList.length}, so the build fails with "invalid stage index". Use the stage's name instead of its number.`,
+        });
+      else if (n === stageIndex)
+        add(selfCopy(i.line, from));
+      continue;
+    }
+    const name = from.toLowerCase();
+    const at = lastIndexOf(name);
+    if (at === stageIndex && !stageList.slice(0, stageIndex).some((p) => p.name === name)) add(selfCopy(i.line, from));
+    else if (at > stageIndex && !stageList.slice(0, stageIndex).some((p) => p.name === name))
+      add({
+        id: "stage-order",
+        severity: "low",
+        line: i.line,
+        title: `COPY --from=${from} uses a stage defined further down`,
+        detail: `BuildKit resolves it, but the classic builder (DOCKER_BUILDKIT=0) fails and the file reads out of order. Move the ${name} stage above this one.`,
+      });
+    else if (at === -1 && /^[a-z][a-z0-9_.-]*$/i.test(from) && !from.includes(".")) {
+      const close = [...definedAt.keys()].find((n) => n !== name && (n.includes(name) || name.includes(n)));
+      add({
+        id: "stage-missing",
+        severity: "medium",
+        line: i.line,
+        title: `COPY --from=${from} does not match any stage`,
+        detail: `No stage is called ${from}, so Docker treats it as an image (docker.io/library/${name}:latest) or a --build-context of that name.${close ? ` Did you mean ${close}?` : ""} If you meant a stage, fix the name; if you meant an image, write it with a tag, such as ${name}:<version>.`,
+      });
+    }
   }
 
   const adds = instructions.filter((i) => i.op === "ADD");

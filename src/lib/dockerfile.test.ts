@@ -352,3 +352,128 @@ describe("structure", () => {
     ]);
   });
 });
+
+describe("pipefail", () => {
+  it("flags a shell-form RUN with a pipe on its line", () => {
+    expect(found(withLines("RUN curl -fsSL https://example.com/x.tar.gz | tar -xz -C /opt"), "pipefail")).toEqual([3]);
+    expect(found(withLines("RUN ps aux |& grep app"), "pipefail")).toEqual([3]);
+  });
+
+  it("flags a pipe inside a heredoc body", () => {
+    expect(found(withLines("RUN <<EOF", "wget -qO- https://example.com/list | sort > /list", "EOF"), "pipefail")).toEqual([3]);
+  });
+
+  it("ignores ||, pipes in quotes or comments, and exec form", () => {
+    expect(found(withLines("RUN test -f /a || exit 1"), "pipefail")).toEqual([]);
+    expect(found(withLines("RUN grep -E 'a|b' /etc/hosts && echo \"x | y\""), "pipefail")).toEqual([]);
+    expect(found(withLines("RUN <<EOF", "# a | b in a comment", "echo hi", "EOF"), "pipefail")).toEqual([]);
+    expect(found(withLines('RUN ["sh", "-c", "a | b"]'), "pipefail")).toEqual([]);
+    expect(found(withLines("RUN echo a\\|b"), "pipefail")).toEqual([]);
+  });
+
+  it("accepts set -o pipefail in the RUN, in any spelling", () => {
+    expect(found(withLines("RUN set -o pipefail && curl -fsSL https://x | tar -x"), "pipefail")).toEqual([]);
+    expect(found(withLines("RUN set -euo pipefail; curl -fsSL https://x | tar -x"), "pipefail")).toEqual([]);
+    expect(found(withLines("RUN set -eux -o pipefail; curl -fsSL https://x | tar -x"), "pipefail")).toEqual([]);
+  });
+
+  it("accepts a SHELL with pipefail earlier in the stage, and stages built FROM it", () => {
+    const text = lines(
+      "FROM debian:12-slim AS base",
+      'SHELL ["/bin/bash", "-o", "pipefail", "-c"]',
+      "RUN curl -fsSL https://x | tar -x",
+      "FROM base AS app",
+      "RUN curl -fsSL https://y | tar -x",
+      "FROM debian:12-slim",
+      "RUN curl -fsSL https://z | tar -x",
+    );
+    expect(found(text, "pipefail")).toEqual([7]);
+  });
+
+  it("flags RUNs before the SHELL, and after a SHELL without pipefail", () => {
+    const text = lines(
+      "FROM debian:12-slim",
+      "RUN a | b",
+      'SHELL ["/bin/bash", "-o", "pipefail", "-c"]',
+      "RUN c | d",
+      'SHELL ["/bin/bash", "-c"]',
+      "RUN e | f",
+    );
+    expect(found(text, "pipefail")).toEqual([2, 6]);
+  });
+
+  it("skips Windows shells", () => {
+    expect(found(lines("FROM mcr.microsoft.com/windows/servercore:ltsc2022", 'SHELL ["powershell", "-Command"]', "RUN Get-ChildItem | Select-Object Name"), "pipefail")).toEqual([]);
+  });
+
+  it("is medium severity", () => {
+    expect(check(withLines("RUN a | b")).findings.find((f) => f.id === "pipefail")?.severity).toBe("medium");
+  });
+});
+
+describe("multi-stage references", () => {
+  it("passes a clean multi-stage build", () => {
+    const r = check(CLEAN);
+    expect(ids(r.findings).filter((id) => id.startsWith("stage-"))).toEqual([]);
+  });
+
+  it("accepts stage names in any case, numeric indexes and external images", () => {
+    const text = lines(
+      "FROM golang:1.23 AS Builder",
+      "RUN go build -o /out/app .",
+      "FROM alpine:3.20",
+      "COPY --from=builder /out/app /app",
+      "COPY --from=0 /out/app /app2",
+      "COPY --from=nginx:1.27 /etc/nginx/nginx.conf /etc/nginx/",
+      "COPY --from=ghcr.io/org/tools:1.0 /bin/tool /bin/",
+      "COPY --from=$STAGE /x /x",
+      "WORKDIR /a",
+      "USER app",
+      'CMD ["/app"]',
+    );
+    expect(ids(check(text).findings).filter((id) => id.startsWith("stage-"))).toEqual([]);
+  });
+
+  it("flags a --from name that matches no stage, and suggests a close one", () => {
+    const text = lines("FROM golang:1.23 AS builder", "FROM alpine:3.20", "COPY --from=build /out/app /app");
+    expect(found(text, "stage-missing")).toEqual([3]);
+    const f = check(text).findings.find((x) => x.id === "stage-missing")!;
+    expect(f.severity).toBe("medium");
+    expect(f.detail).toContain("Did you mean builder?");
+  });
+
+  it("flags a numeric --from past the last stage as high", () => {
+    const text = lines("FROM golang:1.23", "FROM alpine:3.20", "COPY --from=2 /out/app /app");
+    expect(found(text, "stage-missing")).toEqual([3]);
+    expect(check(text).findings.find((f) => f.id === "stage-missing")?.severity).toBe("high");
+  });
+
+  it("flags duplicate stage names, ignoring case", () => {
+    const text = lines("FROM node:20 AS build", "FROM node:20 AS Build", "FROM alpine:3.20", "COPY --from=build /a /a");
+    expect(found(text, "stage-duplicate")).toEqual([2]);
+    expect(found(text, "stage-missing")).toEqual([]);
+  });
+
+  it("flags FROM of a stage that is only defined later", () => {
+    const text = lines("FROM build AS app", "COPY . .", "FROM golang:1.23 AS build");
+    expect(found(text, "stage-order")).toEqual([1]);
+    expect(check(text).findings.find((f) => f.id === "stage-order")?.severity).toBe("high");
+  });
+
+  it("does not flag FROM image AS the same name, or FROM an earlier stage", () => {
+    expect(found(lines("FROM node:20 AS node", "FROM node AS app"), "stage-order")).toEqual([]);
+    expect(found(lines("FROM node AS node"), "stage-order")).toEqual([]);
+  });
+
+  it("flags COPY --from a stage defined further down as low", () => {
+    const text = lines("FROM alpine:3.20 AS app", "COPY --from=build /out /out", "FROM golang:1.23 AS build");
+    expect(found(text, "stage-order")).toEqual([2]);
+    expect(check(text).findings.find((f) => f.id === "stage-order")?.severity).toBe("low");
+    expect(found(text, "stage-missing")).toEqual([]);
+  });
+
+  it("flags COPY --from its own stage, by name or index", () => {
+    expect(found(lines("FROM alpine:3.20 AS app", "COPY --from=app /a /b"), "stage-self")).toEqual([2]);
+    expect(found(lines("FROM golang:1.23", "FROM alpine:3.20", "COPY --from=1 /a /b"), "stage-self")).toEqual([3]);
+  });
+});
