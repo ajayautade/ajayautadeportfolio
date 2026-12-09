@@ -26,13 +26,55 @@ export interface CheckResult {
   passed: string[];
 }
 
-/** Joins continuation lines and drops comments, keeping the line each instruction starts on. */
+/** Heredoc openers such as <<EOF, <<-EOF, <<'EOF' or <<"EOF" (BuildKit reads them on RUN, COPY and ADD). */
+const HEREDOC_RE = /<<(-?)(["']?)([A-Za-z_][\w.-]*)\2/g;
+const HEREDOC_OPS = new Set(["RUN", "COPY", "ADD"]);
+
+/**
+ * Joins continuation lines and drops comments, keeping the line each instruction starts on.
+ * A heredoc body (RUN <<EOF ... EOF) belongs to its instruction: it is appended to the args after a newline,
+ * so the lines inside are never read as instructions of their own.
+ */
 export function parseDockerfile(text: string): Instruction[] {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const out: Instruction[] = [];
   let buffer = "";
   let start = 0;
+  // While reading heredoc bodies: the instruction they belong to, the terminators still expected, and the body so far
+  let pending: Instruction | null = null;
+  let terminators: { word: string; stripTabs: boolean }[] = [];
+  let body: string[] = [];
+
+  const finish = (instruction: Instruction) => {
+    if (body.length > 0) instruction.args += "\n" + body.join("\n");
+    out.push(instruction);
+    pending = null;
+    terminators = [];
+    body = [];
+  };
+  const complete = (joined: string) => {
+    const match = joined.match(/^(\w+)\s*([\s\S]*)$/);
+    if (!match) return;
+    const instruction: Instruction = { line: start, op: match[1].toUpperCase(), args: match[2].trim() };
+    const openers = HEREDOC_OPS.has(instruction.op) ? [...instruction.args.matchAll(HEREDOC_RE)] : [];
+    if (openers.length === 0) {
+      out.push(instruction);
+      return;
+    }
+    pending = instruction;
+    terminators = openers.map((m) => ({ word: m[3], stripTabs: m[1] === "-" }));
+  };
+
   lines.forEach((raw, i) => {
+    if (pending) {
+      const current = terminators[0];
+      const content = current.stripTabs ? raw.replace(/^\t+/, "") : raw;
+      if (content.trim() === current.word) {
+        terminators.shift();
+        if (terminators.length === 0) finish(pending);
+      } else body.push(content);
+      return;
+    }
     const line = raw.trim();
     if (buffer === "" && (line === "" || line.startsWith("#"))) return;
     if (buffer !== "" && line.startsWith("#")) return; // comments inside a continuation
@@ -42,18 +84,31 @@ export function parseDockerfile(text: string): Instruction[] {
       return;
     }
     buffer += line;
-    const match = buffer.match(/^(\w+)\s*([\s\S]*)$/);
-    if (match) out.push({ line: start, op: match[1].toUpperCase(), args: match[2].trim() });
+    complete(buffer);
     buffer = "";
   });
-  if (buffer.trim()) {
-    const match = buffer.match(/^(\w+)\s*([\s\S]*)$/);
-    if (match) out.push({ line: start, op: match[1].toUpperCase(), args: match[2].trim() });
-  }
+  if (!pending && buffer.trim()) complete(buffer);
+  if (pending) finish(pending); // a heredoc that is never closed runs to the end of the file
   return out;
 }
 
-const SECRET_RE = /\b(\w*(?:password|passwd|secret|token|api_?key|access_?key|private_?key)\w*)\s*[= ]/i;
+/** Words that make a variable name look like it holds a secret. */
+const SECRET_WORD_RE = /password|passwd|secret|token|api_?key|access_?key|private_?key|auth_?key|credentials?|(?:^|_)pass$/i;
+/** Endings that say where or how to find a secret rather than holding it: TOKEN_URL, PASSWORD_FILE, ACCESS_KEY_ID. */
+const NOT_SECRET_SUFFIX_RE = /_(url|uri|path|file|dir|ttl|host|endpoint|name|id|port|timeout|expiry|header|type|version|region|length|enabled)$/i;
+
+export function isSecretName(name: string): boolean {
+  return SECRET_WORD_RE.test(name) && !NOT_SECRET_SUFFIX_RE.test(name);
+}
+
+/** The names an ENV or ARG instruction gives a non-empty value. */
+function assignedNames(op: string, args: string): string[] {
+  const pairs = [...args.matchAll(/(?:^|\s)([A-Za-z_][\w.-]*)=("(?:[^"\\]|\\.)*"|'[^']*'|\S*)/g)];
+  if (pairs.length > 0) return pairs.filter((m) => !["", '""', "''"].includes(m[2])).map((m) => m[1]);
+  // Legacy form ENV NAME value; a bare ARG NAME has no value
+  const legacy = op === "ENV" ? args.match(/^([A-Za-z_][\w.-]*)\s+\S/) : null;
+  return legacy ? [legacy[1]] : [];
+}
 
 export function checkDockerfile(text: string): { error: string } | CheckResult {
   if (text.trim() === "") return { error: "Paste a Dockerfile." };
@@ -104,10 +159,13 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
 
   for (const run of runs) {
     const a = run.args;
+    // RUN --mount=type=cache,target=... keeps that folder out of the layer, so there is nothing to delete
+    const cacheMount = (dir: RegExp) =>
+      [...a.matchAll(/--mount=(\S+)/g)].some((m) => /\btype=cache\b/.test(m[1]) && dir.test(m[1].match(/\b(?:target|dst|destination)=([^,\s]+)/)?.[1] ?? ""));
     if (/\bapt-get\s+install\b/.test(a)) {
       if (!/--no-install-recommends/.test(a))
         add({ id: "apt-recommends", severity: "low", line: run.line, title: "apt-get install without --no-install-recommends", detail: "Recommended packages are installed too, which often adds tens of megabytes you never use." });
-      if (!/rm -rf \/var\/lib\/apt\/lists/.test(a))
+      if (!/rm -rf \/var\/lib\/apt\/lists/.test(a) && !cacheMount(/^\/var\/lib\/apt(\/lists)?\/?$/))
         add({ id: "apt-lists", severity: "low", line: run.line, title: "apt lists are left in the layer", detail: "Add && rm -rf /var/lib/apt/lists/* in the same RUN. Deleting them in a later RUN does not shrink the image." });
       // -y alone or combined with other short flags (-yq, -qy), or the long forms
       if (!/\s-[a-zA-Z]*y[a-zA-Z]*\b|--yes|--assume-yes/.test(a))
@@ -117,9 +175,9 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
       add({ id: "apt-update-alone", severity: "medium", line: run.line, title: "apt-get update in its own RUN", detail: "Docker caches this layer, so a later install can use a stale package list. Run update and install in the same RUN." });
     if (/\bapt\s+(install|update)\b/.test(a))
       add({ id: "apt-cli", severity: "low", line: run.line, title: "apt instead of apt-get", detail: "apt is meant for people at a terminal and warns that its interface may change. Use apt-get in scripts." });
-    if (/\bpip3?\s+install\b/.test(a) && !/--no-cache-dir/.test(a) && !/PIP_NO_CACHE_DIR/.test(text))
+    if (/\bpip3?\s+install\b/.test(a) && !/--no-cache-dir/.test(a) && !/PIP_NO_CACHE_DIR/.test(text) && !cacheMount(/\.cache(\/pip)?\/?$/))
       add({ id: "pip-cache", severity: "low", line: run.line, title: "pip install keeps its cache", detail: "Add --no-cache-dir (or set ENV PIP_NO_CACHE_DIR=1). The wheel cache can be hundreds of megabytes for ML packages." });
-    if (/\bapk\s+add\b/.test(a) && !/--no-cache/.test(a))
+    if (/\bapk\s+add\b/.test(a) && !/--no-cache/.test(a) && !cacheMount(/^\/(var\/)?cache\/apk\/?$|^\/etc\/apk\/cache\/?$/))
       add({ id: "apk-cache", severity: "low", line: run.line, title: "apk add without --no-cache", detail: "The package index stays in the layer. --no-cache fetches it, installs, and leaves nothing behind." });
     if (/\b(curl|wget)\b[^|]*\|\s*(ba|z)?sh\b/.test(a))
       add({ id: "curl-pipe", severity: "medium", line: run.line, title: "Downloads a script and pipes it to a shell", detail: "Whatever the server returns runs in your build. Download it, check a checksum, then run it." });
@@ -142,7 +200,7 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
   }
 
   for (const i of instructions) {
-    if ((i.op === "ENV" || i.op === "ARG") && SECRET_RE.test(i.args) && /=\s*\S/.test(i.args))
+    if ((i.op === "ENV" || i.op === "ARG") && assignedNames(i.op, i.args).some(isSecretName))
       add({ id: "secret", severity: "high", line: i.line, title: `Possible secret in ${i.op}`, detail: `${i.op} values are stored in the image metadata and visible with docker history. Pass secrets at run time, or use RUN --mount=type=secret during the build.` });
   }
 
