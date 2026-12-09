@@ -1,7 +1,17 @@
 "use client";
 
 import { useDeferredValue, useMemo, useRef, useState } from "react";
-import { describeOrder, explainPlan, redactPlan, summaryLine, type ChangeKind, type PlannedChange } from "@/lib/tf-plan";
+import { Check, Copy } from "lucide-react";
+import {
+  describeAttribute,
+  describeOrder,
+  explainPlan,
+  planMarkdown,
+  redactPlan,
+  summaryLine,
+  type ChangeKind,
+  type PlannedChange,
+} from "@/lib/tf-plan";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, InputActions } from "./fields";
@@ -46,7 +56,12 @@ const EXAMPLES: { label: string; plan: object }[] = [
           type: "aws_security_group",
           name: "db",
           provider_name: "registry.terraform.io/hashicorp/aws",
-          change: { actions: ["update"], before: { description: "db" }, after: { description: "db" }, after_unknown: {} },
+          change: {
+            actions: ["update"],
+            before: { description: "db", ingress: [{ cidr_blocks: ["10.0.0.0/16"], from_port: 5432 }], tags: { Name: "db" } },
+            after: { description: "db", ingress: [{ cidr_blocks: ["10.0.0.0/16", "10.1.0.0/16"], from_port: 5432 }], tags: { Name: "app-db" } },
+            after_unknown: {},
+          },
         },
         {
           address: 'module.web.aws_ecs_service.app["api"]',
@@ -169,6 +184,72 @@ const KIND_LABEL: Record<ChangeKind, string> = {
 
 const OUTPUT_LABEL: Partial<Record<ChangeKind, string>> = { create: "new", update: "changes", destroy: "removed" };
 
+/** Attributes shown before the rest fold away. */
+const ATTRIBUTES_OPEN = 8;
+
+function AttributeItems({ items }: { items: PlannedChange["attributes"] }) {
+  return items.map((a) => {
+    const mark = describeAttribute(a);
+    return (
+      <li key={a.path} className="[overflow-wrap:anywhere]">
+        <code className={`font-mono ${a.forcesReplacement ? "text-text-primary" : "text-text-secondary"}`}>{a.path}</code>
+        {mark && <span className="ml-1.5 text-text-tertiary">{mark}</span>}
+      </li>
+    );
+  });
+}
+
+/** Names of the attributes that change. Never their values. */
+function AttributeList({ change }: { change: PlannedChange }) {
+  const { attributes, attributesOmitted } = change;
+  if (attributes.length === 0) return null;
+  const open = attributes.slice(0, ATTRIBUTES_OPEN);
+  const folded = attributes.slice(ATTRIBUTES_OPEN);
+  return (
+    <div className="mt-2 text-sm">
+      <span className="text-text-tertiary">Changes:</span>
+      <ul className="mt-1 space-y-0.5">
+        <AttributeItems items={open} />
+      </ul>
+      {folded.length > 0 && (
+        <details className="mt-1">
+          <summary className="hit cursor-pointer text-text-tertiary hover:text-text-primary">
+            {folded.length + attributesOmitted} more
+          </summary>
+          <ul className="mt-1 space-y-0.5">
+            <AttributeItems items={folded} />
+          </ul>
+          {attributesOmitted > 0 && <p className="mt-1 text-text-tertiary">and {attributesOmitted} not listed</p>}
+        </details>
+      )}
+      {folded.length === 0 && attributesOmitted > 0 && <p className="mt-1 text-text-tertiary">and {attributesOmitted} more</p>}
+    </div>
+  );
+}
+
+/** Copies the Markdown summary for a pull request comment and confirms for two seconds. */
+function CopyMarkdownButton({ text }: { text: () => string }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text());
+      setStatus("copied");
+      trackEvent("code_copied", { tool: "tf-plan" });
+    } catch {
+      setStatus("failed");
+    }
+    setTimeout(() => setStatus("idle"), 2000);
+  }
+
+  return (
+    <button type="button" onClick={copy} className="btn-outline" aria-live="polite">
+      {status === "copied" ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+      {status === "copied" ? "Copied" : status === "failed" ? "Could not copy" : "Copy as Markdown"}
+    </button>
+  );
+}
+
 function ChangeList({ title, items }: { title: string; items: PlannedChange[] }) {
   if (items.length === 0) return null;
   return (
@@ -191,6 +272,7 @@ function ChangeList({ title, items }: { title: string; items: PlannedChange[] })
               {c.importing && c.kind !== "import" && <>, imported by this plan</>}
               {c.kind === "other" && <>, actions {c.actions.join(", ")}</>}
             </span>
+            <AttributeList change={c} />
           </li>
         ))}
       </ul>
@@ -251,7 +333,8 @@ export default function PlanExplainer() {
         />
         <p id="plan-privacy" className="mt-3 text-sm text-text-tertiary">
           Only addresses, types, actions and attribute names are shown. Attribute values are never displayed, and
-          share links carry a stripped copy of the plan without them, because plans can contain passwords and keys.
+          share links and the Markdown copy carry only the names of changed attributes, because plans can contain
+          passwords and keys.
         </p>
         <InputActions
           examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(pretty(example.plan)) }))}
@@ -320,6 +403,11 @@ export default function PlanExplainer() {
                         )}
                         {c.reason && <li>{c.reason}</li>}
                         {c.deposed && <li>This is a deposed object: the old copy left over from an earlier create before destroy.</li>}
+                        {c.attributes.length > 0 && (
+                          <li>
+                            <AttributeList change={c} />
+                          </li>
+                        )}
                         {c.highRisk && (
                           <li className="text-text-primary">
                             This type holds data. {c.kind === "replace" ? "Replacing" : "Destroying"} it loses that data
@@ -377,6 +465,15 @@ export default function PlanExplainer() {
                 </ul>
               </div>
             )}
+
+            <div className="mt-8 border-t border-border pt-5">
+              <p className="text-sm text-text-secondary">
+                For a pull request comment: the summary, flagged changes and attribute names, without values.
+              </p>
+              <div className="mt-3">
+                <CopyMarkdownButton text={() => planMarkdown(result)} />
+              </div>
+            </div>
 
             <div className="mt-2">
               <ResultActions

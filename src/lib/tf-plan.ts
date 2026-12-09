@@ -2,10 +2,11 @@
  * Reads the JSON plan representation from `terraform show -json plan.out` and sorts the resource
  * changes into create, update, replace, destroy and read, with destroys and replacements flagged.
  *
- * It only ever reads addresses, types, modes, actions, `action_reason`, `replace_paths`, whether a
- * change imports (`importing`, never its ID) and `resource_drift`. It never reads or returns attribute
- * values (`before`, `after`, `after_unknown`, `*_sensitive`): plans can hold passwords, keys and
- * connection strings.
+ * It reads addresses, types, modes, actions, `action_reason`, `replace_paths`, whether a change
+ * imports (`importing`, never its ID) and `resource_drift`. For updates and replacements it compares
+ * the structure of `before`, `after`, `after_unknown` and `*_sensitive` to name the attributes that
+ * change, such as `tags.Name`. It never returns an attribute value: plans can hold passwords, keys
+ * and connection strings, so only paths leave this module.
  *
  * Format reference: https://developer.hashicorp.com/terraform/internals/json-format
  */
@@ -42,7 +43,28 @@ export interface PlannedChange {
   previousAddress?: string;
   /** True when the resource is imported by this plan (an import block). */
   importing: boolean;
+  /** For updates and replacements: the attribute paths that change, names only. Replacement-forcing ones first. */
+  attributes: AttributeChange[];
+  /** Changed attributes left out of `attributes` because the list hit MAX_ATTRIBUTES. */
+  attributesOmitted: number;
 }
+
+/** One changed attribute. Only its path: never its value. */
+export interface AttributeChange {
+  /** e.g. "tags.Name" or "ingress[0].cidr_blocks". */
+  path: string;
+  /** In replace_paths: this change is why the resource is replaced. */
+  forcesReplacement: boolean;
+  /** The new value is only known after apply. */
+  unknown: boolean;
+  /** Terraform marks the value as sensitive. */
+  sensitive: boolean;
+}
+
+/** Most changed attributes kept per resource. The rest are only counted. */
+export const MAX_ATTRIBUTES = 100;
+/** How deep into nested blocks the comparison goes before it reports the whole block as changed. */
+const MAX_DEPTH = 12;
 
 /** A resource Terraform found changed outside of Terraform since the last apply (`resource_drift`). */
 export interface DriftedResource {
@@ -216,6 +238,145 @@ export function formatPath(path: unknown): string | null {
   return out;
 }
 
+type PathPart = string | number;
+/** A changed attribute as found, before replace_paths is merged in. This is what share links carry. */
+interface RawAttribute {
+  path: PathPart[];
+  unknown?: true;
+  sensitive?: true;
+}
+
+/**
+ * In after_unknown and *_sensitive, `true` marks a leaf. Anything else that is not an object, list,
+ * false or null is treated as a mark too, so a malformed plan errs towards "sensitive".
+ */
+const isMark = (v: unknown) => v !== undefined && v !== null && v !== false && typeof v !== "object";
+const child = (v: unknown, key: PathPart): unknown => {
+  if (typeof key === "number") return Array.isArray(v) ? v[key] : undefined;
+  return isObj(v) ? v[key] : undefined;
+};
+
+function sameValue(a: unknown, b: unknown): boolean {
+  const x = a === undefined ? null : a;
+  const y = b === undefined ? null : b;
+  if (x === y) return true;
+  if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => sameValue(v, y[i]));
+  if (isObj(x) && isObj(y)) {
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!sameValue(x[k], y[k])) return false;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Walks before, after and the unknown/sensitive marks together and lists the paths that differ.
+ * Values are compared here and nowhere else; only paths and flags come out.
+ */
+export function diffAttributes(change: Obj): { found: RawAttribute[]; total: number } {
+  const found: RawAttribute[] = [];
+  let total = 0;
+  const record = (attr: RawAttribute) => {
+    total++;
+    if (found.length < MAX_ATTRIBUTES) found.push(attr);
+  };
+
+  const walk = (before: unknown, after: unknown, unknown: unknown, bs: unknown, as: unknown, path: PathPart[]) => {
+    const sensitive = isMark(bs) || isMark(as);
+    if (isMark(unknown)) {
+      if (path.length > 0) record({ path, unknown: true, ...(sensitive ? { sensitive: true as const } : {}) });
+      return;
+    }
+    if (sensitive) {
+      if (path.length > 0 && !sameValue(before, after)) record({ path, sensitive: true });
+      return;
+    }
+    const top = path.length === 0;
+    // Descend into objects (a null side counts as empty only at the top) and into two lists.
+    const objects = isObj(before) && isObj(after);
+    const topObjects = top && (isObj(before) || before == null) && (isObj(after) || after == null);
+    const lists = Array.isArray(before) && Array.isArray(after);
+    const partlyUnknown = (isObj(unknown) || Array.isArray(unknown)) && (before == null || after == null) && !top;
+    if (path.length < MAX_DEPTH && (objects || topObjects || lists)) {
+      const keys: PathPart[] = lists
+        ? Array.from(
+            { length: Math.max((before as unknown[]).length, (after as unknown[]).length, Array.isArray(unknown) ? unknown.length : 0) },
+            (_, i) => i,
+          )
+        : [
+            ...new Set([
+              ...Object.keys(isObj(before) ? before : {}),
+              ...Object.keys(isObj(after) ? after : {}),
+              ...Object.keys(isObj(unknown) ? unknown : {}),
+            ]),
+          ];
+      for (const key of keys) walk(child(before, key), child(after, key), child(unknown, key), child(bs, key), child(as, key), [...path, key]);
+      return;
+    }
+    if (!top && (partlyUnknown || !sameValue(before, after))) record({ path, ...(partlyUnknown ? { unknown: true as const } : {}) });
+  };
+
+  walk(change.before, change.after, change.after_unknown, change.before_sensitive, change.after_sensitive, []);
+  return { found, total };
+}
+
+/** Reads the changed_attributes list a share link carries instead of values. */
+function readRawAttributes(v: unknown): RawAttribute[] {
+  if (!Array.isArray(v)) return [];
+  const out: RawAttribute[] = [];
+  for (const item of v.slice(0, MAX_ATTRIBUTES)) {
+    if (!isObj(item) || !Array.isArray(item.path)) continue;
+    const path = item.path.filter((p): p is PathPart => typeof p === "string" || (typeof p === "number" && Number.isInteger(p) && p >= 0));
+    if (path.length === 0 || path.length !== item.path.length) continue;
+    out.push({
+      path,
+      ...(item.unknown === true ? { unknown: true as const } : {}),
+      ...(item.sensitive === true ? { sensitive: true as const } : {}),
+    });
+  }
+  return out;
+}
+
+const isPrefix = (a: PathPart[], b: PathPart[]) => a.length <= b.length && a.every((p, i) => p === b[i]);
+const related = (a: PathPart[], b: PathPart[]) => isPrefix(a, b) || isPrefix(b, a);
+
+/** Marks paths that forced the replacement, adds replace_paths the comparison did not reach, and sorts. */
+function mergeAttributes(raw: RawAttribute[], replacePaths: PathPart[][]): AttributeChange[] {
+  const merged: { path: string | null; forcesReplacement: boolean; unknown: boolean; sensitive: boolean }[] = raw.map((a) => ({
+    path: formatPath(a.path),
+    forcesReplacement: replacePaths.some((r) => related(r, a.path)),
+    unknown: a.unknown === true,
+    sensitive: a.sensitive === true,
+  }));
+  for (const r of replacePaths) {
+    if (!raw.some((a) => related(r, a.path))) merged.push({ path: formatPath(r), forcesReplacement: true, unknown: false, sensitive: false });
+  }
+  const rank = (a: AttributeChange) => (a.forcesReplacement ? 0 : a.unknown ? 2 : 1);
+  return merged
+    .filter((a): a is AttributeChange => a.path !== null)
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i)
+    .map(({ a }) => a);
+}
+
+const replacePathParts = (v: unknown): PathPart[][] =>
+  Array.isArray(v)
+    ? v
+        .filter((p): p is unknown[] => Array.isArray(p))
+        .map((p) => p.filter((x): x is PathPart => typeof x === "string" || typeof x === "number"))
+        .filter((p) => p.length > 0)
+    : [];
+
+/** Raw changed attributes for one change: from a share link's list when present, otherwise by comparing values. */
+function rawAttributesOf(change: Obj): { found: RawAttribute[]; total: number } {
+  if (Array.isArray(change.changed_attributes)) {
+    const found = readRawAttributes(change.changed_attributes);
+    const extra = change.changed_attributes_omitted;
+    const omitted = typeof extra === "number" && Number.isFinite(extra) && extra > 0 ? Math.floor(extra) : 0;
+    return { found, total: found.length + omitted };
+  }
+  return diffAttributes(change);
+}
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const KIND_ORDER: ChangeKind[] = ["replace", "destroy"];
@@ -279,6 +440,8 @@ export function explainPlan(text: string): PlanResult {
     const reasonKey = str(item.action_reason);
     const stateful = mode === "managed" && STATEFUL_TYPES.has(type);
     const deposed = typeof item.deposed === "string" && item.deposed !== "";
+    const diffable = kindInfo.kind === "update" || kindInfo.kind === "replace";
+    const raw = diffable ? rawAttributesOf(item.change) : { found: [], total: 0 };
 
     changes.push({
       address,
@@ -295,6 +458,8 @@ export function explainPlan(text: string): PlanResult {
       deposed,
       previousAddress: str(item.previous_address),
       importing,
+      attributes: diffable ? mergeAttributes(raw.found, replacePathParts(item.change.replace_paths)) : [],
+      attributesOmitted: raw.total - raw.found.length,
     });
   }
 
@@ -420,6 +585,8 @@ export function describeOrder(order: ReplaceOrder | undefined): string {
  * Copies only the fields explainPlan reads into a new plan, for share links. Every attribute value
  * (`before`, `after`, `*_sensitive`, `planned_values`, `prior_state`, `configuration`, `variables`,
  * output values) is left behind, so a link can never carry a password or key from the plan.
+ * Changed attributes travel as `change.changed_attributes`, a list of `{ path, unknown?, sensitive? }`
+ * holding paths only (not a Terraform field), plus `changed_attributes_omitted` past the cap.
  * Returns null when the text is not a plan this tool can explain.
  */
 export function redactPlan(text: string): string | null {
@@ -452,11 +619,17 @@ export function redactPlan(text: string): string | null {
         if (value !== undefined) kept[key] = value;
       }
       const change = isObj(item.change) ? item.change : {};
+      const actions = strings(change.actions);
+      const kind = classify(actions)?.kind;
+      // Attribute paths only, worked out here so the values themselves stay behind.
+      const attrs = kind === "update" || kind === "replace" ? rawAttributesOf(change) : null;
       kept.change = {
-        actions: strings(change.actions),
+        actions,
         ...(Array.isArray(change.replace_paths) ? { replace_paths: change.replace_paths.map(pathParts) } : {}),
         // Only the fact that it imports: the import ID is left behind.
         ...(isObj(change.importing) ? { importing: {} } : {}),
+        ...(attrs ? { changed_attributes: attrs.found } : {}),
+        ...(attrs && attrs.total > attrs.found.length ? { changed_attributes_omitted: attrs.total - attrs.found.length } : {}),
       };
       return kept;
     });
@@ -483,4 +656,107 @@ export function redactPlan(text: string): string | null {
   }
 
   return JSON.stringify(out);
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown for pull request comments                                  */
+/* ------------------------------------------------------------------ */
+
+/** Attributes listed inline for one resource before the rest are counted. */
+export const MARKDOWN_ATTRIBUTES = 10;
+/** Groups longer than this go inside a collapsed <details> block. */
+export const MARKDOWN_OPEN_ITEMS = 10;
+
+/** A Markdown code span that survives backticks in the text, with line breaks flattened. */
+export function mdCode(text: string): string {
+  const flat = text.replace(/[\r\n]+/g, " ");
+  const runs = flat.match(/`+/g) ?? [];
+  const fence = "`".repeat(Math.max(0, ...runs.map((r) => r.length)) + 1);
+  const pad = flat.startsWith("`") || flat.endsWith("`") ? " " : "";
+  return `${fence}${pad}${flat}${pad}${fence}`;
+}
+
+/** "(forces replacement)", "(known after apply)", "(sensitive)", or "" for a plain change. */
+export function describeAttribute(a: AttributeChange): string {
+  const marks = [
+    ...(a.forcesReplacement ? ["forces replacement"] : []),
+    ...(a.unknown ? ["known after apply"] : []),
+    ...(a.sensitive ? ["sensitive"] : []),
+  ];
+  return marks.length > 0 ? `(${marks.join(", ")})` : "";
+}
+
+function mdAttributes(c: PlannedChange): string {
+  if (c.attributes.length === 0) return "";
+  const shown = c.attributes.slice(0, MARKDOWN_ATTRIBUTES).map((a) => {
+    const mark = describeAttribute(a);
+    return mark ? `${mdCode(a.path)} ${mark}` : mdCode(a.path);
+  });
+  const more = c.attributes.length - shown.length + c.attributesOmitted;
+  return `${shown.join(", ")}${more > 0 ? `, and ${more} more` : ""}`;
+}
+
+function mdGroup(title: string, lines: string[]): string[] {
+  if (lines.length === 0) return [];
+  const heading = `${title} (${lines.length})`;
+  if (lines.length > MARKDOWN_OPEN_ITEMS) return ["", `<details><summary>${heading}</summary>`, "", ...lines, "", "</details>"];
+  return ["", `**${heading}**`, "", ...lines];
+}
+
+const DRIFT_WORD: Partial<Record<ChangeKind, string>> = { destroy: "deleted", update: "changed" };
+const OUTPUT_WORD: Partial<Record<ChangeKind, string>> = { create: "new", update: "changes", destroy: "removed" };
+
+/**
+ * A compact summary for a pull request comment: the counts, destroys and replacements with their
+ * reasons, then the other changes grouped. Addresses, types and attribute names only.
+ */
+export function planMarkdown(s: PlanSummary): string {
+  const out: string[] = ["### Terraform plan", "", `**${summaryLine(s)}**`, "", mdCode(s.terraformLine)];
+  if (s.notes.length > 0) out.push("", ...s.notes.map((n) => `> ${n}`));
+
+  if (s.flagged.length > 0) {
+    const lines = s.flagged.map((c) => {
+      const label = c.kind === "replace" ? "Replace" : "Destroy";
+      const parts = [`- ${c.highRisk ? "**HIGH RISK** " : ""}${label} ${mdCode(c.address)} (${mdCode(c.type)})`];
+      if (c.kind === "replace") parts.push(c.order === "create-first" ? "create before destroy" : "destroy before create");
+      if (c.deposed) parts.push("deposed object left by an earlier create before destroy");
+      let line = parts.join(", ");
+      if (c.reason) line += `. ${c.reason.replace(/\.$/, "")}`;
+      if (c.highRisk) line += ". This type holds data: check for a backup or snapshot";
+      line += ".";
+      const attrs = mdAttributes(c);
+      if (attrs) line += `\n  - Changes: ${attrs}`;
+      return line;
+    });
+    out.push(...mdGroup("Destroyed or replaced", lines));
+  } else {
+    out.push("", "Nothing is destroyed or replaced.");
+  }
+
+  const simple = (items: PlannedChange[]) => items.map((c) => `- ${mdCode(c.address)}`);
+  out.push(...mdGroup("Create", simple(s.creates)));
+  out.push(
+    ...mdGroup(
+      "Update in place",
+      s.updates.map((c) => {
+        const attrs = mdAttributes(c);
+        return `- ${mdCode(c.address)}${c.importing ? ", imported" : ""}${attrs ? `: ${attrs}` : ""}`;
+      }),
+    ),
+  );
+  out.push(...mdGroup("Read data source", simple(s.reads)));
+  out.push(...mdGroup("Forget (removed from state, not destroyed)", simple(s.forgets)));
+  out.push(...mdGroup("Import (added to state, not changed)", simple(s.imports)));
+  out.push(
+    ...mdGroup(
+      "Move (new address, not changed)",
+      s.moves.map((c) => `- ${mdCode(c.address)}${c.previousAddress ? ` from ${mdCode(c.previousAddress)}` : ""}`),
+    ),
+  );
+  out.push(...mdGroup("Other", s.others.map((c) => `- ${mdCode(c.address)}: actions ${c.actions.join(", ")}`)));
+  out.push(...mdGroup("Changed outside of Terraform", s.drift.map((d) => `- ${mdCode(d.address)}: ${DRIFT_WORD[d.kind] ?? "changed in another way"}`)));
+  out.push(...mdGroup("Outputs", s.outputs.map((o) => `- ${mdCode(o.name)}: ${OUTPUT_WORD[o.kind] ?? "other change"}`)));
+
+  out.push("", "_Attribute names only. Values are left out because plans can hold secrets._");
+  return `${out.join("\n")}\n`;
 }

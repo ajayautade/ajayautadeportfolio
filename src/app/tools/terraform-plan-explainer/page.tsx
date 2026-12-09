@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Terraform Plan Explainer: What Will Be Replaced or Destroyed";
 const description =
-  "Free Terraform plan explainer: paste the JSON from terraform show -json to see what will be created, changed, replaced or destroyed, with replacements of databases, buckets and volumes flagged first.";
+  "Free Terraform plan explainer: paste the JSON from terraform show -json to see what is created, changed, replaced or destroyed, which attributes change, and risky replacements first. Copy it as Markdown for a pull request.";
 const path = "/tools/terraform-plan-explainer";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function TerraformPlanExplainerPage() {
   return (
     <ToolShell
       slug="terraform-plan-explainer"
-      lead="Paste a Terraform plan as JSON to see what it creates, changes, replaces and destroys, with the risky changes at the top."
+      lead="Paste a Terraform plan as JSON to see what it creates, changes, replaces and destroys, which attributes change, and the risky changes at the top."
       description={description}
       notesHeading="Reading a plan, briefly"
       notes={[
@@ -57,12 +57,25 @@ export default function TerraformPlanExplainerPage() {
           ),
         },
         {
+          title: "Which attributes change",
+          body: (
+            <>
+              For updates and replacements, the tool compares <code>before</code>, <code>after</code> and{" "}
+              <code>after_unknown</code> in your browser and lists the paths that differ, such as{" "}
+              <code>tags.Name</code> or <code>ingress[0].cidr_blocks</code>. Paths in <code>replace_paths</code> are
+              marked as forcing the replacement, values Terraform only learns during apply are marked known after
+              apply, and anything in <code>before_sensitive</code> or <code>after_sensitive</code> is marked sensitive
+              without looking inside it. Copy as Markdown gives the same summary for a pull request comment.
+            </>
+          ),
+        },
+        {
           title: "What this tool does not do",
           body: (
             <>
-              It reads addresses, types and actions only, including imports and the drift Terraform recorded in the
-              plan. It never shows attribute values, so it will not tell you which value changed, and it does not
-              check cost or policy. The list of stateful types is a common
+              It shows addresses, types, actions and attribute names, including imports and the drift Terraform
+              recorded in the plan. It never shows attribute values, so it tells you which attribute changes but not
+              what it changes to, and it does not check cost or policy. The list of stateful types is a common
               subset, not every provider. Read the text plan before you apply.
             </>
           ),
