@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Dockerfile Checker: Size, Security and Caching";
 const description =
-  "Free Dockerfile checker: paste a Dockerfile to find unpinned base images, root users, single-stage builds, leaked secrets, cache-busting COPY order and shell-form CMD, with how to fix each one.";
+  "Free Dockerfile checker: paste a Dockerfile to find unpinned base images, root users, single-stage builds, leaked secrets, cache-busting COPY order, pipes without pipefail, broken stage references and shell-form CMD, with how to fix each one.";
 const path = "/tools/dockerfile-checker";
 
 export const metadata: Metadata = {
@@ -59,6 +59,19 @@ export default function DockerfilePage() {
               <code>CMD python app.py</code> runs under <code>/bin/sh -c</code>, which does not pass on{" "}
               <code>SIGTERM</code>. Kubernetes then waits out the grace period and kills the pod. Write{" "}
               <code>CMD [&quot;python&quot;, &quot;app.py&quot;]</code> instead.
+            </>
+          ),
+        },
+        {
+          title: "Pipes and stage names",
+          body: (
+            <>
+              <code>RUN curl ... | tar -x</code> passes even when the download fails, because <code>/bin/sh</code> keeps
+              only the last command&apos;s exit code. Set{" "}
+              <code>SHELL [&quot;/bin/bash&quot;, &quot;-o&quot;, &quot;pipefail&quot;, &quot;-c&quot;]</code> first.
+              The checker also flags <code>COPY --from</code> names that match no stage, stage numbers past the last one,
+              a stage that copies from itself, a stage name used twice, and <code>FROM</code> a stage defined further
+              down.
             </>
           ),
         },
