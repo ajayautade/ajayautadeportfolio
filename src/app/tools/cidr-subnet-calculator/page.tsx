@@ -7,7 +7,7 @@ import type { Faq } from "@/lib/faq";
 
 const title = "AWS Subnet Calculator (CIDR): IP Range, Mask and Usable IPs";
 const description =
-  "Free CIDR and AWS VPC subnet calculator: enter a block like 10.0.0.0/16 to get the first and last IP, subnet mask and usable hosts (AWS reserves 5 per subnet), then split it into equal subnets. No sign-up.";
+  "Free CIDR and AWS VPC subnet calculator: get the IP range, mask and usable hosts of a block (AWS reserves 5 per subnet), split it, plan VPC subnets per AZ with Terraform, size a subnet for N hosts and check CIDRs for overlaps.";
 const path = "/tools/cidr-subnet-calculator";
 
 export const metadata: Metadata = {
@@ -39,6 +39,18 @@ const faqs: Faq[] = [
     a: "You cannot change the primary block, but you can add secondary IPv4 blocks to the VPC and create new subnets in them. Existing subnets keep their ranges, so size the primary block with room to grow.",
   },
   {
+    q: "How do I split a VPC into public, private and database subnets across Availability Zones?",
+    a: "Give each tier one subnet per Availability Zone, because a subnet lives in a single zone. The AWS VPC planner tab does this for 1 to 6 zones: it places the largest subnets first so every block stays aligned, lists the space left for growth, and generates Terraform for the VPC and subnets.",
+  },
+  {
+    q: "What subnet size do I need for 100 hosts?",
+    a: "On AWS a /25: it has 128 addresses and 123 usable after the 5 AWS reserves. On an ordinary network a /25 gives 126 usable hosts. The Hosts to prefix tab works this out for any count.",
+  },
+  {
+    q: "Can two peered VPCs have overlapping CIDR blocks?",
+    a: "No. AWS will not create a VPC peering connection between VPCs with matching or overlapping IPv4 blocks, and a transit gateway does not propagate routes for a VPC whose block overlaps one already attached. Paste your ranges into the Overlap check tab to find clashes before you connect them.",
+  },
+  {
     q: "Which IP range should I use for a VPC?",
     a: "Use a private range: 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16. Pick a block that does not overlap any network you may connect to later, such as an office VPN or another VPC you peer with, because overlapping ranges cannot be routed to each other.",
   },
@@ -48,7 +60,7 @@ export default function CidrPage() {
   return (
     <ToolShell
       slug="cidr-subnet-calculator"
-      lead="Enter an IPv4 CIDR block, such as 10.0.0.0/16, to see its IP range, subnet mask and usable addresses, including how many AWS leaves you in a VPC subnet, then split it into equal subnets."
+      lead="Enter an IPv4 CIDR block, such as 10.0.0.0/16, to see its IP range, subnet mask and usable addresses, then split it into equal subnets. The other tabs plan an AWS VPC's subnets across Availability Zones with Terraform, find the smallest subnet for a number of hosts, and check a list of ranges for overlaps."
       description={description}
       notesHeading="Reading CIDR notation"
       faqs={faqs}
@@ -80,6 +92,16 @@ export default function CidrPage() {
               In every VPC subnet AWS keeps the first four addresses and the last one: the network address, the VPC
               router, DNS, one held for future use, and broadcast. A <code>/28</code>, the smallest subnet AWS
               allows, has 16 addresses and 11 you can use.
+            </>
+          ),
+        },
+        {
+          title: "Why the planner puts big subnets first",
+          body: (
+            <>
+              A block must start on a multiple of its own size, so a <code>/20</code> cannot follow a{" "}
+              <code>/24</code> without a gap. Placing the largest subnets first means each one lands on its boundary
+              and the free space is left in one run at the end, ready for more subnets.
             </>
           ),
         },

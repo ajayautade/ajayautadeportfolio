@@ -7,14 +7,85 @@ import { cleanInt, cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { Examples, FieldLabel, inputClass, Row } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import CidrVpcPlanner, { VPC_SHARE_KEYS } from "./CidrVpcPlanner";
+import CidrHostsToPrefix, { HOSTS_SHARE_KEYS } from "./CidrHostsToPrefix";
+import CidrOverlapCheck, { OVERLAP_SHARE_KEYS } from "./CidrOverlapCheck";
+import { tabClass } from "./cidr-shared";
 
 const number = (n: number) => n.toLocaleString("en-US");
 
-const SHARE_KEYS = ["cidr", "prefix"];
+const VIEWS = [
+  { id: "split", label: "Split a block" },
+  { id: "vpc", label: "AWS VPC planner" },
+  { id: "hosts", label: "Hosts to prefix" },
+  { id: "overlap", label: "Overlap check" },
+] as const;
 
+type View = (typeof VIEWS)[number]["id"];
+
+const SPLIT_SHARE_KEYS = ["cidr", "prefix"];
+const SHARE_KEYS = ["view", ...SPLIT_SHARE_KEYS, ...VPC_SHARE_KEYS, ...HOSTS_SHARE_KEYS, ...OVERLAP_SHARE_KEYS];
+
+/**
+ * Four CIDR tools behind tabs. Every view stays mounted so its inputs survive switching tabs. A shared link is
+ * read once here; the views are then remounted with it so each can take the keys it owns.
+ */
 export default function CidrCalculator() {
-  const [input, setInput] = useState("10.0.0.0/16");
-  const [newPrefix, setNewPrefix] = useState(18);
+  const [view, setView] = useState<View>("split");
+  const [shared, setShared] = useState<{ params: URLSearchParams; seq: number } | null>(null);
+
+  useSharedHash(SHARE_KEYS, (params) => {
+    const named = VIEWS.find((v) => v.id === params.get("view"));
+    setView(named ? named.id : "split");
+    setShared((prev) => ({ params, seq: (prev?.seq ?? 0) + 1 }));
+  });
+
+  const key = shared?.seq ?? 0;
+  const initial = shared?.params ?? null;
+
+  return (
+    <div>
+      <div role="tablist" aria-label="Calculator" className="flex flex-wrap gap-2">
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            id={`cidr-tab-${v.id}`}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            aria-controls={`cidr-panel-${v.id}`}
+            onClick={() => setView(v.id)}
+            className={tabClass(view === v.id)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {VIEWS.map((v) => (
+        <div
+          key={v.id}
+          id={`cidr-panel-${v.id}`}
+          role="tabpanel"
+          aria-labelledby={`cidr-tab-${v.id}`}
+          hidden={view !== v.id}
+          className="mt-10"
+        >
+          {v.id === "split" && <SplitView key={key} initial={initial} />}
+          {v.id === "vpc" && <CidrVpcPlanner key={key} initial={initial} />}
+          {v.id === "hosts" && <CidrHostsToPrefix key={key} initial={initial} />}
+          {v.id === "overlap" && <CidrOverlapCheck key={key} initial={initial} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SplitView({ initial }: { initial: URLSearchParams | null }) {
+  const [input, setInput] = useState(() => {
+    const cidr = cleanText(initial?.get("cidr") ?? null, 50);
+    return cidr !== null && !("error" in parseCidr(cidr)) ? cidr : "10.0.0.0/16";
+  });
+  const [newPrefix, setNewPrefix] = useState(() => cleanInt(initial?.get("prefix") ?? null, 1, 32) ?? 18);
   const used = useRef(false);
 
   const parsed = useMemo(() => parseCidr(input), [input]);
@@ -26,13 +97,6 @@ export default function CidrCalculator() {
   const chosen = options.includes(newPrefix) ? newPrefix : options[Math.min(1, options.length - 1)];
   const split = ok && chosen ? splitCidr(parsed, chosen) : null;
   const copy = ok && chosen ? subnetList(parsed, chosen) : null;
-
-  useSharedHash(SHARE_KEYS, (params) => {
-    const cidr = cleanText(params.get("cidr"), 50);
-    if (cidr !== null && !("error" in parseCidr(cidr))) setInput(cidr);
-    const prefix = cleanInt(params.get("prefix"), 1, 32);
-    if (prefix !== null) setNewPrefix(prefix);
-  });
 
   const summary =
     ok && info
