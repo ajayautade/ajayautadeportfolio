@@ -75,6 +75,7 @@ describe("checkWorkflow: a clean workflow", () => {
       "Every action is pinned to a commit SHA",
       "GITHUB_TOKEN permissions are set explicitly",
       "No untrusted event data pasted into run scripts",
+      "No deprecated workflow commands",
       "No long-lived AWS keys from secrets",
       "Every job has a timeout",
       "Runs are grouped with concurrency",
@@ -553,10 +554,23 @@ describe("checkWorkflow: overall", () => {
         "          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}", // 13
         "      - run: echo ${{ github.event.pull_request.title }} || true", // 14
         "        continue-on-error: true", // 15
+        "      - run: echo \"::set-output name=sha::abc\"", // 16
       ),
     );
     expect(ids(r)).toEqual(
-      ["aws-keys", "concurrency", "continue-on-error", "injection", "or-true", "permissions", "prt-checkout", "timeout", "unpinned"].sort(),
+      [
+        "aws-keys",
+        "concurrency",
+        "continue-on-error",
+        "injection",
+        "old-command",
+        "or-true",
+        "outdated-action",
+        "permissions",
+        "prt-checkout",
+        "timeout",
+        "unpinned",
+      ].sort(),
     );
     const order = { high: 0, medium: 1, low: 2 };
     for (let i = 1; i < r.findings.length; i++) {
@@ -585,5 +599,112 @@ describe("parseLines and findJobs", () => {
       ["one", 3, 4],
       ["two", 5, 4],
     ]);
+  });
+});
+
+/** A one-job workflow whose steps are the given lines; the first step line is line 9. */
+const steps = (...rows: string[]) =>
+  yaml("on: push", "permissions:", "  contents: read", "jobs:", "  build:", "    runs-on: ubuntu-latest", "    timeout-minutes: 5", "    steps:", ...rows);
+
+describe("checkWorkflow: deprecated workflow commands", () => {
+  it("flags ::set-output and ::save-state as medium, with the environment file to use", () => {
+    const r = ok(steps('      - run: echo "::set-output name=version::1.2.3"', "      - run: |", '          echo "::save-state name=pid::$PID"'));
+    const found = byId(r, "old-command");
+    expect(found.map((f) => [f.line, f.severity, f.title])).toEqual([
+      [9, "medium", "::set-output is deprecated"],
+      [11, "medium", "::save-state is deprecated"],
+    ]);
+    expect(found[0].snippet).toBe('run: echo "version=1.2.3" >> "$GITHUB_OUTPUT"');
+    expect(found[1].snippet).toBe('run: echo "pid=$PID" >> "$GITHUB_STATE"');
+    expect(r.passed).not.toContain("No deprecated workflow commands");
+  });
+
+  it("flags ::set-env and ::add-path as high, because they fail", () => {
+    const r = ok(steps("      - run: |", '          echo "::set-env name=FOO::bar"', '          echo "::add-path::/opt/tool/bin"'));
+    const found = byId(r, "old-command");
+    expect(found.map((f) => [f.line, f.severity, f.title])).toEqual([
+      [10, "high", "::set-env is disabled"],
+      [11, "high", "::add-path is disabled"],
+    ]);
+    expect(found[0].snippet).toBe('run: echo "FOO=bar" >> "$GITHUB_ENV"');
+    expect(found[1].snippet).toBe('run: echo "/opt/tool/bin" >> "$GITHUB_PATH"');
+  });
+
+  it("does not flag the environment files, other workflow commands or text outside run blocks", () => {
+    const r = ok(
+      steps(
+        '      - run: echo "version=1.2.3" >> "$GITHUB_OUTPUT"',
+        '      - run: echo "::add-mask::$TOKEN" && echo "::group::Build"',
+        "      - name: Explain ::set-output",
+        "        uses: actions/github-script@" + SHA,
+        "        with:",
+        "          script: core.setOutput('a', 'b')",
+      ),
+    );
+    expect(byId(r, "old-command")).toEqual([]);
+    expect(r.passed).toContain("No deprecated workflow commands");
+  });
+});
+
+describe("checkWorkflow: outdated action versions", () => {
+  const outdated = (...uses: string[]) =>
+    byId(ok(steps(...uses.map((u) => `      - uses: ${u}`))), "outdated-action").map((f) => [f.line, f.severity, f.title]);
+
+  it("flags retired artifact and cache majors as high", () => {
+    expect(outdated("actions/upload-artifact@v3", "actions/download-artifact@v2", "actions/cache@v2")).toEqual([
+      [9, "high", "actions/upload-artifact@v3 no longer works"],
+      [10, "high", "actions/download-artifact@v2 no longer works"],
+      [11, "high", "actions/cache@v2 no longer works"],
+    ]);
+  });
+
+  it("flags cache releases before v3.4.0 and v4.2.0, but not the major tags or later releases", () => {
+    expect(outdated("actions/cache@v3.3.2", "actions/cache@v4.1", "actions/cache@v4.2.0", "actions/cache@v3.4.0")).toEqual([
+      [9, "high", "actions/cache@v3.3.2 no longer works"],
+      [10, "high", "actions/cache@v4.1 no longer works"],
+      [11, "medium", "actions/cache@v4.2.0 is built for Node 20"],
+      [12, "medium", "actions/cache@v3.4.0 is built for Node 16"],
+    ]);
+    expect(outdated("actions/cache@v4")).toEqual([[9, "medium", "actions/cache@v4 is built for Node 20"]]);
+  });
+
+  it("flags majors built for Node 12, 16 or 20 as medium", () => {
+    expect(
+      outdated(
+        "actions/checkout@v4",
+        "actions/setup-node@v3",
+        "actions/setup-python@v4",
+        "aws-actions/configure-aws-credentials@v2",
+        "docker/build-push-action@v2",
+        "github/codeql-action/init@v3",
+        "docker/metadata-action@v3",
+      ),
+    ).toEqual([
+      [9, "medium", "actions/checkout@v4 is built for Node 20"],
+      [10, "medium", "actions/setup-node@v3 is built for Node 16"],
+      [11, "medium", "actions/setup-python@v4 is built for Node 16"],
+      [12, "medium", "aws-actions/configure-aws-credentials@v2 is built for Node 16"],
+      [13, "medium", "docker/build-push-action@v2 is built for Node 12"],
+      [14, "medium", "github/codeql-action/init@v3 is built for Node 20"],
+      [15, "medium", "docker/metadata-action@v3 is built for Node 12"],
+    ]);
+  });
+
+  it("flags older majors on Node 24 as low, and current majors not at all", () => {
+    expect(outdated("actions/checkout@v5", "actions/checkout@v7", "docker/login-action@v4", "github/codeql-action/analyze@v4")).toEqual([
+      [9, "low", "actions/checkout@v5 is behind the current v7"],
+    ]);
+  });
+
+  it("skips SHA pins, branches, unknown actions and majors newer than the table", () => {
+    expect(
+      outdated(`actions/checkout@${SHA}`, "actions/checkout@main", "some-org/some-action@v1", "actions/checkout@v9", "actions/checkout@releases/v2"),
+    ).toEqual([]);
+  });
+
+  it("gives the current major in the fix snippet", () => {
+    const [f] = byId(ok(steps("      - uses: actions/upload-artifact@v3")), "outdated-action");
+    expect(f.snippet).toBe("uses: actions/upload-artifact@v7");
+    expect(f.fix).toContain("immutable");
   });
 });
