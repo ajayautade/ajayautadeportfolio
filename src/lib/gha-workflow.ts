@@ -128,6 +128,109 @@ function scriptBlocks(lines: Line[]): { key: "run" | "script"; lines: Line[] }[]
 
 const SHA_RE = /^[0-9a-f]{40}$/i;
 
+type Runtime = "node12" | "node16" | "node20" | "node24" | "other" | "retired";
+
+interface ActionVersions {
+  /** The newest major version. */
+  current: number;
+  /** What each major runs on, from runs.using in action.yml at the major tag, or "retired" where it no longer works. */
+  majors: Record<number, Runtime>;
+  /** Exact releases in a working major that stopped working: [major, minor, patch] of the first one that still works. */
+  minWorking?: Record<number, [number, number, number]>;
+}
+
+const NODE_12_16_20_24 = (v12: number[], v16: number[], v20: number[], v24: number[]): Record<number, Runtime> => ({
+  ...Object.fromEntries(v12.map((v) => [v, "node12"])),
+  ...Object.fromEntries(v16.map((v) => [v, "node16"])),
+  ...Object.fromEntries(v20.map((v) => [v, "node20"])),
+  ...Object.fromEntries(v24.map((v) => [v, "node24"])),
+});
+
+/**
+ * Widely used actions: the latest major from each repository's latest GitHub release, and the runtime each major
+ * declares in its action.yml. Checked 2026-12-09. Artifact v1-v3 stopped working on 2025-01-30, cache v1-v2 (and
+ * releases before v3.4.0 / v4.2.0) on 2025-03-01; Node 20 left GitHub-hosted runners on 2026-09-23.
+ */
+export const ACTION_VERSIONS: Record<string, ActionVersions> = {
+  "actions/checkout": { current: 7, majors: { 1: "other", ...NODE_12_16_20_24([2], [3], [4], [5, 6, 7]) } },
+  "actions/setup-node": { current: 7, majors: NODE_12_16_20_24([1, 2], [3], [4], [5, 6, 7]) },
+  "actions/setup-python": { current: 7, majors: NODE_12_16_20_24([1, 2], [3, 4], [5], [6, 7]) },
+  "actions/setup-go": { current: 7, majors: NODE_12_16_20_24([1, 2], [3, 4], [5], [6, 7]) },
+  "actions/setup-java": { current: 6, majors: NODE_12_16_20_24([1, 2], [3], [4], [5, 6]) },
+  "actions/cache": {
+    current: 6,
+    majors: { 1: "retired", 2: "retired", ...NODE_12_16_20_24([], [3], [4], [5, 6]) },
+    minWorking: { 3: [3, 4, 0], 4: [4, 2, 0] },
+  },
+  "actions/upload-artifact": { current: 7, majors: { 1: "retired", 2: "retired", 3: "retired", ...NODE_12_16_20_24([], [], [4, 5], [6, 7]) } },
+  "actions/download-artifact": { current: 8, majors: { 1: "retired", 2: "retired", 3: "retired", ...NODE_12_16_20_24([], [], [4, 5, 6], [7, 8]) } },
+  "aws-actions/configure-aws-credentials": { current: 6, majors: NODE_12_16_20_24([1], [2, 3], [4, 5], [6]) },
+  "docker/build-push-action": { current: 7, majors: { 1: "other", ...NODE_12_16_20_24([2], [3, 4], [5, 6], [7]) } },
+  "docker/login-action": { current: 4, majors: NODE_12_16_20_24([1], [2], [3], [4]) },
+  "docker/setup-buildx-action": { current: 4, majors: NODE_12_16_20_24([1], [2], [3], [4]) },
+  "docker/setup-qemu-action": { current: 4, majors: NODE_12_16_20_24([1], [2], [3], [4]) },
+  "docker/metadata-action": { current: 6, majors: NODE_12_16_20_24([1, 2, 3], [4], [5], [6]) },
+  "github/codeql-action": { current: 4, majors: NODE_12_16_20_24([1], [2], [3], [4]) },
+};
+
+/** A finding for an action version that no longer works, runs on a retired Node version, or is behind the current major. */
+function outdatedAction(name: string, version: string, line: number): Finding | undefined {
+  // github/codeql-action/init and similar: the versions belong to the repository
+  const repo = name.split("/").slice(0, 2).join("/").toLowerCase();
+  const info = ACTION_VERSIONS[repo];
+  const m = version.match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/);
+  if (!info || !m) return undefined;
+  const [major, minor, patch] = [Number(m[1]), m[2] === undefined ? undefined : Number(m[2]), m[3] === undefined ? undefined : Number(m[3])];
+  const runtime = info.majors[major];
+  if (!runtime) return undefined; // a major newer than the table knows about
+  const latest = `${name}@v${info.current}`;
+  const snippet = `uses: ${latest}`;
+  const min = info.minWorking?.[major];
+  const tooOld =
+    min && minor !== undefined && (minor < min[1] || (minor === min[1] && patch !== undefined && patch < min[2]));
+  if (runtime === "retired" || tooOld)
+    return {
+      id: "outdated-action",
+      severity: "high",
+      line,
+      title: `${name}@${version} no longer works`,
+      detail: `GitHub retired ${tooOld ? `releases of ${repo} before v${min.join(".")}` : `${repo} v${major}`}, so this step fails on github.com.`,
+      fix: repo.endsWith("-artifact")
+        ? `Move to v${info.current}. Since v4 artifacts are immutable, so jobs can no longer upload to the same artifact name: give each one its own.`
+        : `Move to v${info.current}.`,
+      snippet,
+    };
+  if (runtime === "node12" || runtime === "node16" || runtime === "node20")
+    return {
+      id: "outdated-action",
+      severity: "medium",
+      line,
+      title: `${name}@${version} is built for ${runtime.replace("node", "Node ")}`,
+      detail: `GitHub-hosted runners no longer ship ${runtime.replace("node", "Node ")} and run JavaScript actions on Node 24, a runtime this version was not built or tested for. Newer majors also get the fixes this one does not.`,
+      fix: `Move to v${info.current} and read the release notes for breaking changes between v${major} and v${info.current}.`,
+      snippet,
+    };
+  if (major < info.current)
+    return {
+      id: "outdated-action",
+      severity: "low",
+      line,
+      title: `${name}@${version} is behind the current v${info.current}`,
+      detail: "It still runs, but fixes and new features land in the newest major only.",
+      fix: `Move to v${info.current} when you next touch this workflow. Dependabot can open these updates for you.`,
+      snippet,
+    };
+  return undefined;
+}
+
+/** Workflow commands that GitHub replaced with environment files. */
+const OLD_COMMANDS: Record<string, { file: string; disabled: boolean; example: (name: string, value: string) => string }> = {
+  "set-output": { file: "GITHUB_OUTPUT", disabled: false, example: (n, v) => `echo "${n}=${v}" >> "$GITHUB_OUTPUT"` },
+  "save-state": { file: "GITHUB_STATE", disabled: false, example: (n, v) => `echo "${n}=${v}" >> "$GITHUB_STATE"` },
+  "set-env": { file: "GITHUB_ENV", disabled: true, example: (n, v) => `echo "${n}=${v}" >> "$GITHUB_ENV"` },
+  "add-path": { file: "GITHUB_PATH", disabled: true, example: (_n, v) => `echo "${v}" >> "$GITHUB_PATH"` },
+};
+
 /** Event fields that whoever opens the issue, PR, comment or commit can set to any text. */
 const UNTRUSTED_RE =
   /github\.head_ref|github\.event\.[\w.*\[\]'"-]*?(?:\.title|\.body|\.message|head\.ref|head\.label|head_branch|head\.repo\.default_branch|page_name|author\.name|author\.email|committer\.name|committer\.email)\b/;
@@ -168,6 +271,8 @@ export function checkWorkflow(text: string): { error: string } | CheckResult {
     const name = ref.slice(0, at);
     const version = ref.slice(at + 1);
     if (SHA_RE.test(version)) continue;
+    const outdated = outdatedAction(name, version, l.n);
+    if (outdated) add(outdated);
     const firstParty = /^(actions|github)\//i.test(name);
     add({
       id: "unpinned",
@@ -238,6 +343,30 @@ export function checkWorkflow(text: string): { error: string } | CheckResult {
     }
   }
   if (!findings.some((f) => f.id === "injection")) passed.push("No untrusted event data pasted into run scripts");
+
+  // 3b. Workflow commands replaced by environment files.
+  for (const block of scriptBlocks(lines)) {
+    if (block.key !== "run") continue;
+    for (const l of block.lines) {
+      for (const m of l.text.matchAll(/::(set-output|save-state|set-env|add-path)\b(?:\s+name=([^:\s]+))?(?:::(\S*))?/g)) {
+        const command = OLD_COMMANDS[m[1]];
+        const name = m[2] ?? (m[1] === "set-env" ? "NAME" : "name");
+        const value = (m[3] ?? "").replace(/["']+$/, "") || "value";
+        add({
+          id: "old-command",
+          severity: command.disabled ? "high" : "medium",
+          line: l.n,
+          title: `::${m[1]} is ${command.disabled ? "disabled" : "deprecated"}`,
+          detail: command.disabled
+            ? "GitHub disabled this command in November 2020 because any log line could use it to change the job's environment. The runner rejects it, so the step fails."
+            : "GitHub deprecated it in October 2022 because any log line could set it. It still works for now, with a warning on every run, and GitHub has said it will be removed.",
+          fix: `Append to the file in $${command.file} instead.`,
+          snippet: `run: ${command.example(name, value)}`,
+        });
+      }
+    }
+  }
+  if (!findings.some((f) => f.id === "old-command")) passed.push("No deprecated workflow commands");
 
   // 4. pull_request_target with a checkout of the PR's code ("pwn request").
   const onLine = lines.find((l) => l.indent === 0 && /^(["']?)(on|true)\1\s*:/.test(l.text));

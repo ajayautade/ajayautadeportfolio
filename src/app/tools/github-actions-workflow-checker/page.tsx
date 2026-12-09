@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "GitHub Actions Workflow Checker: Security and Reliability";
 const description =
-  "Free GitHub Actions workflow checker: paste a workflow file to find unpinned actions, missing permissions, script injection from event data, long-lived cloud keys and jobs with no timeout, with the fix for each.";
+  "Free GitHub Actions workflow checker: paste a workflow file to find unpinned actions, missing permissions, script injection from event data, long-lived cloud keys, jobs with no timeout, outdated action versions and deprecated workflow commands, with the fix for each.";
 const path = "/tools/github-actions-workflow-checker";
 
 export const metadata: Metadata = {
@@ -62,6 +62,20 @@ export default function WorkflowCheckerPage() {
               credentials and there is no key to rotate or leak. The{" "}
               <Link href="/tools/github-oidc-trust-policy">OIDC trust policy generator</Link> writes the IAM side, and{" "}
               <Link href="/blog/github-actions-aws-oidc-terraform">my OIDC article</Link> sets it up with Terraform.
+            </>
+          ),
+        },
+        {
+          title: "Outdated actions and commands",
+          body: (
+            <>
+              For common actions such as <code>actions/checkout</code>, <code>actions/cache</code>, the artifact actions,{" "}
+              <code>aws-actions/configure-aws-credentials</code>, the Docker actions and CodeQL, a version that no longer
+              works (artifact v1 to v3, cache v1 and v2) is high, one built for Node 12, 16 or 20 is medium, and an older
+              major is low. Versions were last checked on 9 December 2026; SHA pins are skipped.{" "}
+              <code>::set-output</code> and <code>::save-state</code> still work but are deprecated;{" "}
+              <code>::set-env</code> and <code>::add-path</code> fail. Write to <code>$GITHUB_OUTPUT</code>,{" "}
+              <code>$GITHUB_STATE</code>, <code>$GITHUB_ENV</code> or <code>$GITHUB_PATH</code> instead.
             </>
           ),
         },
