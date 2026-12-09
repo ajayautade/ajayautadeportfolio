@@ -51,6 +51,68 @@ describe("parseDockerfile", () => {
   });
 });
 
+describe("heredocs", () => {
+  // Regression tests, fixed 2026-12-09. Was: heredoc bodies were read line by line as instructions, so `user root` inside a
+  // COPY <<EOF file became a USER instruction, `env PASSWORD = x` a secret and `add ...` an ADD, while the RUN itself had no script.
+  it("keeps a RUN heredoc body inside the RUN", () => {
+    const text = lines("FROM debian:12-slim", "RUN <<EOF", "set -eux", "", "# comment in the script", "apt-get update", "EOF", "USER app");
+    expect(parseDockerfile(text)).toEqual([
+      { line: 1, op: "FROM", args: "debian:12-slim" },
+      { line: 2, op: "RUN", args: "<<EOF\nset -eux\n\n# comment in the script\napt-get update" },
+      { line: 8, op: "USER", args: "app" },
+    ]);
+  });
+
+  it("handles <<-, quoted delimiters, a command after the opener and several heredocs in one instruction", () => {
+    const text = lines(
+      "FROM alpine:3.20",
+      "RUN <<-EOT bash",
+      "\techo one",
+      "\tEOT",
+      "COPY <<'EOF' /app/a.ini <<\"END\" /app/b.ini",
+      "user root",
+      "EOF",
+      "add here",
+      "END",
+      "CMD [\"x\"]",
+    );
+    expect(parseDockerfile(text)).toEqual([
+      { line: 1, op: "FROM", args: "alpine:3.20" },
+      { line: 2, op: "RUN", args: "<<-EOT bash\necho one" },
+      { line: 5, op: "COPY", args: "<<'EOF' /app/a.ini <<\"END\" /app/b.ini\nuser root\nadd here" },
+      { line: 10, op: "CMD", args: '["x"]' },
+    ]);
+  });
+
+  it("runs the RUN checks on the heredoc script and nothing from a COPY heredoc becomes an instruction", () => {
+    const text = lines(
+      "# syntax=docker/dockerfile:1",
+      "FROM python:3.12-slim",
+      "WORKDIR /app",
+      "RUN <<EOF",
+      "apt-get update",
+      "apt-get install curl",
+      "EOF",
+      "COPY <<EOF /app/config.ini",
+      "user root",
+      "env PASSWORD = x",
+      "add stuff here",
+      "EOF",
+      "USER app",
+      'CMD ["python", "main.py"]',
+    );
+    const r = check(text);
+    expect(r.instructions.map((i) => i.op)).toEqual(["FROM", "WORKDIR", "RUN", "COPY", "USER", "CMD"]);
+    expect(ids(r.findings).sort()).toEqual(["apt-lists", "apt-recommends", "apt-yes"]);
+    expect(found(text, "apt-yes")).toEqual([4]);
+  });
+
+  it("does not treat << in other instructions or a here-string as a heredoc", () => {
+    const text = lines("FROM alpine:3.20", 'LABEL note="a <<b"', "RUN cat <<< hi", "USER app");
+    expect(parseDockerfile(text).map((i) => i.op)).toEqual(["FROM", "LABEL", "RUN", "USER"]);
+  });
+});
+
 describe("checkDockerfile input errors", () => {
   it("asks for a Dockerfile when empty", () => {
     expect(checkDockerfile("  \n ")).toEqual({ error: "Paste a Dockerfile." });
@@ -153,6 +215,19 @@ describe("RUN checks", () => {
     expect(found(text, "apt-yes")).toEqual([]);
   });
 
+  // Regression test, fixed 2026-12-09. Was: a RUN --mount=type=cache over the apt lists or the pip and apk caches keeps them out of
+  // the layer, but the checker still reported "apt lists are left in the layer", "pip install keeps its cache" and "apk add without --no-cache".
+  it("accepts cache mounts in place of deleting the cache", () => {
+    const text = withLines(
+      "RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \\",
+      "    apt-get update && apt-get install -y --no-install-recommends curl",
+      "RUN --mount=type=cache,target=/root/.cache/pip pip install flask",
+      "RUN --mount=type=cache,target=/var/cache/apk apk add curl",
+    );
+    expect(ids(check(text).findings)).toEqual(["single-stage"]);
+    expect(found(withLines("RUN --mount=type=cache,target=/root/.npm npm ci", "RUN pip install flask"), "pip-cache")).toEqual([4]);
+  });
+
   it("flags apt-get update in its own RUN and apt instead of apt-get", () => {
     const text = withLines("RUN apt-get update", "RUN apt install -y curl");
     expect(found(text, "apt-update-alone")).toEqual([3]);
@@ -201,6 +276,30 @@ describe("ADD, secrets and copy order", () => {
   it("flags secrets in ENV and ARG values", () => {
     const text = withLines("ENV API_KEY=abc123", "ARG GITHUB_TOKEN=ghp_x", "ENV NODE_ENV=production", "ARG NPM_TOKEN");
     expect(found(text, "secret")).toEqual([3, 4]);
+  });
+
+  // Regression test, fixed 2026-12-09. Was: any name containing TOKEN, SECRET or PASSWORD was a secret, so TOKEN_URL,
+  // GITHUB_TOKEN_PATH and PASSWORD_FILE (which point at a secret, not hold one) were reported as high-severity secrets.
+  it("does not flag names that describe where a secret is, only names that hold one", () => {
+    const text = withLines(
+      "ARG TOKEN_URL=https://auth.example.com/token",
+      "ENV GITHUB_TOKEN_PATH=/run/secrets/gh SECRET_NAME=db TOKEN_TTL=60",
+      "ENV DB_PASSWORD_FILE=/run/secrets/db",
+      "ENV AWS_ACCESS_KEY_ID=AKIA0000",
+    );
+    expect(found(text, "secret")).toEqual([]);
+  });
+
+  it("still flags real secrets, in any position, legacy form or camel case", () => {
+    const text = withLines(
+      "ENV NODE_ENV=production DB_PASSWORD=hunter2",
+      "ENV AWS_SECRET_ACCESS_KEY wJalr",
+      "ARG npmToken=abc",
+      "ENV SECRET_KEY_BASE=abc DB_PASS=x",
+      "ARG NPM_TOKEN",
+      'ENV API_KEY=""',
+    );
+    expect(found(text, "secret")).toEqual([3, 4, 5, 6]);
   });
 
   it("flags COPY . . before a dependency install, and COPY . . itself", () => {
