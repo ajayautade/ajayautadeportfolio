@@ -56,6 +56,18 @@ export default function ManifestCheckerPage() {
           ),
         },
         {
+          title: "Selectors and secrets",
+          body: (
+            <>
+              A Deployment, StatefulSet, DaemonSet or ReplicaSet whose <code>selector</code> asks for labels the pod
+              template does not have is rejected by the API server, so it is flagged as high. An env var counts as a
+              secret when its name holds one, such as <code>DB_PASSWORD</code> or <code>STRIPE_API_KEY</code>, not when
+              it describes one, such as <code>TOKEN_TTL</code> or <code>TLS_KEY_PATH</code>. Empty values and
+              placeholders like <code>&lt;your-token&gt;</code> are not flagged.
+            </>
+          ),
+        },
+        {
           title: "What this tool does not cover",
           body: (
             <>

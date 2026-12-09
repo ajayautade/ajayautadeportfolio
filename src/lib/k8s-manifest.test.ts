@@ -413,6 +413,115 @@ describe("checkManifest: secrets in env", () => {
     );
     expect(byId(r, "plain-secret")).toEqual([]);
   });
+
+  it("does not flag settings about a secret: TTLs, URLs, paths, files, IDs and names", () => {
+    const r = env(
+      "            - name: TOKEN_TTL",
+      "              value: '3600'",
+      "            - name: TOKEN_URL",
+      "              value: https://auth.example.com/token",
+      "            - name: TLS_KEY_PATH",
+      "              value: /etc/tls/tls.key",
+      "            - name: DB_PASSWORD_FILE",
+      "              value: /run/secrets/db",
+      "            - name: AWS_ACCESS_KEY_ID",
+      "              value: AKIAEXAMPLE",
+      "            - name: OAUTH_TOKEN_ENDPOINT",
+      "              value: https://auth.example.com/oauth/token",
+      "            - name: SECRET_NAME",
+      "              value: web-secrets",
+      "            - name: VAULT_TOKEN_HOST",
+      "              value: vault",
+    );
+    expect(byId(r, "plain-secret")).toEqual([]);
+  });
+
+  it("does not flag obvious placeholders and references", () => {
+    const r = env(
+      "            - name: API_TOKEN",
+      "              value: <your-token>",
+      "            - name: DB_PASSWORD",
+      "              value: ${DB_PASSWORD}",
+      "            - name: CLIENT_SECRET",
+      "              value: REPLACE_ME",
+    );
+    expect(byId(r, "plain-secret")).toEqual([]);
+  });
+
+  it("still flags real secrets, including names ending in KEY or PASS", () => {
+    const r = env(
+      "            - name: STRIPE_API_KEY",
+      "              value: sk_live_abc",
+      "            - name: JWT_PRIVATE_KEY",
+      "              value: abc",
+      "            - name: DB_PASS",
+      "              value: hunter2",
+      "            - name: SECRET_KEY_BASE",
+      "              value: abc123",
+      "            - name: AWS_SECRET_ACCESS_KEY",
+      "              value: changeme",
+    );
+    expect(byId(r, "plain-secret").map((f) => f.title.split(" ")[0])).toEqual(["STRIPE_API_KEY", "JWT_PRIVATE_KEY", "DB_PASS", "SECRET_KEY_BASE", "AWS_SECRET_ACCESS_KEY"]);
+  });
+});
+
+describe("checkManifest: selectors", () => {
+  const deploy = (kind: string, selector: string[], labels: string[]) =>
+    yaml(
+      "apiVersion: apps/v1",
+      `kind: ${kind}`,
+      "metadata:",
+      "  name: web",
+      "spec:",
+      "  selector:", // 6
+      ...selector.map((l) => `    ${l}`),
+      "  template:",
+      "    metadata:",
+      "      labels:",
+      ...labels.map((l) => `        ${l}`),
+      "    spec:",
+      "      containers:",
+      ...SAFE_CONTAINER.map((l, i) => (i === 0 ? `        - name: c\n          ${l}` : `          ${l}`)),
+    );
+
+  it("flags matchLabels that the pod template labels do not match, at the selector", () => {
+    for (const kind of ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"]) {
+      const r = ok(deploy(kind, ["matchLabels:", "  app: web", "  tier: front"], ["app: web-app", "tier: front"]));
+      const f = byId(r, "selector-mismatch");
+      expect(f.map((x) => [x.severity, x.line, x.resource]), kind).toEqual([["high", 6, `${kind}/web`]]);
+      expect(f[0].detail).toMatch(/app: web/);
+    }
+  });
+
+  it("flags a selector label missing from the template", () => {
+    const r = ok(deploy("Deployment", ["matchLabels: {app: web, version: v1}"], ["app: web"]));
+    expect(byId(r, "selector-mismatch")).toHaveLength(1);
+  });
+
+  it("accepts a selector that is a subset of the template labels", () => {
+    const r = ok(deploy("Deployment", ["matchLabels:", "  app: web"], ["app: web", "version: v1"]));
+    expect(byId(r, "selector-mismatch")).toEqual([]);
+  });
+
+  it("reads matchExpressions", () => {
+    const good = ok(
+      deploy(
+        "Deployment",
+        ["matchExpressions:", "  - {key: app, operator: In, values: [web, api]}", "  - {key: canary, operator: DoesNotExist}", "  - {key: tier, operator: Exists}"],
+        ["app: web", "tier: front"],
+      ),
+    );
+    expect(byId(good, "selector-mismatch")).toEqual([]);
+    const bad = ok(deploy("Deployment", ["matchExpressions:", "  - key: app", "    operator: NotIn", "    values: [web]"], ["app: web"]));
+    expect(byId(bad, "selector-mismatch")).toHaveLength(1);
+  });
+
+  it("skips templated values and unknown operators", () => {
+    const r = ok(
+      deploy("Deployment", ["matchLabels:", "  app: '{{ .Values.name }}'", "matchExpressions:", "  - {key: app, operator: Weird}"], ["app: web"]),
+    );
+    expect(byId(r, "selector-mismatch")).toEqual([]);
+  });
 });
 
 describe("checkManifest: multiple documents and kinds", () => {

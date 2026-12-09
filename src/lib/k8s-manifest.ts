@@ -1,8 +1,9 @@
 /**
  * A small static checker for Kubernetes manifests. It reads the YAML text with a minimal
- * indentation-aware reader (block maps, block sequences, flow collections, block scalars) and
- * flags common problems in workload pod specs. It does not render Helm templates, apply
- * Kustomize overlays, or know about LimitRanges and admission policies in the cluster.
+ * indentation-aware reader (block maps, block sequences, flow collections, block scalars, anchors,
+ * aliases and merge keys) and flags common problems in workloads and their pod specs. It does not
+ * render Helm templates, apply Kustomize overlays, or know about LimitRanges and admission
+ * policies in the cluster.
  */
 
 export type Severity = "high" | "medium" | "low";
@@ -93,14 +94,48 @@ function unquote(s: string): string {
   return s;
 }
 
-/** Drops a leading anchor (&name) and tag (!!str), which the checks do not need. */
-function stripProps(s: string): string {
+/** Splits off a leading anchor (&name) and tag (!!str). The tag is dropped; the anchor is returned. */
+function readProps(s: string): { rest: string; anchor?: string } {
   let out = s;
+  let anchor: string | undefined;
   for (;;) {
-    const m = out.match(/^(?:&[^\s]+|!\S*)(?:\s+|$)/);
-    if (!m) return out;
+    const m = out.match(/^(?:&([^\s]+)|!\S*)(?:\s+|$)/);
+    if (!m) return { rest: out, anchor };
+    if (m[1]) anchor = m[1];
     out = out.slice(m[0].length);
   }
+}
+
+const ALIAS_RE = /^\*([^\s,[\]{}]+)$/;
+
+/**
+ * Applies merge keys (`<<: *base`, `<<: [*a, *b]`): the merged maps' entries are added where
+ * the `<<` key stands, earlier maps win over later ones, and keys written in the map itself win
+ * over everything merged, wherever they are written.
+ */
+function applyMerges(map: YMap): YMap {
+  if (!map.entries.some((e) => e.key === "<<")) return map;
+  const local = new Set(map.entries.filter((e) => e.key !== "<<").map((e) => e.key));
+  const added = new Set<string>();
+  const entries: YEntry[] = [];
+  for (const e of map.entries) {
+    if (e.key !== "<<") {
+      entries.push(e);
+      continue;
+    }
+    const sources = e.value.kind === "seq" ? e.value.items : [e.value];
+    if (!sources.every((s) => s.kind === "map")) {
+      entries.push(e); // not a merge we can apply: keep it as an ordinary key
+      continue;
+    }
+    for (const src of sources as YMap[])
+      for (const m of src.entries)
+        if (!local.has(m.key) && !added.has(m.key)) {
+          added.add(m.key);
+          entries.push(m);
+        }
+  }
+  return { ...map, entries };
 }
 
 const KEY_RE = /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|([^\s#'"\-[{][^:]*?|-[^\s:][^:]*?))\s*:(?:\s+(.*))?$/;
@@ -110,7 +145,7 @@ function isSeqLine(text: string) {
 }
 
 /** Flow collections: [a, b] and {k: v}. Returns a scalar holding the raw text if it does not parse. */
-function parseFlow(src: string, line: number): YNode {
+function parseFlow(src: string, line: number, alias: (name: string) => YNode | undefined = () => undefined): YNode {
   let i = 0;
   const ws = () => {
     while (i < src.length && /\s/.test(src[i])) i++;
@@ -170,9 +205,12 @@ function parseFlow(src: string, line: number): YNode {
         if (src[i] === ",") i++;
         else if (src[i] !== "}") throw new Error("bad map");
       }
-      return { kind: "map", line, entries };
+      return applyMerges({ kind: "map", line, entries });
     }
+    const quoted = src[i] === '"' || src[i] === "'";
     const s = scalarUntil(",]}");
+    const ref = quoted ? null : s.match(ALIAS_RE);
+    if (ref) return alias(ref[1]) ?? { kind: "scalar", line, value: null };
     return { kind: "scalar", line, value: s === "" || s === "~" || s === "null" ? null : s };
   };
   try {
@@ -243,9 +281,21 @@ class Reader {
     return { kind: "scalar", line, value: indicator.startsWith(">") ? text.join(" ") : text.join("\n") };
   }
 
+  /** Anchored nodes of this document, for aliases (*name) and merge keys. */
+  private anchors = new Map<string, YNode>();
+  private alias = (name: string) => this.anchors.get(name);
+
   private inlineValue(rest: string, indent: number, line: number): YNode {
-    const v = stripProps(rest);
+    const { rest: v, anchor } = readProps(rest);
+    const node = this.inlineNode(v, indent, line);
+    if (anchor) this.anchors.set(anchor, node);
+    return node;
+  }
+
+  private inlineNode(v: string, indent: number, line: number): YNode {
     if (v === "") return this.nested(indent, line);
+    const ref = v.match(ALIAS_RE);
+    if (ref) return this.alias(ref[1]) ?? { kind: "scalar", line, value: null };
     if (/^[|>][-+0-9]*$/.test(v)) return this.blockScalar(indent, v, line);
     if (v.startsWith("[") || v.startsWith("{")) {
       let src = v;
@@ -255,7 +305,7 @@ class Reader {
         src += " " + l.text;
         this.pos++;
       }
-      return parseFlow(src, line);
+      return parseFlow(src, line, this.alias);
     }
     const full = this.continuation(indent, v);
     return { kind: "scalar", line, value: full === "~" || full === "null" ? null : unquote(full) };
@@ -292,16 +342,19 @@ class Reader {
       const value = this.inlineValue(m[4] ?? "", indent, l.n);
       map.entries.push({ key, line: l.n, value });
     }
-    return map;
+    return applyMerges(map);
   }
 
   private parseSeq(indent: number): YSeq {
     const seq: YSeq = { kind: "seq", line: this.peek()!.n, items: [] };
     for (let l = this.peek(); l && l.indent === indent && isSeqLine(l.text); l = this.peek()) {
       const rest = l.text === "-" ? "" : l.text.slice(1).trimStart();
-      if (stripProps(rest) === "") {
+      const props = readProps(rest);
+      if (props.rest === "") {
         this.pos++;
-        seq.items.push(this.nested(indent, l.n));
+        const node = this.nested(indent, l.n);
+        if (props.anchor) this.anchors.set(props.anchor, node);
+        seq.items.push(node);
         continue;
       }
       // Re-read the rest of the line as if it started at its own column.
@@ -380,7 +433,67 @@ function lineOf(n: YNode | undefined, fallback: number): number {
 const WORKLOADS = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob", "Pod"] as const;
 const BATCH = new Set(["Job", "CronJob"]);
 
-const SECRET_NAME_RE = /(^|[_.-])(PASSWORD|PASSWD|PASS|PWD|SECRET|TOKEN|KEY|APIKEY|ACCESSKEY|CREDENTIALS?)([_.-]|$)/i;
+/** Words that make a variable a secret wherever they appear: DB_PASSWORD, SECRET_KEY_BASE. */
+const SECRET_WORDS = new Set(["PASSWORD", "PASSWD", "PWD", "PASSPHRASE", "SECRET", "TOKEN", "APIKEY", "ACCESSKEY", "CREDENTIAL", "CREDENTIALS"]);
+/** Words that are secrets only as the last word: STRIPE_KEY, DB_PASS (but not KEY_ID or PASS_THROUGH). */
+const SECRET_LAST_WORDS = new Set(["KEY", "PASS"]);
+/** A last word that makes the variable a setting about a secret, not the secret: TOKEN_TTL, TLS_KEY_PATH. */
+const NOT_SECRET_LAST_WORDS = new Set([
+  "TTL", "URL", "URI", "PATH", "FILE", "DIR", "ENDPOINT", "HOST", "HOSTNAME", "PORT", "NAME", "ID", "USER", "USERNAME",
+  "TYPE", "EXPIRY", "EXPIRES", "EXPIRATION", "LIFETIME", "TIMEOUT", "AGE", "LENGTH", "SIZE", "HEADER", "ENABLED",
+  "DISABLED", "REF", "ARN", "REGION", "ALGORITHM", "FORMAT", "MODE", "VERSION", "COUNT", "LIMIT", "PREFIX", "ISSUER",
+  "AUDIENCE", "SCOPE", "SCOPES", "SECONDS", "MINUTES", "HOURS", "DAYS",
+]);
+
+/** Whether an env var name holds a secret itself, rather than a setting about one. */
+export function isSecretName(name: string): boolean {
+  const words = name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const last = words[words.length - 1];
+  if (!last || NOT_SECRET_LAST_WORDS.has(last)) return false;
+  if (words.some((w) => SECRET_WORDS.has(w))) return true;
+  return SECRET_LAST_WORDS.has(last) && words[words.length - 2] !== "PUBLIC";
+}
+
+/** Values that are not a real secret: a placeholder to fill in, or a reference something else resolves. */
+const PLACEHOLDER_RE = /^(?:\$\(.*\)|\$\{.*\}|<[^<>]*>|\{\{.*\}\}|x+|\*+|\.\.\.|todo|tbd|replace[-_ ]?me|your[-_ ].*|placeholder)$/i;
+
+const SELECTOR_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"]);
+
+/**
+ * The first selector requirement the pod template labels fail, as text (`app: web`), or undefined
+ * when they all match. Templated values and operators it does not know are skipped, not guessed.
+ */
+function selectorMismatch(selector: YNode, labelsNode: YNode | undefined): string | undefined {
+  const labels = new Map<string, string>();
+  if (labelsNode?.kind === "map") for (const e of labelsNode.entries) labels.set(e.key, str(e.value) ?? "");
+  const templated = (s: string | undefined) => s !== undefined && s.includes("{{");
+  if ([...labels.values()].some(templated)) return undefined;
+
+  const matchLabels = get(selector, "matchLabels");
+  if (matchLabels?.kind === "map")
+    for (const e of matchLabels.entries) {
+      const want = str(e.value) ?? "";
+      if (templated(want) || templated(e.key)) continue;
+      if (labels.get(e.key) !== want) return `${e.key}: ${want}`;
+    }
+
+  for (const expr of items(get(selector, "matchExpressions"))) {
+    const key = str(get(expr, "key"));
+    const op = str(get(expr, "operator"));
+    const values = items(get(expr, "values")).map((v) => str(v) ?? "");
+    if (!key || templated(key) || values.some(templated)) continue;
+    const has = labels.has(key);
+    const value = labels.get(key);
+    const ok =
+      op === "In" ? has && values.includes(value!) :
+      op === "NotIn" ? !has || !values.includes(value!) :
+      op === "Exists" ? has :
+      op === "DoesNotExist" ? !has :
+      true;
+    if (!ok) return `${key} ${op}${values.length ? ` (${values.join(", ")})` : ""}`;
+  }
+  return undefined;
+}
 
 function podSpecOf(kind: string, obj: YNode): YNode | undefined {
   if (kind === "Pod") return get(obj, "spec");
@@ -414,6 +527,21 @@ function checkWorkload(kind: string, name: string, obj: YNode, add: (f: Finding)
         title: "Only one replica",
         detail: "When the node drains or the pod is rescheduled there is nothing left to serve traffic. Run two or more, with a PodDisruptionBudget, if the service must stay up.",
         fix: "spec:\n  replicas: 2",
+      });
+  }
+
+  if (SELECTOR_KINDS.has(kind)) {
+    const selector = entry(get(obj, "spec"), "selector");
+    const mismatch = selector ? selectorMismatch(selector.value, get(obj, "spec", "template", "metadata", "labels")) : undefined;
+    if (selector && mismatch)
+      add({
+        id: "selector-mismatch",
+        severity: "high",
+        line: selector.line,
+        resource,
+        title: "Selector does not match the pod template labels",
+        detail: `The selector requires ${mismatch}, which spec.template.metadata.labels does not have. The API server rejects the object with "selector does not match template labels". Make the template labels include every label the selector asks for.`,
+        fix: "spec:\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web",
       });
   }
 
@@ -601,8 +729,8 @@ function checkWorkload(kind: string, name: string, obj: YNode, add: (f: Finding)
       const envName = str(get(env, "name"));
       const valueEntry = entry(env, "value");
       const value = str(valueEntry?.value);
-      if (!envName || !valueEntry || value === undefined || value === "" || value.startsWith("$(")) continue;
-      if (!SECRET_NAME_RE.test(envName)) continue;
+      if (!envName || !valueEntry || value === undefined || value.trim() === "" || PLACEHOLDER_RE.test(value.trim())) continue;
+      if (!isSecretName(envName)) continue;
       add({
         id: "plain-secret",
         severity: "high",

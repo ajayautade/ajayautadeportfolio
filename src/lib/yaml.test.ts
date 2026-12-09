@@ -91,3 +91,69 @@ describe("yaml: toPlain", () => {
     expect(parsePlainDocuments("a:\n\tb: 1\n")).toHaveProperty("error");
   });
 });
+
+describe("yaml: anchors, aliases and merge keys", () => {
+  const plain = (text: string) => {
+    const r = parsePlainDocuments(text);
+    if ("error" in r) throw new Error(r.error);
+    return r.docs[0];
+  };
+
+  it("resolves aliases to anchored maps, sequences and scalars", () => {
+    const doc = plain(
+      [
+        "base: &base",
+        "  image: app:1.0",
+        "  ports: &ports",
+        "    - '80'",
+        "tag: &tag v2",
+        "copy: *base",
+        "more: *ports",
+        "version: *tag",
+        "list:",
+        "  - *tag",
+        "  - &item",
+        "    a: 1",
+        "  - *item",
+        "flow: [*tag, x]",
+      ].join("\n"),
+    );
+    expect(doc).toEqual({
+      base: { image: "app:1.0", ports: ["80"] },
+      tag: "v2",
+      copy: { image: "app:1.0", ports: ["80"] },
+      more: ["80"],
+      version: "v2",
+      list: ["v2", { a: "1" }, { a: "1" }],
+      flow: ["v2", "x"],
+    });
+  });
+
+  it("merges << maps, with local keys winning wherever they are written", () => {
+    const doc = plain(
+      [
+        "x-common: &common",
+        "  restart: always",
+        "  image: app:1.0",
+        "  environment:",
+        "    A: '1'",
+        "web:",
+        "  image: web:2.0",
+        "  <<: *common",
+        "  ports: ['80']",
+      ].join("\n"),
+    );
+    expect(doc).toMatchObject({ web: { image: "web:2.0", restart: "always", environment: { A: "1" }, ports: ["80"] } });
+  });
+
+  it("merges a list of maps, the earlier one winning", () => {
+    const doc = plain(["a: &a", "  k: from-a", "b: &b", "  k: from-b", "  only-b: yes", "c:", "  <<: [*a, *b]", "  own: 1"].join("\n"));
+    expect(doc).toMatchObject({ c: { k: "from-a", "only-b": "yes", own: "1" } });
+    expect(Object.keys((doc as { c: object }).c)).not.toContain("<<");
+  });
+
+  it("merges a block list of aliases", () => {
+    const doc = plain(["a: &a", "  k: 1", "b: &b", "  j: 2", "c:", "  <<:", "    - *a", "    - *b"].join("\n"));
+    expect(doc).toMatchObject({ c: { k: "1", j: "2" } });
+  });
+});
