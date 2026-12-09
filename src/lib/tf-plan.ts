@@ -2,14 +2,19 @@
  * Reads the JSON plan representation from `terraform show -json plan.out` and sorts the resource
  * changes into create, update, replace, destroy and read, with destroys and replacements flagged.
  *
- * It only ever reads addresses, types, modes, actions, `action_reason` and `replace_paths`. It never
- * reads or returns attribute values (`before`, `after`, `after_unknown`, `*_sensitive`): plans can
- * hold passwords, keys and connection strings.
+ * It only ever reads addresses, types, modes, actions, `action_reason`, `replace_paths`, whether a
+ * change imports (`importing`, never its ID) and `resource_drift`. It never reads or returns attribute
+ * values (`before`, `after`, `after_unknown`, `*_sensitive`): plans can hold passwords, keys and
+ * connection strings.
  *
  * Format reference: https://developer.hashicorp.com/terraform/internals/json-format
  */
 
-export type ChangeKind = "create" | "update" | "replace" | "destroy" | "read" | "forget" | "other";
+/**
+ * "import" is an import with nothing else to change; an import that also updates is an "update" with `importing`.
+ * "move" is a moved block with nothing else to change; a move that also updates keeps its other kind.
+ */
+export type ChangeKind = "create" | "update" | "replace" | "destroy" | "read" | "forget" | "import" | "move" | "other";
 
 /** Order replacements run in. Terraform's default is destroy first; create_before_destroy flips it. */
 export type ReplaceOrder = "create-first" | "destroy-first";
@@ -35,6 +40,16 @@ export interface PlannedChange {
   deposed: boolean;
   /** Set when the resource was moved from another address. */
   previousAddress?: string;
+  /** True when the resource is imported by this plan (an import block). */
+  importing: boolean;
+}
+
+/** A resource Terraform found changed outside of Terraform since the last apply (`resource_drift`). */
+export interface DriftedResource {
+  address: string;
+  type: string;
+  /** "update" when changed, "destroy" when deleted outside of Terraform. */
+  kind: ChangeKind;
 }
 
 export interface OutputChange {
@@ -43,7 +58,8 @@ export interface OutputChange {
 }
 
 export interface PlanSummary {
-  counts: { create: number; update: number; replace: number; destroy: number; read: number; forget: number };
+  /** `import` counts every imported resource, including ones that are also updated. */
+  counts: { create: number; update: number; replace: number; destroy: number; read: number; forget: number; import: number; move: number };
   /** Destroys and replacements, high-risk ones first. */
   flagged: PlannedChange[];
   /** Everything else that does something, grouped by kind. */
@@ -51,8 +67,14 @@ export interface PlanSummary {
   updates: PlannedChange[];
   reads: PlannedChange[];
   forgets: PlannedChange[];
+  /** Imports with nothing else to change. */
+  imports: PlannedChange[];
+  /** Moved to a new address with nothing else to change. */
+  moves: PlannedChange[];
   others: PlannedChange[];
   outputs: OutputChange[];
+  /** Resources changed outside of Terraform. */
+  drift: DriftedResource[];
   /** The line Terraform itself prints, where a replacement counts as one add and one destroy. */
   terraformLine: string;
   /** Things worth knowing about the plan as a whole. */
@@ -206,13 +228,21 @@ export function explainPlan(text: string): PlanResult {
     doc = JSON.parse(text);
   } catch (err) {
     const raw = text.trimStart();
-    if (/^(Terraform|Plan:|No changes|[~+-] |#|\u001b)/.test(raw))
+    if (
+      /^(Terraform|Plan:|No changes|Note:|[~+-] |#|\u001b)/.test(raw) ||
+      /^\S+: (Preparing import|Refreshing state|Reading)\.\.\./.test(raw)
+    )
       return { error: "This looks like the text output of terraform plan. Run terraform show -json plan.out and paste that instead." };
     return { error: `This is not valid JSON: ${(err as Error).message}` };
   }
   if (!isObj(doc)) return { error: "A Terraform plan is a JSON object with format_version and resource_changes." };
 
-  const hasPlanKeys = "resource_changes" in doc || "planned_values" in doc || "output_changes" in doc || "prior_state" in doc;
+  const hasPlanKeys =
+    "resource_changes" in doc ||
+    "resource_drift" in doc ||
+    "planned_values" in doc ||
+    "output_changes" in doc ||
+    "prior_state" in doc;
   if (!hasPlanKeys) {
     if ("values" in doc || ("format_version" in doc && "terraform_version" in doc))
       return {
@@ -232,7 +262,12 @@ export function explainPlan(text: string): PlanResult {
   for (const [i, item] of (rawChanges ?? []).entries()) {
     if (!isObj(item) || !isObj(item.change)) return { error: `resource_changes[${i}] has no change object.` };
     const actions = Array.isArray(item.change.actions) ? item.change.actions.filter((a): a is string => typeof a === "string") : [];
-    const kindInfo = classify(actions);
+    // An import block sets change.importing; with no other change its actions are ["no-op"].
+    const importing = isObj(item.change.importing);
+    // A moved block with no other change is also ["no-op"], with previous_address set.
+    const kindInfo =
+      classify(actions) ??
+      (importing ? { kind: "import" as const } : str(item.previous_address) ? { kind: "move" as const } : null);
     if (!kindInfo) continue;
 
     const type = str(item.type) ?? "unknown";
@@ -259,7 +294,19 @@ export function explainPlan(text: string): PlanResult {
       highRisk: stateful && !deposed && (kindInfo.kind === "replace" || kindInfo.kind === "destroy"),
       deposed,
       previousAddress: str(item.previous_address),
+      importing,
     });
+  }
+
+  const drift: DriftedResource[] = [];
+  if (Array.isArray(doc.resource_drift)) {
+    for (const item of doc.resource_drift) {
+      if (!isObj(item) || !isObj(item.change) || !Array.isArray(item.change.actions)) continue;
+      const info = classify(item.change.actions.filter((a): a is string => typeof a === "string"));
+      if (!info) continue;
+      const type = str(item.type) ?? "unknown";
+      drift.push({ address: str(item.address) ?? `${type}.${str(item.name) ?? "?"}`, type, kind: info.kind });
+    }
   }
 
   const outputs: OutputChange[] = [];
@@ -279,6 +326,8 @@ export function explainPlan(text: string): PlanResult {
     destroy: of("destroy").length,
     read: of("read").length,
     forget: of("forget").length,
+    import: changes.filter((c) => c.importing).length,
+    move: of("move").length,
   };
 
   const notes: string[] = [];
@@ -287,8 +336,15 @@ export function explainPlan(text: string): PlanResult {
   const moved = changes.filter((c) => c.previousAddress).length;
   if (moved > 0) notes.push(`${plural(moved, "resource")} moved to a new address in this plan.`);
   if (of("other").length > 0) notes.push("Some changes use an action combination this tool does not recognise. Check them in the text plan.");
+  if (drift.length > 0) {
+    notes.push(
+      changes.length === 0
+        ? `Nothing is planned to change, but ${plural(drift.length, "resource")} changed outside of Terraform since the last apply. This plan does not undo those changes; check they were expected.`
+        : `${plural(drift.length, "resource")} changed outside of Terraform since the last apply. Some planned changes may undo or respond to them.`,
+    );
+  }
 
-  if (changes.length === 0) {
+  if (changes.length === 0 && drift.length === 0) {
     if (doc.errored === true) return { error: notes[0] };
     return {
       empty:
@@ -311,7 +367,10 @@ export function explainPlan(text: string): PlanResult {
   const add = counts.create + counts.replace;
   const destroy = counts.destroy + counts.replace;
   const terraformLine =
-    `Plan: ${add} to add, ${counts.update} to change, ${destroy} to destroy` + (counts.forget > 0 ? `, ${counts.forget} to forget.` : ".");
+    changes.length === 0
+      ? "No changes. Your infrastructure matches the configuration."
+      : `Plan: ${counts.import > 0 ? `${counts.import} to import, ` : ""}${add} to add, ${counts.update} to change, ${destroy} to destroy` +
+        (counts.forget > 0 ? `, ${counts.forget} to forget.` : ".");
 
   return {
     counts,
@@ -320,17 +379,25 @@ export function explainPlan(text: string): PlanResult {
     updates: of("update"),
     reads: of("read"),
     forgets: of("forget"),
+    imports: of("import"),
+    moves: of("move"),
     others: of("other"),
     outputs,
+    drift,
     terraformLine,
     notes,
     terraformVersion: str(doc.terraform_version),
   };
 }
 
-/** "2 to create, 1 to update, 1 to replace, 0 to destroy", plus reads and forgets when there are any. */
+/** "2 to create, 1 to update, 1 to replace, 0 to destroy", plus imports, reads and forgets when there are any. */
 export function summaryLine(s: PlanSummary): string {
+  if (Object.values(s.counts).every((n) => n === 0) && s.others.length === 0 && s.drift.length > 0) {
+    return `No changes planned. ${plural(s.drift.length, "resource")} changed outside of Terraform.`;
+  }
   const parts = [
+    ...(s.counts.import > 0 ? [`${s.counts.import} to import`] : []),
+    ...(s.counts.move > 0 ? [`${s.counts.move} to move`] : []),
     `${s.counts.create} to create`,
     `${s.counts.update} to update`,
     `${s.counts.replace} to replace`,
@@ -364,7 +431,7 @@ export function redactPlan(text: string): string | null {
   }
   if (!isObj(doc)) return null;
   const changes = doc.resource_changes;
-  if (!Array.isArray(changes) && !isObj(doc.output_changes)) return null;
+  if (!Array.isArray(changes) && !isObj(doc.output_changes) && !Array.isArray(doc.resource_drift)) return null;
 
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((a): a is string => typeof a === "string") : []);
   const pathParts = (v: unknown) =>
@@ -388,7 +455,21 @@ export function redactPlan(text: string): string | null {
       kept.change = {
         actions: strings(change.actions),
         ...(Array.isArray(change.replace_paths) ? { replace_paths: change.replace_paths.map(pathParts) } : {}),
+        // Only the fact that it imports: the import ID is left behind.
+        ...(isObj(change.importing) ? { importing: {} } : {}),
       };
+      return kept;
+    });
+  }
+
+  if (Array.isArray(doc.resource_drift)) {
+    out.resource_drift = doc.resource_drift.filter(isObj).map((item) => {
+      const kept: Obj = {};
+      for (const key of ["address", "mode", "type", "name"] as const) {
+        const value = str(item[key]);
+        if (value !== undefined) kept[key] = value;
+      }
+      kept.change = { actions: strings(isObj(item.change) ? item.change.actions : undefined) };
       return kept;
     });
   }
