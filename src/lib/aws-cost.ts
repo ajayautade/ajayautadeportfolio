@@ -65,10 +65,33 @@ export interface CostInput {
   natGateways: number;
   natDataGB: number;
   loadBalancers: number;
-  /** Public IPv4 addresses, including the ones on load balancers and NAT gateways. */
-  publicIps: number;
+  /** Availability zones each internet-facing load balancer spans; it holds a public IPv4 address in each. */
+  lbZones: number;
+  /** Instances (or nodes) with a public IPv4 address of their own. */
+  publicInstances: number;
   extendedSupport: boolean;
 }
+
+/** The setups the calculator opens with. The EKS one is the setup priced in the EKS cost article, so the two agree. */
+export const presets: Record<CostInput["mode"], CostInput> = {
+  eks: { region: "us-east-1", mode: "eks", instanceType: "t3.medium", count: 2, volumeGB: 20, natGateways: 1, natDataGB: 0, loadBalancers: 1, lbZones: 2, publicInstances: 0, extendedSupport: false },
+  ec2: { region: "us-east-1", mode: "ec2", instanceType: "t3.small", count: 1, volumeGB: 20, natGateways: 0, natDataGB: 0, loadBalancers: 0, lbZones: 2, publicInstances: 1, extendedSupport: false },
+};
+
+/**
+ * Switches between EKS and EC2. An untouched example is swapped for the other mode's example (keeping the region);
+ * anything the user has entered is kept, and only the mode changes.
+ */
+export function switchMode(current: CostInput, mode: CostInput["mode"]): CostInput {
+  if (current.mode === mode) return current;
+  const example = { ...presets[current.mode], region: current.region };
+  const untouched = (Object.keys(example) as (keyof CostInput)[]).every((key) => example[key] === current[key]);
+  return untouched ? { ...presets[mode], region: current.region } : { ...current, mode };
+}
+
+/** Public IPv4 addresses the setup holds: one per NAT gateway, one per zone of each load balancer, one per public instance. */
+export const publicIpCount = (input: CostInput) =>
+  input.natGateways + input.loadBalancers * input.lbZones + Math.min(input.publicInstances, input.count);
 
 export interface CostLine {
   item: string;
@@ -108,7 +131,8 @@ export function estimate(input: CostInput): CostResult {
   if (input.natGateways > 0)
     push(`NAT data processing, ${input.natDataGB} GB`, `${money(p.natPerGB)} / GB`, p.natPerGB * input.natDataGB);
   push(`${input.loadBalancers} × Application Load Balancer, hourly`, `${money(p.albHourly)} / hour each`, p.albHourly * HOURS_PER_MONTH * input.loadBalancers);
-  push(`${input.publicIps} × public IPv4 address`, `${money(p.ipv4Hourly)} / hour each`, p.ipv4Hourly * HOURS_PER_MONTH * input.publicIps);
+  const publicIps = publicIpCount(input);
+  push(`${publicIps} × public IPv4 address`, `${money(p.ipv4Hourly)} / hour each`, p.ipv4Hourly * HOURS_PER_MONTH * publicIps);
 
   // Lines keep full precision; round only for display, so the total matches the unrounded sum.
   const total = lines.reduce((sum, l) => sum + l.monthly, 0);

@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { type CostInput, estimate, formatUsd, HOURS_PER_MONTH, instanceTypes, unitPrices } from "./aws-cost";
+import {
+  type CostInput,
+  estimate,
+  formatUsd,
+  HOURS_PER_MONTH,
+  instanceTypes,
+  presets,
+  publicIpCount,
+  switchMode,
+  unitPrices,
+} from "./aws-cost";
 
-/** The presets in AwsCostEstimator.tsx. The EKS one is the setup priced in the EKS cost article. */
+/** The presets the calculator opens with (presets in aws-cost.ts). The EKS one is the setup priced in the EKS cost article. */
 const EKS: CostInput = {
   region: "us-east-1",
   mode: "eks",
@@ -11,7 +21,8 @@ const EKS: CostInput = {
   natGateways: 1,
   natDataGB: 0,
   loadBalancers: 1,
-  publicIps: 3,
+  publicInstances: 0,
+  lbZones: 2,
   extendedSupport: false,
 };
 const EC2: CostInput = {
@@ -23,7 +34,8 @@ const EC2: CostInput = {
   natGateways: 0,
   natDataGB: 0,
   loadBalancers: 0,
-  publicIps: 1,
+  publicInstances: 1,
+  lbZones: 2,
   extendedSupport: false,
 };
 
@@ -115,14 +127,67 @@ describe("EC2 preset", () => {
   });
 });
 
+// Regression tests, fixed 2026-12-09. Was: public IPv4 was a number typed by hand ("incl. ALB and NAT"), so after removing the
+// NAT gateway and load balancer the estimate still charged for the 3 addresses they had used.
+describe("public IPv4 addresses", () => {
+  it("counts one per NAT gateway, one per zone of each load balancer, and one per public instance", () => {
+    expect(publicIpCount(EKS)).toBe(3); // 1 NAT + 1 ALB × 2 zones, nodes in private subnets
+    expect(publicIpCount(EC2)).toBe(1);
+    expect(publicIpCount({ ...EKS, natGateways: 3, loadBalancers: 2, lbZones: 3, publicInstances: 1 })).toBe(3 + 6 + 1);
+  });
+
+  it("charges nothing when there is no NAT gateway, load balancer or public instance", () => {
+    const r = estimate({ ...EKS, natGateways: 0, loadBalancers: 0 });
+    expect(r.lines.some((l) => l.item.includes("IPv4"))).toBe(false);
+  });
+
+  it("never counts more public instances than instances", () => {
+    expect(publicIpCount({ ...EC2, count: 2, publicInstances: 5 })).toBe(2);
+  });
+
+  it("keeps the price per address-hour", () => {
+    const r = estimate({ ...EC2, publicInstances: 2, count: 2 });
+    expect(r.lines.find((l) => l.item.includes("IPv4"))).toEqual({
+      item: "2 × public IPv4 address",
+      unit: "$0.005 / hour each",
+      monthly: expect.closeTo(0.005 * HOURS_PER_MONTH * 2, 9),
+    });
+  });
+});
+
+// Regression tests, fixed 2026-12-09. Was: choosing EKS or EC2 loaded that mode's preset, wiping the instance type, counts and
+// everything else the user had entered.
+describe("switchMode", () => {
+  it("opens with presets equal to the fixtures priced above", () => {
+    expect(presets).toEqual({ eks: EKS, ec2: EC2 });
+  });
+
+  it("keeps the user's inputs when they changed anything", () => {
+    const edited: CostInput = { ...EKS, region: "ap-south-1", instanceType: "m6i.large", count: 4, volumeGB: 50, natDataGB: 200 };
+    expect(switchMode(edited, "ec2")).toEqual({ ...edited, mode: "ec2" });
+    expect(switchMode({ ...edited, mode: "ec2" }, "eks")).toEqual(edited);
+  });
+
+  it("swaps one untouched example for the other, keeping the region", () => {
+    expect(switchMode(EKS, "ec2")).toEqual(EC2);
+    expect(switchMode({ ...EKS, region: "ap-south-1" }, "ec2")).toEqual({ ...EC2, region: "ap-south-1" });
+    expect(switchMode(EC2, "eks")).toEqual(EKS);
+  });
+
+  it("does nothing when the mode is unchanged", () => {
+    const edited = { ...EKS, count: 9 };
+    expect(switchMode(edited, "eks")).toEqual(edited);
+  });
+});
+
 describe("zero counts and fallbacks", () => {
   it("drops lines that cost nothing", () => {
-    const r = estimate({ ...EKS, natGateways: 0, loadBalancers: 0, publicIps: 0, volumeGB: 0 });
+    const r = estimate({ ...EKS, natGateways: 0, loadBalancers: 0, volumeGB: 0 });
     expect(r.lines.map((l) => l.item)).toEqual(["EKS control plane", "2 × t3.medium nodes"]);
   });
 
   it("returns an empty bill and a zero compute share when everything is zero", () => {
-    const r = estimate({ ...EC2, count: 0, publicIps: 0 });
+    const r = estimate({ ...EC2, count: 0 });
     expect(r.lines).toEqual([]);
     expect(r.total).toBe(0);
     expect(r.computeShare).toBe(0);
@@ -133,8 +198,8 @@ describe("zero counts and fallbacks", () => {
   });
 
   it("scales node cost linearly with the instance count", () => {
-    const one = estimate({ ...EC2, instanceType: "m6i.large", publicIps: 0, volumeGB: 0, count: 1 }).total;
-    const five = estimate({ ...EC2, instanceType: "m6i.large", publicIps: 0, volumeGB: 0, count: 5 }).total;
+    const one = estimate({ ...EC2, instanceType: "m6i.large", publicInstances: 0, volumeGB: 0, count: 1 }).total;
+    const five = estimate({ ...EC2, instanceType: "m6i.large", publicInstances: 0, volumeGB: 0, count: 5 }).total;
     expect(one).toBeCloseTo(0.096 * HOURS_PER_MONTH, 9);
     expect(five).toBeCloseTo(one * 5, 9);
   });

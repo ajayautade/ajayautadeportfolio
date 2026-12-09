@@ -1,19 +1,25 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { estimate, formatUsd, HOURS_PER_MONTH, instanceTypes, PRICES_AS_OF, regions, type CostInput, type Region } from "@/lib/aws-cost";
+import {
+  estimate,
+  formatUsd,
+  HOURS_PER_MONTH,
+  instanceTypes,
+  presets as PRESETS,
+  PRICES_AS_OF,
+  publicIpCount,
+  regions,
+  switchMode,
+  type CostInput,
+  type Region,
+} from "@/lib/aws-cost";
 import { cleanInt } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
-type NumberField = "count" | "volumeGB" | "natGateways" | "natDataGB" | "loadBalancers" | "publicIps";
-
-const PRESETS: Record<CostInput["mode"], CostInput> = {
-  // The setup priced in the EKS cost article, so the two agree.
-  eks: { region: "us-east-1", mode: "eks", instanceType: "t3.medium", count: 2, volumeGB: 20, natGateways: 1, natDataGB: 0, loadBalancers: 1, publicIps: 3, extendedSupport: false },
-  ec2: { region: "us-east-1", mode: "ec2", instanceType: "t3.small", count: 1, volumeGB: 20, natGateways: 0, natDataGB: 0, loadBalancers: 0, publicIps: 1, extendedSupport: false },
-};
+type NumberField = "count" | "volumeGB" | "natGateways" | "natDataGB" | "loadBalancers" | "lbZones" | "publicInstances";
 
 const NUMBER_FIELDS: { id: NumberField; label: string; hint: string; max: number }[] = [
   { id: "count", label: "Instances", hint: "running all month", max: 500 },
@@ -21,7 +27,8 @@ const NUMBER_FIELDS: { id: NumberField; label: string; hint: string; max: number
   { id: "natGateways", label: "NAT gateways", hint: "one per AZ is common", max: 20 },
   { id: "natDataGB", label: "Data through NAT", hint: "GB per month", max: 1_000_000 },
   { id: "loadBalancers", label: "Load balancers", hint: "ALB", max: 50 },
-  { id: "publicIps", label: "Public IPv4 addresses", hint: "incl. ALB and NAT", max: 500 },
+  { id: "lbZones", label: "Zones per load balancer", hint: "an ALB needs at least 2", max: 6 },
+  { id: "publicInstances", label: "Instances with a public IP", hint: "0 in private subnets", max: 500 },
 ];
 
 /** Hash keys for a shared estimate. */
@@ -31,7 +38,8 @@ const HASH_KEYS: Record<NumberField, string> = {
   natGateways: "nat",
   natDataGB: "natgb",
   loadBalancers: "alb",
-  publicIps: "ips",
+  lbZones: "albzones",
+  publicInstances: "pubinst",
 };
 const SHARE_KEYS = ["mode", "region", "type", "ext", ...Object.values(HASH_KEYS)];
 
@@ -59,8 +67,8 @@ export default function AwsCostEstimator() {
     if (value.trim() === "" || (Number.isFinite(n) && n >= 0)) update({ [field.id]: Math.min(field.max, Math.round(n || 0)) });
   }
 
-  function preset(mode: CostInput["mode"]) {
-    const next = { ...PRESETS[mode], region: input.region };
+  function changeMode(mode: CostInput["mode"]) {
+    const next = switchMode(input, mode);
     touch();
     setInput(next);
     setRaw(toRaw(next));
@@ -111,7 +119,7 @@ export default function AwsCostEstimator() {
               ] as const
             ).map((option) => (
               <label key={option.value} className="relative">
-                <input type="radio" name="cost-mode" checked={input.mode === option.value} onChange={() => preset(option.value)} className="peer sr-only" />
+                <input type="radio" name="cost-mode" checked={input.mode === option.value} onChange={() => changeMode(option.value)} className="peer sr-only" />
                 <span className="flex min-h-11 cursor-pointer items-center rounded-sm border border-border-strong px-3.5 text-sm font-medium text-text-primary transition-colors hover:border-text-primary peer-checked:border-text-primary peer-checked:bg-text-primary peer-checked:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text-primary">
                   {option.label}
                 </span>
@@ -215,6 +223,8 @@ export default function AwsCostEstimator() {
 
         <p className="mt-5 text-sm text-text-tertiary">
           On-demand Linux prices in US dollars from the AWS Price List, as of {PRICES_AS_OF}. A month is {HOURS_PER_MONTH} hours.
+          Public IPv4 addresses ({publicIpCount(input)} here): one per NAT gateway, one per zone of each load balancer
+          and one per instance with a public IP.
           Not included: tax, data transfer out to the internet, load balancer capacity units, CloudWatch, snapshots and
           anything else in the account. Check the{" "}
           <a href="https://calculator.aws/" className="underline decoration-primary decoration-2 underline-offset-4" rel="noopener" target="_blank">
@@ -242,6 +252,7 @@ function toRaw(input: CostInput): Record<NumberField, string> {
     natGateways: String(input.natGateways),
     natDataGB: String(input.natDataGB),
     loadBalancers: String(input.loadBalancers),
-    publicIps: String(input.publicIps),
+    lbZones: String(input.lbZones),
+    publicInstances: String(input.publicInstances),
   };
 }
