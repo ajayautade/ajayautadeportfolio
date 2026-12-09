@@ -133,7 +133,24 @@ export function memoryQuantity(raw: string | undefined): string | undefined {
   return `${m[1]}${unit}`;
 }
 
-const SECRET_KEY = /pass(word|wd)?(?![a-z])|secret|token|api_?key|private_?key|access_?key|credential/i;
+/**
+ * Compose variable substitution, filled in as if no variable were set (this tool cannot see
+ * your shell or .env): `${VAR:-default}` and `${VAR-default}` become the default, `$$` becomes
+ * `$`, and anything with no default (`${VAR}`, `$VAR`, `${VAR:?err}`, `${VAR:+alt}`) becomes
+ * empty, as Compose does for an unset variable. Those names are returned in `missing`.
+ */
+export function interpolate(raw: string): { value: string; missing: string[] } {
+  const missing: string[] = [];
+  const value = raw.replace(/\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (all, braced?: string, op?: string, arg?: string, bare?: string) => {
+    if (all === "$$") return "$";
+    if (op === "-" || op === ":-") return arg ?? "";
+    missing.push(braced ?? bare ?? "");
+    return "";
+  });
+  return { value, missing };
+}
+
+const SECRET_KEY =/pass(word|wd)?(?![a-z])|secret|token|api_?key|private_?key|access_?key|credential/i;
 const CREDENTIAL_URI = /^[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^@\s]+@/i;
 
 /** Whether an environment variable looks like it holds a secret. */
@@ -161,7 +178,7 @@ function protocolOf(raw: string | undefined): PortSpec["protocol"] {
 }
 
 /** Parse one entry of `ports:`. Returns null with a reason when it cannot be mapped. */
-function parsePort(entry: Plain): PortSpec | { skip: string } {
+function parsePort(entry: Plain, label = str(entry)): PortSpec | { skip: string } {
   if (isMap(entry)) {
     const target = Number(str(entry.target));
     if (!Number.isInteger(target) || target <= 0) return { skip: `a long-syntax port with no usable target` };
@@ -177,13 +194,13 @@ function parsePort(entry: Plain): PortSpec | { skip: string } {
   const raw = str(entry);
   if (raw === undefined) return { skip: "an empty port entry" };
   const [spec, proto] = raw.split("/");
-  if (spec.includes("-")) return { skip: `the port range "${raw}" (list each port, or use a range of Service ports)` };
+  if (spec.includes("-")) return { skip: `the port range "${label ?? raw}" (list each port, or use a range of Service ports)` };
   // [host_ip:][published:]target, where host_ip may be an IPv6 address in brackets.
   const ipv6 = spec.match(/^\[([^\]]+)\]:(.*)$/);
   const hostIp = ipv6 ? ipv6[1] : undefined;
   const parts = (ipv6 ? ipv6[2] : spec).split(":");
   const target = Number(parts[parts.length - 1]);
-  if (!Number.isInteger(target) || target <= 0) return { skip: `the port "${raw}"` };
+  if (!Number.isInteger(target) || target <= 0) return { skip: `the port "${label ?? raw}"` };
   if (parts.length === 1) return { target, published: true, protocol: protocolOf(proto), hostIp };
   const pub = parts[parts.length - 2];
   return {
@@ -350,12 +367,32 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     if (name !== compose)
       warnings.push({ service: compose, key: "name", detail: `Renamed to ${name}: Kubernetes names allow only lowercase letters, digits and dashes. Update any URL that uses ${compose} as a host name.` });
 
+    // Compose variables, filled in with their defaults where they have one
+    const unsetVars = new Map<string, Set<string>>();
+    const fill = (key: string, v: Plain): Plain => {
+      if (typeof v === "string") {
+        const r = interpolate(v);
+        if (r.missing.length) {
+          const names = unsetVars.get(key) ?? new Set<string>();
+          r.missing.forEach((m) => names.add(m));
+          unsetVars.set(key, names);
+        }
+        return r.value;
+      }
+      if (Array.isArray(v)) return v.map((x) => fill(key, x));
+      if (isMap(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(key, x)]));
+      return v;
+    };
+
     // Image
-    let image = str(svc.image);
+    const rawImage = str(svc.image);
+    const filledImage = rawImage === undefined ? undefined : str(fill("image", rawImage));
+    // With a variable that has no default the image name would be broken, so keep it as written.
+    let image = unsetVars.has("image") ? rawImage : filledImage;
     if (!image) {
       image = `REGISTRY/${name}:TAG`;
       warnings.push({ service: compose, key: "image", detail: `Only build: is set, so the image name ${image} is a placeholder. Build and push the image, then put its real name here.` });
-    } else {
+    } else if (!unsetVars.has("image")) {
       const last = image.split("/").pop() ?? image;
       if (!last.includes(":") && !last.includes("@"))
         warnings.push({ service: compose, key: "image", detail: `${image} has no tag, so it pulls latest. Pin a version so every pod runs the same code.` });
@@ -366,13 +403,25 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     // Ports
     const ports: PortSpec[] = [];
     for (const entry of list(svc.ports)) {
-      const p = parsePort(entry);
+      const p = parsePort(fill("ports", entry), str(entry));
       if ("skip" in p) notCarried.push({ service: compose, key: "ports", detail: `Skipped ${p.skip}.` });
       else ports.push(p);
     }
-    for (const entry of list(svc.expose)) {
+    for (const raw of list(svc.expose)) {
+      const entry = fill("expose", raw);
       const n = Number(str(entry)?.split("/")[0]);
       if (Number.isInteger(n) && n > 0) ports.push({ target: n, published: false, protocol: protocolOf(str(entry)?.split("/")[1]) });
+    }
+    for (const [key, names] of unsetVars) {
+      const vars = [...names].map((n) => `\${${n}}`).join(", ");
+      warnings.push({
+        service: compose,
+        key,
+        detail:
+          key === "image"
+            ? `The image uses ${vars} with no default, so Compose takes it from your shell or a .env file. It is left as written; put the real image name in.`
+            : `${vars} has no default, so Compose takes it from your shell or a .env file. It was read as empty here; check the ports below.`,
+      });
     }
     const seen = new Set<string>();
     const uniquePorts = ports.filter((p) => {
@@ -405,15 +454,18 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
         detail: `Moved ${Object.keys(secretData).join(", ")} into the Secret ${secretName}. Don't commit that Secret to Git as written: it is only base64-encoded once applied. Use Sealed Secrets, External Secrets or your cloud's secret store.`,
       });
     }
-    for (const f of list(svc.env_file)) {
-      const path = isMap(f) ? str(f.path) : str(f);
-      if (path)
-        notCarried.push({
-          service: compose,
-          key: "env_file",
-          detail: `${path} is read from your machine, so its values are unknown here. Create a ConfigMap (plain settings) or Secret (passwords, keys) from it, for example kubectl create secret generic ${secretName} --from-env-file=${path}, and add envFrom to the container.`,
-        });
-    }
+    // env_file: the values are on your machine, so the container reads them from a Secret you
+    // create. It gets its own name so it does not collide with the generated ${name}-secrets.
+    const envFiles = list(svc.env_file)
+      .map((f) => ({ path: isMap(f) ? str(f.path) : str(f), required: !(isMap(f) && f.required === "false") }))
+      .filter((f): f is { path: string; required: boolean } => !!f.path);
+    const envFileSecret = `${name}-env`;
+    if (envFiles.length)
+      notCarried.push({
+        service: compose,
+        key: "env_file",
+        detail: `${envFiles.map((f) => f.path).join(", ")} ${envFiles.length > 1 ? "are" : "is"} read from your machine, so the values are unknown here. The container loads them with envFrom from the Secret ${envFileSecret}; create it with kubectl create secret generic ${envFileSecret} ${envFiles.map((f) => `--from-env-file=${f.path}`).join(" ")} before you apply.`,
+      });
 
     // Container
     const container: PlainMap = { name, image };
@@ -429,6 +481,8 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     if (uniquePorts.length)
       container.ports = uniquePorts.map((p) => ({ containerPort: p.target, ...(p.protocol !== "TCP" ? { protocol: p.protocol } : {}) }));
     if (env.length) container.env = env;
+    if (envFiles.length)
+      container.envFrom = [{ secretRef: { name: envFileSecret, ...(envFiles.every((f) => !f.required) ? { optional: true } : {}) } }];
     if (svc.stdin_open === "true") container.stdin = true;
     if (svc.tty === "true") container.tty = true;
 

@@ -53,7 +53,8 @@ export default function ComposeConverterPage() {
               Variables whose names contain PASSWORD, SECRET, TOKEN or an API key, and URLs with a password in them,
               move into a Secret and are read with <code>secretKeyRef</code>. Don&apos;t commit that Secret as it is:
               Kubernetes Secrets are base64-encoded, not encrypted. An <code>env_file</code> is read from your machine,
-              so the tool cannot see it; create a Secret or ConfigMap from it with <code>kubectl create</code>.
+              so the tool cannot see it: the container loads it with <code>envFrom</code> from a Secret named after the
+              service with <code>-env</code> on the end, which you create with <code>kubectl create secret</code>.
             </>
           ),
         },
@@ -81,8 +82,10 @@ export default function ComposeConverterPage() {
           title: "What this tool does not cover",
           body: (
             <>
-              It reads the Compose file as text. It does not fill in <code>${"{VARIABLES}"}</code>, merge override
-              files, read <code>extends</code> or build images. Check the result with the{" "}
+              It reads the Compose file as text, including anchors and <code>&lt;&lt;</code> merge keys. It cannot see
+              your shell or <code>.env</code>, so in images and ports <code>${"{VAR:-default}"}</code> becomes the
+              default and a variable with no default is flagged. It does not merge override files, read{" "}
+              <code>extends</code> or build images. Check the result with the{" "}
               <Link href="/tools/kubernetes-manifest-checker">Kubernetes manifest checker</Link>, and see{" "}
               <Link href="/blog/socketio-chat-app-nginx-docker-kubernetes">moving a chat app from Compose to Kubernetes</Link>{" "}
               and{" "}
