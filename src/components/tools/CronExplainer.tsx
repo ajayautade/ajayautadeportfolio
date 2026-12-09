@@ -91,10 +91,17 @@ export default function CronExplainer() {
             <p id="cron-summary" aria-live="polite" className="mt-3 type-display-md text-text-primary text-balance">
               {parsed.summary}
             </p>
-            {parsed.fields[2].any === false && parsed.fields[4].any === false && (
+            {parsed.dayMatch === "either" && (
               <p className="mt-4 max-w-2xl text-sm text-text-secondary">
                 Both day fields are set. Cron runs the job when <strong className="text-text-primary">either</strong> one
                 matches, not only when both do.
+              </p>
+            )}
+            {parsed.dayMatch === "both" && (
+              <p className="mt-4 max-w-2xl text-sm text-text-secondary">
+                Both day fields are set, and one starts with <code className="font-mono">*</code>. Vixie cron and cronie
+                then run the job only when <strong className="text-text-primary">both</strong> match, unlike the usual
+                either-one rule.
               </p>
             )}
             <dl className="mt-6 border-t border-text-primary">

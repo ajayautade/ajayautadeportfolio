@@ -45,6 +45,11 @@ export interface Cron {
   expression: string;
   fields: CronField[];
   summary: string;
+  /**
+   * How the two day fields combine when both are restricted: "either" (the usual OR rule) or "both" (Vixie cron's
+   * AND rule when one of them starts with "*", such as *​/2). Null when at most one day field is restricted.
+   */
+  dayMatch: "either" | "both" | null;
 }
 
 function parseField(raw: string, spec: FieldSpec): number[] | string {
@@ -113,8 +118,8 @@ function runs(values: number[], name: (n: number) => string): string[] {
   return out;
 }
 
-/** Recognise an even step over the whole range, e.g. minutes 0,15,30,45 → 15. */
-function evenStep(values: number[], spec: FieldSpec): number | null {
+/** The step when values run from the field minimum to the end of the range in equal steps, e.g. 0,7,…,56 → 7. */
+function rangeStep(values: number[], spec: FieldSpec): number | null {
   if (values.length < 2 || values[0] !== spec.min) return null;
   const step = values[1] - values[0];
   if (step < 2) return null;
@@ -123,10 +128,34 @@ function evenStep(values: number[], spec: FieldSpec): number | null {
   return expected.length === values.length && expected.every((v, i) => v === values[i]) ? step : null;
 }
 
+/**
+ * Recognise an even step over the whole range, e.g. minutes 0,15,30,45 → 15. The step must divide the range
+ * (60 minutes, 24 hours), or the gap from the last value back to the first is shorter: *​/7 runs at 56 and then 0.
+ */
+function evenStep(values: number[], spec: FieldSpec): number | null {
+  const step = rangeStep(values, spec);
+  return step && (spec.max - spec.min + 1) % step === 0 ? step : null;
+}
+
+const ordinal = (n: number) => {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+};
+
+/** "every 7th minute from 0 (0, 7, 14 … 56)" for a step that does not divide the range; null otherwise. */
+function unevenStep(values: number[], spec: FieldSpec): string | null {
+  const step = rangeStep(values, spec);
+  if (!step || evenStep(values, spec) || values.length < 4) return null;
+  return `every ${ordinal(step)} ${spec.name} from ${values[0]} (${values.slice(0, 3).join(", ")} … ${values[values.length - 1]})`;
+}
+
 function fieldMeaning(field: { values: number[]; any: boolean }, spec: FieldSpec): string {
   if (field.any) return `every ${spec.label.toLowerCase()}`;
   const step = spec.name === "minute" || spec.name === "hour" ? evenStep(field.values, spec) : null;
   if (step) return `every ${step} ${spec.name}s`;
+  const uneven = spec.name === "minute" || spec.name === "hour" ? unevenStep(field.values, spec) : null;
+  if (uneven) return uneven;
   const name =
     spec.name === "month"
       ? (n: number) => MONTH_FULL[n - 1]
@@ -136,14 +165,26 @@ function fieldMeaning(field: { values: number[]; any: boolean }, spec: FieldSpec
   return list(runs(field.values, name));
 }
 
+/**
+ * Standard cron runs the job when either restricted day field matches. Vixie cron (and cronie) only apply that OR
+ * rule when neither field starts with "*": *​/2 in one of them makes both fields have to match.
+ */
+function dayMatchOf(dom: CronField, dow: CronField): Cron["dayMatch"] {
+  if (dom.any || dow.any) return null;
+  return dom.raw.startsWith("*") || dow.raw.startsWith("*") ? "both" : "either";
+}
+
 function summarise(fields: CronField[]): string {
   const [minute, hour, dom, month, dow] = fields;
   const minuteStep = evenStep(minute.values, SPECS[0]);
   const hourStep = evenStep(hour.values, SPECS[1]);
+  const minuteUneven = unevenStep(minute.values, SPECS[0]);
+  const hourUneven = unevenStep(hour.values, SPECS[1]);
 
   let time: string;
   if (minute.any && hour.any) time = "Every minute";
   else if (minuteStep && hour.any) time = `Every ${minuteStep} minutes`;
+  else if (minuteUneven && hour.any) time = `Every ${minuteUneven.slice("every ".length)} of every hour`;
   else if (minute.values.length === 1 && hour.values.length === 1 && !hour.any) {
     time = `At ${pad(hour.values[0])}:${pad(minute.values[0])}`;
   } else if (minute.values.length === 1 && hour.any) {
@@ -153,8 +194,12 @@ function summarise(fields: CronField[]): string {
   } else if (minute.values.length === 1 && hour.values.length <= 6) {
     time = `At ${list(hour.values.map((h) => `${pad(h)}:${pad(minute.values[0])}`))}`;
   } else {
-    const minutePart = minute.any ? "every minute" : minuteStep ? `every ${minuteStep} minutes` : `minute ${minute.meaning}`;
-    const hourPart = hour.any ? "every hour" : hourStep ? `every ${hourStep} hours` : `hours ${hour.meaning}`;
+    const minutePart = minute.any
+      ? "every minute"
+      : minuteStep
+        ? `every ${minuteStep} minutes`
+        : (minuteUneven ?? `minute ${minute.meaning}`);
+    const hourPart = hour.any ? "every hour" : hourStep ? `every ${hourStep} hours` : (hourUneven ?? `hours ${hour.meaning}`);
     time =
       minute.values.length === 1 && minute.values[0] === 0 ? `On the hour, during ${hourPart}` : `At ${minutePart}, during ${hourPart}`;
   }
@@ -163,7 +208,9 @@ function summarise(fields: CronField[]): string {
   if (dom.any && dow.any) days = "every day";
   else if (!dom.any && dow.any) days = `on day ${dom.meaning} of the month`;
   else if (dom.any && !dow.any) days = `on ${dow.meaning}`;
-  else days = `on day ${dom.meaning} of the month, and also on ${dow.meaning}`;
+  else if (dayMatchOf(dom, dow) === "both") {
+    days = `on day ${dom.meaning} of the month, but only when that day is also ${dow.meaning} (a day field starting with * makes both day fields have to match)`;
+  } else days = `on day ${dom.meaning} of the month or on ${dow.meaning} (either day field matching is enough)`;
 
   const months = month.any ? "" : `, in ${month.meaning}`;
   return `${time}, ${days}${months}.`;
@@ -189,7 +236,7 @@ export function parseCron(input: string): Cron | { error: string } {
     const any = parts[i] === "*" || parts[i] === "*/1";
     fields.push({ label: spec.label, raw: parts[i], values, any, meaning: fieldMeaning({ values, any }, spec) });
   }
-  return { expression, fields, summary: summarise(fields) };
+  return { expression, fields, summary: summarise(fields), dayMatch: dayMatchOf(fields[2], fields[4]) };
 }
 
 /**
@@ -205,14 +252,15 @@ export function nextRuns(cron: Cron, from: Date, count: number, utc: boolean): D
     month: (d: Date) => (utc ? d.getUTCMonth() : d.getMonth()) + 1,
     day: (d: Date) => (utc ? d.getUTCDay() : d.getDay()),
   };
-  // Standard cron: when both day fields are restricted, a match on either one is enough.
+  // Standard cron: when both day fields are restricted, a match on either one is enough,
+  // unless one of them starts with "*" (see dayMatchOf).
   const dayMatches = (d: Date) => {
     const domOk = dom.values.includes(get.date(d));
     const dowOk = dow.values.includes(get.day(d));
     if (dom.any && dow.any) return true;
     if (dom.any) return dowOk;
     if (dow.any) return domOk;
-    return domOk || dowOk;
+    return cron.dayMatch === "both" ? domOk && dowOk : domOk || dowOk;
   };
 
   const results: Date[] = [];
