@@ -4,7 +4,7 @@ import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { describeOrder, explainPlan, redactPlan, summaryLine, type ChangeKind, type PlannedChange } from "@/lib/tf-plan";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass } from "./fields";
+import { FieldLabel, inputClass, InputActions } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const SHARE_KEYS = ["plan"];
@@ -253,19 +253,13 @@ export default function PlanExplainer() {
           Only addresses, types, actions and attribute names are shown. Attribute values are never displayed, and
           share links carry a stripped copy of the plan without them, because plans can contain passwords and keys.
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-sm text-text-tertiary">Try:</span>
-          {EXAMPLES.map((example) => (
-            <button
-              key={example.label}
-              type="button"
-              onClick={() => change(pretty(example.plan))}
-              className="tech-pill min-h-8 hover:text-text-primary transition-colors"
-            >
-              {example.label}
-            </button>
-          ))}
-        </div>
+        <InputActions
+          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(pretty(example.plan)) }))}
+          onPick={change}
+          onClear={() => change("")}
+          accept=".json,.txt"
+          canClear={input.length > 0}
+        />
       </div>
 
       <section aria-labelledby="plan-result" aria-live="polite" className="min-w-0 self-start">

@@ -42,3 +42,65 @@ export function Examples({ items, onPick }: { items: string[]; onPick: (value: s
     </div>
   );
 }
+
+/** Largest file the paste-in tools will read, so a wrong pick cannot freeze the page. */
+export const MAX_INPUT_BYTES = 1024 * 1024;
+
+/**
+ * The row under a paste-in tool's text box: example chips, Open file and Clear.
+ * Files are read in the browser and never uploaded.
+ */
+export function InputActions({
+  examples,
+  onPick,
+  onClear,
+  accept,
+  canClear,
+}: {
+  examples: { label: string; onPick: () => void }[];
+  /** Receives the text of a file the visitor opened, or an error message. */
+  onPick: (text: string) => void;
+  onClear: () => void;
+  /** File types offered in the picker, e.g. ".yaml,.yml". All files can still be chosen. */
+  accept?: string;
+  canClear: boolean;
+}) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-sm text-text-tertiary">Try:</span>
+      {examples.map((example) => (
+        <button
+          key={example.label}
+          type="button"
+          onClick={example.onPick}
+          className="tech-pill min-h-8 hover:text-text-primary transition-colors"
+        >
+          {example.label}
+        </button>
+      ))}
+      <span className="ml-auto flex gap-1.5">
+        <label className="btn-ghost min-h-8 cursor-pointer whitespace-nowrap px-2.5 py-1 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text-primary">
+          Open file
+          <input
+            type="file"
+            accept={accept}
+            className="sr-only text-base"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              if (file.size > MAX_INPUT_BYTES) {
+                window.alert(`${file.name} is larger than 1 MB. Paste the part you want to check instead.`);
+                return;
+              }
+              onPick(await file.text());
+            }}
+          />
+        </label>
+        <button type="button" onClick={onClear} disabled={!canClear} className="btn-ghost min-h-8 whitespace-nowrap px-2.5 py-1 text-sm disabled:opacity-40">
+          Clear
+        </button>
+      </span>
+    </div>
+  );
+}
