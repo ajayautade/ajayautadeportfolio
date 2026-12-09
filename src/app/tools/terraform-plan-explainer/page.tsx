@@ -60,8 +60,9 @@ export default function TerraformPlanExplainerPage() {
           title: "What this tool does not do",
           body: (
             <>
-              It reads addresses, types and actions only. It never shows attribute values, so it will not tell you
-              which value changed, and it does not check drift, cost or policy. The list of stateful types is a common
+              It reads addresses, types and actions only, including imports and the drift Terraform recorded in the
+              plan. It never shows attribute values, so it will not tell you which value changed, and it does not
+              check cost or policy. The list of stateful types is a common
               subset, not every provider. Read the text plan before you apply.
             </>
           ),

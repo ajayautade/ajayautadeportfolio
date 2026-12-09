@@ -162,6 +162,8 @@ const KIND_LABEL: Record<ChangeKind, string> = {
   destroy: "Destroy",
   read: "Read data source",
   forget: "Forget (removed from state, not destroyed)",
+  import: "Import (added to state, not changed)",
+  move: "Move (new address, not changed)",
   other: "Other",
 };
 
@@ -186,6 +188,7 @@ function ChangeList({ title, items }: { title: string; items: PlannedChange[] })
                   , moved from <span className="[overflow-wrap:anywhere] font-mono">{c.previousAddress}</span>
                 </>
               )}
+              {c.importing && c.kind !== "import" && <>, imported by this plan</>}
               {c.kind === "other" && <>, actions {c.actions.join(", ")}</>}
             </span>
           </li>
@@ -342,7 +345,29 @@ export default function PlanExplainer() {
             <ChangeList title="Update in place" items={result.updates} />
             <ChangeList title="Read data source" items={result.reads} />
             <ChangeList title={KIND_LABEL.forget} items={result.forgets} />
+            <ChangeList title={KIND_LABEL.import} items={result.imports} />
+            <ChangeList title={KIND_LABEL.move} items={result.moves} />
             <ChangeList title="Other" items={result.others} />
+
+            {result.drift.length > 0 && (
+              <div className="mt-8">
+                <h3 className="type-eyebrow text-text-secondary">
+                  Changed outside of Terraform <span className="text-text-tertiary">({result.drift.length})</span>
+                </h3>
+                <ul className="mt-3 border-t border-border">
+                  {result.drift.map((d) => (
+                    <li key={d.address} className="border-b border-border py-3">
+                      <span className="block [overflow-wrap:anywhere] font-mono text-sm text-text-primary">{d.address}</span>
+                      <span className="mt-0.5 block text-sm text-text-tertiary">
+                        <span className="font-mono">{d.type}</span>,{" "}
+                        {d.kind === "destroy" ? "deleted" : d.kind === "update" ? "changed" : "changed in another way"} since
+                        the last apply
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {result.outputs.length > 0 && (
               <div className="mt-8">

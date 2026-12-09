@@ -82,7 +82,7 @@ describe("explainPlan: a mixed plan", () => {
   const s = summary(explainPlan(MIXED));
 
   it("counts each kind of change and ignores no-ops", () => {
-    expect(s.counts).toEqual({ create: 1, update: 1, replace: 2, destroy: 2, read: 1, forget: 0 });
+    expect(s.counts).toEqual({ create: 1, update: 1, replace: 2, destroy: 2, read: 1, forget: 0, import: 0, move: 0 });
     const all = [...s.flagged, ...s.creates, ...s.updates, ...s.reads, ...s.forgets, ...s.others].map((c) => c.address);
     expect(all).not.toContain("aws_vpc.main");
     expect(all).toHaveLength(7);
@@ -237,6 +237,84 @@ describe("explainPlan: other cases", () => {
   });
 });
 
+// Regression tests, fixed 2026-12-09. Was: a plan that only imports resources (actions ["no-op"] with change.importing)
+// or only shows drift (resource_drift) was reported as "No changes".
+describe("explainPlan: imports", () => {
+  /** Shape of `terraform show -json` from Terraform 1.15.5 for two import blocks on terraform_data resources. */
+  const IMPORT_ONLY = plan([
+    rc("terraform_data.a", ["no-op"], { provider_name: "terraform.io/builtin/terraform" }, { importing: { id: "SENTINEL-import-id-a" } }),
+    rc("terraform_data.b", ["no-op"], { provider_name: "terraform.io/builtin/terraform" }, { importing: { id: "SENTINEL-import-id-b" } }),
+  ]);
+
+  it("lists and counts an import-only plan instead of calling it empty", () => {
+    const s = summary(explainPlan(IMPORT_ONLY));
+    expect(s.counts.import).toBe(2);
+    expect(s.imports.map((c) => c.address)).toEqual(["terraform_data.a", "terraform_data.b"]);
+    expect(s.imports.every((c) => c.kind === "import" && c.importing)).toBe(true);
+    expect(s.terraformLine).toBe("Plan: 2 to import, 0 to add, 0 to change, 0 to destroy.");
+    expect(summaryLine(s)).toBe("2 to import, 0 to create, 0 to update, 0 to replace, 0 to destroy.");
+    expect(s.flagged).toEqual([]);
+  });
+
+  it("counts an import that is also updated once as an import and once as an update", () => {
+    const s = summary(
+      explainPlan(plan([rc("aws_s3_bucket.logs", ["update"], {}, { importing: { id: "logs" } }), rc("aws_instance.a", ["create"])])),
+    );
+    expect(s.counts).toMatchObject({ import: 1, update: 1, create: 1 });
+    expect(s.updates[0]).toMatchObject({ address: "aws_s3_bucket.logs", importing: true });
+    expect(s.imports).toEqual([]);
+    expect(s.terraformLine).toBe("Plan: 1 to import, 1 to add, 1 to change, 0 to destroy.");
+  });
+
+  it("never returns the import ID", () => {
+    expect(JSON.stringify(explainPlan(IMPORT_ONLY))).not.toContain("SENTINEL");
+    expect(redactPlan(IMPORT_ONLY)).not.toContain("SENTINEL");
+  });
+
+  it("keeps imports in share links", () => {
+    expect(explainPlan(redactPlan(IMPORT_ONLY)!)).toEqual(explainPlan(IMPORT_ONLY));
+  });
+});
+
+describe("explainPlan: drift", () => {
+  const drift = (address: string, actions: string[]) => {
+    const { address: a, mode, type, name, change } = rc(address, actions) as { address: string; mode: string; type: string; name: string; change: Change };
+    return { address: a, mode, type, name, change };
+  };
+  const DRIFT_ONLY = plan([rc("aws_instance.web", ["no-op"])], {
+    resource_drift: [drift("aws_instance.web", ["update"]), drift("aws_s3_bucket.tmp", ["delete"])],
+  });
+
+  it("says when nothing is planned but resources changed outside Terraform", () => {
+    const s = summary(explainPlan(DRIFT_ONLY));
+    expect(s.drift).toEqual([
+      { address: "aws_instance.web", type: "aws_instance", kind: "update" },
+      { address: "aws_s3_bucket.tmp", type: "aws_s3_bucket", kind: "destroy" },
+    ]);
+    expect(summaryLine(s)).toBe("No changes planned. 2 resources changed outside of Terraform.");
+    expect(s.terraformLine).toBe("No changes. Your infrastructure matches the configuration.");
+    expect(s.notes.join(" ")).toMatch(/changed outside of Terraform/);
+  });
+
+  it("reads a refresh-only plan that has resource_drift and no resource_changes", () => {
+    const s = summary(explainPlan(JSON.stringify({ format_version: "1.2", resource_drift: [drift("aws_instance.web", ["update"])] })));
+    expect(s.drift).toHaveLength(1);
+  });
+
+  it("notes drift next to planned changes", () => {
+    const s = summary(explainPlan(plan([rc("aws_instance.web", ["update"])], { resource_drift: [drift("aws_instance.web", ["update"])] })));
+    expect(s.counts.update).toBe(1);
+    expect(s.drift).toHaveLength(1);
+    expect(s.notes.join(" ")).toMatch(/1 resource changed outside of Terraform/);
+  });
+
+  it("keeps drift in share links without its values", () => {
+    const redacted = redactPlan(DRIFT_ONLY)!;
+    expect(redacted).not.toContain("SENTINEL");
+    expect(explainPlan(redacted)).toEqual(explainPlan(DRIFT_ONLY));
+  });
+});
+
 describe("explainPlan: empty plans", () => {
   it("reports no changes when everything is a no-op or there are no resource changes", () => {
     const msg = { empty: "No changes. Your infrastructure matches the configuration." };
@@ -285,6 +363,10 @@ describe("explainPlan: input that is not a plan", () => {
       "  # aws_instance.web will be created",
       "+ resource \"aws_instance\" \"web\" {",
       "No changes. Your infrastructure matches the configuration.",
+      // Terraform 1.15.5, import blocks: the text starts with the import progress lines.
+      'terraform_data.a: Preparing import... [id=aaa]\nterraform_data.a: Refreshing state... [id=aaa]\n\n  # terraform_data.a will be imported\n\nPlan: 1 to import, 0 to add, 0 to change, 0 to destroy.',
+      "aws_instance.web: Refreshing state... [id=i-0123]\n\nNote: Objects have changed outside of Terraform",
+      "Note: Objects have changed outside of Terraform",
     ]) {
       expect(err(text)).toMatch(/^This looks like the text output of terraform plan/);
     }
@@ -392,5 +474,27 @@ describe("redactPlan", () => {
     expect(redactPlan("not json")).toBeNull();
     expect(redactPlan("[]")).toBeNull();
     expect(redactPlan(JSON.stringify({ Statement: [] }))).toBeNull();
+  });
+});
+
+// Regression test, fixed 2026-12-09. Was: a plan whose only change is a moved block (actions ["no-op"] with
+// previous_address) was reported as "No changes", so the move was not mentioned.
+describe("explainPlan: moves", () => {
+  const MOVE_ONLY = plan([{ ...rc("aws_s3_bucket.logs", ["no-op"]), previous_address: "aws_s3_bucket.old" }]);
+
+  it("lists a move-only plan instead of calling it empty", () => {
+    const s = summary(explainPlan(MOVE_ONLY));
+    expect(s.counts.move).toBe(1);
+    expect(s.moves).toMatchObject([{ address: "aws_s3_bucket.logs", previousAddress: "aws_s3_bucket.old", kind: "move" }]);
+    expect(s.terraformLine).toBe("Plan: 0 to add, 0 to change, 0 to destroy.");
+    expect(summaryLine(s)).toBe("1 to move, 0 to create, 0 to update, 0 to replace, 0 to destroy.");
+  });
+
+  it("keeps moves in share links", () => {
+    expect(explainPlan(redactPlan(MOVE_ONLY)!)).toEqual(explainPlan(MOVE_ONLY));
+  });
+
+  it("still ignores a no-op that did not move", () => {
+    expect(explainPlan(plan([rc("aws_s3_bucket.logs", ["no-op"])]))).toHaveProperty("empty");
   });
 });
