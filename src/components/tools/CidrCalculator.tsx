@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import CopyButton from "@/components/site/CopyButton";
-import { describeCidr, parseCidr, splitCidr } from "@/lib/cidr";
+import { COPY_LIMIT, describeCidr, parseCidr, splitCidr, subnetList } from "@/lib/cidr";
 import { cleanInt, cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { Examples, FieldLabel, inputClass, Row } from "./fields";
@@ -25,6 +25,7 @@ export default function CidrCalculator() {
   const options = ok ? Array.from({ length: Math.min(8, 32 - parsed.prefix) }, (_, i) => parsed.prefix + i + 1) : [];
   const chosen = options.includes(newPrefix) ? newPrefix : options[Math.min(1, options.length - 1)];
   const split = ok && chosen ? splitCidr(parsed, chosen) : null;
+  const copy = ok && chosen ? subnetList(parsed, chosen) : null;
 
   useSharedHash(SHARE_KEYS, (params) => {
     const cidr = cleanText(params.get("cidr"), 50);
@@ -172,10 +173,14 @@ export default function CidrCalculator() {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-text-tertiary">
                     {split.count > split.subnets.length
-                      ? `Showing the first ${split.subnets.length} of ${number(split.count)}.`
+                      ? `Showing the first ${split.subnets.length} of ${number(split.count)}. ${
+                          copy?.capped
+                            ? `Copy list copies the first ${number(COPY_LIMIT)}.`
+                            : `Copy list copies all ${number(split.count)}.`
+                        }`
                       : "All subnets shown."}
                   </p>
-                  <CopyButton text={split.subnets.map((subnet) => subnet.cidr).join("\n")} label="Copy list" />
+                  <CopyButton text={(copy?.cidrs ?? []).join("\n")} label="Copy list" />
                 </div>
               </section>
             )}

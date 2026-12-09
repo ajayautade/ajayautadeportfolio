@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Cidr, describeCidr, parseCidr, splitCidr, toIp } from "./cidr";
+import { type Cidr, COPY_LIMIT, describeCidr, parseCidr, splitCidr, subnetList, toIp } from "./cidr";
 
 function parsed(input: string): Cidr {
   const result = parseCidr(input);
@@ -137,6 +137,35 @@ describe("describeCidr", () => {
   ])("classifies %s as %s", (cidr, scope) => {
     expect(info(cidr).scope).toBe(scope);
   });
+
+  // Regression test, fixed 2026-12-09. Was: documentation, benchmarking, reserved and other special-purpose ranges from
+  // the IANA IPv4 special-purpose registry were reported as "Public".
+  it.each([
+    ["192.0.2.0/24", "Documentation (TEST-NET-1, RFC 5737)"],
+    ["198.51.100.0/24", "Documentation (TEST-NET-2, RFC 5737)"],
+    ["203.0.113.7/32", "Documentation (TEST-NET-3, RFC 5737)"],
+    ["100.100.0.0/16", "Shared address space (RFC 6598, carrier-grade NAT)"],
+    ["169.254.0.0/16", "Link-local"],
+    ["198.18.0.0/15", "Benchmarking (RFC 2544)"],
+    ["198.19.255.0/24", "Benchmarking (RFC 2544)"],
+    ["192.0.0.0/24", "IETF protocol assignments (RFC 6890)"],
+    ["240.0.0.0/4", "Reserved (RFC 1112)"],
+    ["250.1.0.0/16", "Reserved (RFC 1112)"],
+    ["255.255.255.255/32", "Limited broadcast (RFC 919)"],
+    ["0.0.0.0/8", "This network (RFC 791)"],
+    ["127.0.0.0/8", "Loopback"],
+    ["239.1.0.0/16", "Multicast"],
+    ["198.20.0.0/16", "Public"],
+    ["192.0.3.0/24", "Public"],
+  ])("classifies special-purpose %s as %s", (cidr, scope) => {
+    expect(info(cidr).scope).toBe(scope);
+  });
+
+  it("does not give a block the label of a smaller special range inside it", () => {
+    expect(info("0.0.0.0/0").scope).toBe("Mixed: includes special-purpose ranges");
+    expect(info("192.0.0.0/16").scope).toBe("Mixed: includes special-purpose ranges");
+    expect(info("172.0.0.0/8").scope).toBe("Mixed: includes special-purpose ranges");
+  });
 });
 
 describe("splitCidr", () => {
@@ -163,6 +192,19 @@ describe("splitCidr", () => {
     const { count, subnets } = splitCidr(parsed("10.0.0.0/16"), 24, 3);
     expect(count).toBe(256);
     expect(subnets.map((s) => s.cidr)).toEqual(["10.0.0.0/24", "10.0.1.0/24", "10.0.2.0/24"]);
+  });
+
+  // Regression test, fixed 2026-12-09. Was: "Copy list" copied only the 64 subnets shown in the table.
+  it("lists every subnet for copying, up to COPY_LIMIT", () => {
+    const all = subnetList(parsed("10.0.0.0/16"), 24);
+    expect(all.capped).toBe(false);
+    expect(all.cidrs).toHaveLength(256);
+    expect(all.cidrs[255]).toBe("10.0.255.0/24");
+
+    const capped = subnetList(parsed("10.0.0.0/8"), 24);
+    expect(capped.capped).toBe(true);
+    expect(capped.cidrs).toHaveLength(COPY_LIMIT);
+    expect(COPY_LIMIT).toBe(4096);
   });
 
   it("splits into /32 single hosts", () => {

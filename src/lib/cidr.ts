@@ -34,16 +34,37 @@ export function parseCidr(input: string): Cidr | { error: string } {
   return { ip, prefix };
 }
 
-function scopeOf(network: number): string {
-  const inRange = (base: string, prefix: number) => {
-    const parsed = parseCidr(`${base}/${prefix}`) as Cidr;
-    return (network & maskOf(prefix)) >>> 0 === parsed.ip;
-  };
-  if (inRange("10.0.0.0", 8) || inRange("172.16.0.0", 12) || inRange("192.168.0.0", 16)) return "Private (RFC 1918)";
-  if (inRange("100.64.0.0", 10)) return "Shared address space (RFC 6598, carrier-grade NAT)";
-  if (inRange("127.0.0.0", 8)) return "Loopback";
-  if (inRange("169.254.0.0", 16)) return "Link-local";
-  if (inRange("224.0.0.0", 4)) return "Multicast";
+/**
+ * Ranges that are not ordinary public unicast space, from the IANA IPv4 special-purpose address registry plus
+ * multicast. More specific ranges come first.
+ */
+const SPECIAL_RANGES: [string, string][] = [
+  ["255.255.255.255/32", "Limited broadcast (RFC 919)"],
+  ["0.0.0.0/8", "This network (RFC 791)"],
+  ["10.0.0.0/8", "Private (RFC 1918)"],
+  ["172.16.0.0/12", "Private (RFC 1918)"],
+  ["192.168.0.0/16", "Private (RFC 1918)"],
+  ["100.64.0.0/10", "Shared address space (RFC 6598, carrier-grade NAT)"],
+  ["127.0.0.0/8", "Loopback"],
+  ["169.254.0.0/16", "Link-local"],
+  ["192.0.0.0/24", "IETF protocol assignments (RFC 6890)"],
+  ["192.0.2.0/24", "Documentation (TEST-NET-1, RFC 5737)"],
+  ["198.51.100.0/24", "Documentation (TEST-NET-2, RFC 5737)"],
+  ["203.0.113.0/24", "Documentation (TEST-NET-3, RFC 5737)"],
+  ["198.18.0.0/15", "Benchmarking (RFC 2544)"],
+  ["224.0.0.0/4", "Multicast"],
+  ["240.0.0.0/4", "Reserved (RFC 1112)"],
+];
+
+function scopeOf(network: number, prefix: number): string {
+  const ranges = SPECIAL_RANGES.map(([cidr, label]) => ({ ...(parseCidr(cidr) as Cidr), label }));
+  // The block sits wholly inside a special range.
+  const inside = ranges.find((r) => prefix >= r.prefix && (network & maskOf(r.prefix)) >>> 0 === r.ip);
+  if (inside) return inside.label;
+  // The block is larger than a special range and contains it, e.g. 0.0.0.0/0.
+  if (ranges.some((r) => r.prefix > prefix && (r.ip & maskOf(prefix)) >>> 0 === network)) {
+    return "Mixed: includes special-purpose ranges";
+  }
   return "Public";
 }
 
@@ -65,7 +86,7 @@ export function describeCidr({ ip, prefix }: Cidr): CidrInfo {
     total,
     usable,
     awsUsable: prefix >= 16 && prefix <= 28 ? total - 5 : null,
-    scope: scopeOf(network),
+    scope: scopeOf(network, prefix),
   };
 }
 
@@ -74,6 +95,15 @@ export interface Subnet {
   first: string;
   last: string;
   usable: number;
+}
+
+/** Most subnets "Copy list" puts on the clipboard. */
+export const COPY_LIMIT = 4096;
+
+/** Every subnet's CIDR for copying, up to `limit`; `capped` is true when there are more. */
+export function subnetList(cidr: Cidr, newPrefix: number, limit = COPY_LIMIT): { cidrs: string[]; capped: boolean } {
+  const { count, subnets } = splitCidr(cidr, newPrefix, limit);
+  return { cidrs: subnets.map((s) => s.cidr), capped: count > subnets.length };
 }
 
 /** Split a block into equal subnets of `newPrefix`. Returns at most `limit` rows plus the full count. */
