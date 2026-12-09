@@ -3,9 +3,18 @@ import {
   analyzeExpr,
   buildRules,
   checkRules,
+  durationWords,
   errorBudget,
+  isDnsSubdomain,
+  isHeartbeat,
+  isLabelKey,
+  isLabelValue,
+  isNamespaceName,
+  parseLabelList,
+  percentToFraction,
   parseDuration,
   stripPromql,
+  TEMPLATE_GROUPS,
   TEMPLATES,
   type BuildInput,
   type CheckResult,
@@ -73,11 +82,11 @@ describe("buildRules", () => {
     });
   });
 
-  it("writes output its own checker has nothing against", () => {
+  it("writes output its own checker has nothing against, apart from OOMKilled's intended missing for:", () => {
     const r = buildAll();
     if ("errors" in r) throw new Error(r.errors.join("; "));
     const check = ok(r.yaml);
-    expect(check.findings).toEqual([]);
+    expect(check.findings.map((f) => [f.id, f.rule])).toEqual([["no-for", "KubeContainerOOMKilled"]]);
     expect(check.alerts).toBe(TEMPLATES.length + 1);
   });
 
@@ -86,7 +95,8 @@ describe("buildRules", () => {
     if ("errors" in r) throw new Error(r.errors.join("; "));
     expect(r.yaml).not.toContain("runbook_url");
     const check = ok(r.yaml);
-    expect(new Set(ids(check))).toEqual(new Set(["no-runbook"]));
+    expect(new Set(ids(check))).toEqual(new Set(["no-runbook", "no-for"]));
+    expect(check.findings.filter((f) => f.id === "no-for").map((f) => f.rule)).toEqual(["KubeContainerOOMKilled"]);
   });
 
   it("appends the alert name to the runbook base", () => {
@@ -450,5 +460,264 @@ spec:
     expect(checkRules("")).toEqual({ error: "Paste a rule file to check." });
     expect(checkRules("apiVersion: v1\nkind: ConfigMap\n")).toHaveProperty("error");
     expect(checkRules("groups:\n\t- name: g\n")).toEqual({ error: "Line 2 is indented with a tab. YAML only allows spaces." });
+  });
+});
+
+describe("Kubernetes templates", () => {
+  // Copied from src/content/posts/kubernetes-prometheus-alert-rules.tsx: with default values the builder writes the same rules.
+  const ARTICLE: Record<string, { alert: string; expr: string; for: string; severity: string; summary: string; description: string }> = {
+    "crash-looping": {
+      alert: "KubePodCrashLooping",
+      expr: 'max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}[5m]) >= 1',
+      for: "15m",
+      severity: "warning",
+      summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) is crash looping",
+      description: "The container has been restarting in a loop for 15 minutes. Check kubectl logs --previous.",
+    },
+    "oom-killed": {
+      alert: "KubeContainerOOMKilled",
+      expr: '(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1)\nand on (namespace, pod, container)\n(increase(kube_pod_container_status_restarts_total[10m]) > 0)',
+      for: "",
+      severity: "warning",
+      summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOMKilled",
+      description: "The container used more memory than its limit and was killed in the last 10 minutes.",
+    },
+    "pod-not-ready": {
+      alert: "KubePodNotReady",
+      expr: 'sum by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Unknown"}) > 0',
+      for: "15m",
+      severity: "warning",
+      summary: "{{ $labels.namespace }}/{{ $labels.pod }} has not been ready for 15 minutes",
+      description: "The pod is stuck in Pending or Unknown. kubectl describe pod shows why.",
+    },
+    "deployment-replicas": {
+      alert: "KubeDeploymentReplicasMismatch",
+      expr: "kube_deployment_spec_replicas > kube_deployment_status_replicas_available",
+      for: "15m",
+      severity: "warning",
+      summary: "{{ $labels.namespace }}/{{ $labels.deployment }} is missing replicas",
+      description: "Fewer replicas are available than the Deployment asks for, for 15 minutes.",
+    },
+    "hpa-maxed": {
+      alert: "KubeHpaMaxedOut",
+      expr: "(kube_horizontalpodautoscaler_status_current_replicas == kube_horizontalpodautoscaler_spec_max_replicas)\nand on (namespace, horizontalpodautoscaler)\n(kube_horizontalpodautoscaler_spec_max_replicas != kube_horizontalpodautoscaler_spec_min_replicas)",
+      for: "15m",
+      severity: "warning",
+      summary: "{{ $labels.namespace }}/{{ $labels.horizontalpodautoscaler }} is at its maximum replicas",
+      description: "The autoscaler has been at its maximum for 15 minutes and cannot add more pods.",
+    },
+    "job-failed": {
+      alert: "KubeJobFailed",
+      expr: 'kube_job_failed{condition="true"} > 0',
+      for: "15m",
+      severity: "warning",
+      summary: "Job {{ $labels.namespace }}/{{ $labels.job_name }} failed",
+      description: "Delete the Job once you have read its logs, or the alert keeps firing.",
+    },
+    "container-memory": {
+      alert: "KubeContainerMemoryNearLimit",
+      expr: 'max by (namespace, pod, container) (container_memory_working_set_bytes{container!="", image!=""})\n/ on (namespace, pod, container)\nmax by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory"})\n> 0.9',
+      for: "15m",
+      severity: "warning",
+      summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) is above 90% of its memory limit",
+      description: "At the limit the container is OOMKilled. Raise the limit or find out why memory keeps growing.",
+    },
+    "cpu-throttling": {
+      alert: "KubeCPUThrottlingHigh",
+      expr: 'sum by (namespace, pod, container) (increase(container_cpu_cfs_throttled_periods_total{container!=""}[5m]))\n/ on (namespace, pod, container)\nsum by (namespace, pod, container) (increase(container_cpu_cfs_periods_total{container!=""}[5m]))\n> 0.25',
+      for: "15m",
+      severity: "info",
+      summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) is throttled in over 25% of CPU periods",
+      description: "The container keeps hitting its CPU limit, which shows up as slow responses rather than errors.",
+    },
+    "node-not-ready": {
+      alert: "KubeNodeNotReady",
+      expr: 'kube_node_status_condition{condition="Ready", status="true"} == 0',
+      for: "15m",
+      severity: "critical",
+      summary: "Node {{ $labels.node }} is not ready",
+      description: "The node has not reported Ready for 15 minutes.",
+    },
+    "node-pressure": {
+      alert: "KubeNodePressure",
+      expr: 'kube_node_status_condition{condition=~"MemoryPressure|DiskPressure|PIDPressure", status="true"} == 1',
+      for: "5m",
+      severity: "warning",
+      summary: "Node {{ $labels.node }} reports {{ $labels.condition }}",
+      description: "The kubelet starts evicting pods from this node if the pressure continues.",
+    },
+    "pv-free": {
+      alert: "KubePersistentVolumeFillingUp",
+      expr: "kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.03",
+      for: "1m",
+      severity: "critical",
+      summary: "Volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has less than 3% free",
+      description: "The application on this volume will start failing writes very soon.",
+    },
+    "pv-filling": {
+      alert: "KubePersistentVolumeFillingUpSoon",
+      expr: "(kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.15)\nand predict_linear(kubelet_volume_stats_available_bytes[6h], 4 * 24 * 3600) < 0",
+      for: "1h",
+      severity: "warning",
+      summary: "Volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} will be full within 4 days",
+      description: "Less than 15% is free and the trend over the last 6 hours runs out within 4 days.",
+    },
+    watchdog: {
+      alert: "Watchdog",
+      expr: "vector(1)",
+      for: "",
+      severity: "none",
+      summary: "Always firing, to prove the alerting pipeline works",
+      description: "Route this to a dead man's switch. If it stops arriving, Prometheus or Alertmanager is down.",
+    },
+  };
+
+  it("writes the article's rules with the default values", () => {
+    for (const [template, expected] of Object.entries(ARTICLE)) {
+      const r = buildRules({ groupName: "k8s", format: "file", alerts: [{ template: template as TemplateId }] });
+      if ("errors" in r) throw new Error(r.errors.join("; "));
+      expect(r.rules, template).toEqual([expected]);
+    }
+  });
+
+  it("adds a namespace filter to every selector when one is given", () => {
+    const r = buildRules({
+      groupName: "k8s",
+      format: "file",
+      alerts: [
+        { template: "crash-looping", values: { namespace: "prod" } },
+        { template: "deployment-replicas", values: { namespace: "prod" } },
+        { template: "container-memory", values: { namespace: "prod", threshold: "80" } },
+        { template: "pv-filling", values: { namespace: "prod", days: "1", lookback: "12h" } },
+      ],
+    });
+    if ("errors" in r) throw new Error(r.errors.join("; "));
+    const [crash, deploy, memory, pv] = r.rules;
+    expect(crash.expr).toBe('max_over_time(kube_pod_container_status_waiting_reason{namespace="prod", reason="CrashLoopBackOff"}[5m]) >= 1');
+    expect(deploy.expr).toBe('kube_deployment_spec_replicas{namespace="prod"} > kube_deployment_status_replicas_available{namespace="prod"}');
+    expect(memory.expr).toContain('container_memory_working_set_bytes{namespace="prod", container!="", image!=""}');
+    expect(memory.expr.endsWith("> 0.8")).toBe(true);
+    expect(memory.summary).toContain("above 80% of its memory limit");
+    expect(pv.expr).toContain('predict_linear(kubelet_volume_stats_available_bytes{namespace="prod"}[12h], 1 * 24 * 3600) < 0');
+    expect(pv.summary).toContain("within 1 day");
+    expect(pv.description).toContain("the last 12 hours");
+  });
+
+  it("keeps the wording in step with for:", () => {
+    const r = buildRules({
+      groupName: "k8s",
+      format: "file",
+      alerts: [
+        { template: "node-not-ready", forDuration: "1h" },
+        { template: "deployment-replicas", forDuration: "" },
+      ],
+    });
+    if ("errors" in r) throw new Error(r.errors.join("; "));
+    expect(r.rules[0].description).toBe("The node has not reported Ready for 1 hour.");
+    expect(r.rules[1].description).toBe("Fewer replicas are available than the Deployment asks for.");
+  });
+
+  it("puts every template in a listed group, and every group has templates", () => {
+    const groups = TEMPLATE_GROUPS.map((g) => g.id);
+    for (const t of TEMPLATES) expect(groups, t.id).toContain(t.group);
+    for (const g of groups) expect(TEMPLATES.some((t) => t.group === g), g).toBe(true);
+  });
+
+  it("turns percentages and durations into the article's wording", () => {
+    expect(percentToFraction("90")).toBe("0.9");
+    expect(percentToFraction("3")).toBe("0.03");
+    expect(percentToFraction("12.5")).toBe("0.125");
+    expect(durationWords("15m")).toBe("15 minutes");
+    expect(durationWords("1h")).toBe("1 hour");
+    expect(durationWords("1h30m")).toBe("1h30m");
+  });
+});
+
+describe("Watchdog heartbeat", () => {
+  const watchdog = (extra = "") => `groups:
+- name: g
+  rules:
+  - alert: Watchdog
+    expr: vector(1)${extra}
+    labels:
+      severity: none
+    annotations:
+      summary: s
+      description: d
+      runbook_url: https://x
+`;
+
+  it("recognises exactly vector(1)", () => {
+    expect(isHeartbeat("vector(1)")).toBe(true);
+    expect(isHeartbeat(" vector( 1 ) ")).toBe(true);
+    expect(isHeartbeat("vector(0)")).toBe(false);
+    expect(isHeartbeat("vector(1) > 0")).toBe(false);
+    expect(isHeartbeat("up")).toBe(false);
+  });
+
+  it("does not ask an always-firing alert for a comparison or a for:", () => {
+    const r = ok(watchdog());
+    expect(r.findings).toEqual([]);
+    expect(r.passed.some((p) => p.startsWith("Watchdog is vector(1), so it is always firing on purpose"))).toBe(true);
+    expect(r.passed).toContain("Every alert waits for a for: duration before firing.");
+  });
+
+  it("still checks other alerts called Watchdog normally", () => {
+    const r = ok(watchdog().replace("vector(1)", "up"));
+    expect(ids(r).sort()).toEqual(["no-comparison", "no-for"]);
+  });
+});
+
+describe("PrometheusRule metadata", () => {
+  const crd = (extra: Partial<BuildInput>) => buildRules({ groupName: "k8s", format: "crd", alerts: [{ template: "watchdog" }], ...extra });
+
+  it("writes name, namespace and labels", () => {
+    const r = crd({ crdName: "kubernetes-alerts", crdNamespace: "monitoring", crdLabels: "release=kube-prometheus-stack\nteam: platform, example.com/owner=sre" });
+    if ("errors" in r) throw new Error(r.errors.join("; "));
+    expect(r.yaml.startsWith(
+      "apiVersion: monitoring.coreos.com/v1\nkind: PrometheusRule\nmetadata:\n  name: kubernetes-alerts\n  namespace: monitoring\n  labels:\n    release: kube-prometheus-stack\n    team: platform\n    example.com/owner: sre\nspec:\n",
+    )).toBe(true);
+    expect(r.fileName).toBe("kubernetes-alerts.yaml");
+    expect(ok(r.yaml).alerts).toBe(1);
+  });
+
+  it("derives the name from the group and leaves out an empty namespace", () => {
+    const r = crd({ crdName: " ", crdNamespace: "", crdLabels: "" });
+    if ("errors" in r) throw new Error(r.errors.join("; "));
+    expect(r.yaml).toContain("metadata:\n  name: k8s\nspec:");
+  });
+
+  it("validates names, namespaces and labels", () => {
+    const r = crd({ crdName: "Bad_Name", crdNamespace: "Monitoring", crdLabels: "release, -bad=x, ok=-bad-, a=b, a=c" });
+    if (!("errors" in r)) throw new Error("expected errors");
+    const text = r.errors.join("\n");
+    expect(text).toContain('Label "release" should be written as key=value');
+    expect(text).toContain('"-bad" is not a valid Kubernetes label key');
+    expect(text).toContain('"-bad-" is not a valid value for label ok');
+    expect(text).toContain("Label a is given twice");
+    expect(text).toContain("resource name should use lowercase");
+    expect(text).toContain("namespace should use lowercase");
+  });
+
+  it("ignores the metadata for a plain rule file", () => {
+    const r = buildRules({ groupName: "k8s", format: "file", alerts: [{ template: "watchdog" }], crdLabels: "not valid" });
+    expect("errors" in r).toBe(false);
+  });
+
+  it("follows the Kubernetes label rules", () => {
+    expect(isLabelKey("release")).toBe(true);
+    expect(isLabelKey("app.kubernetes.io/name")).toBe(true);
+    expect(isLabelKey("a".repeat(63))).toBe(true);
+    expect(isLabelKey("a".repeat(64))).toBe(false);
+    expect(isLabelKey("Bad_Prefix/name")).toBe(false);
+    expect(isLabelKey("/name")).toBe(false);
+    expect(isLabelKey("name-")).toBe(false);
+    expect(isLabelValue("")).toBe(true);
+    expect(isLabelValue("kube-prometheus-stack")).toBe(true);
+    expect(isLabelValue("has space")).toBe(false);
+    expect(parseLabelList(`release: "kube-prometheus-stack"`).labels).toEqual({ release: "kube-prometheus-stack" });
+    expect(isNamespaceName("monitoring")).toBe(true);
+    expect(isNamespaceName("my.ns")).toBe(false);
+    expect(isDnsSubdomain("my.rules-1")).toBe(true);
   });
 });

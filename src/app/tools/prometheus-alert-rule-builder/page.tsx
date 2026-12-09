@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Prometheus Alert Rules: Builder, Examples and Rule Checker";
 const description =
-  "Free Prometheus alert rule builder and checker: generate alerting rules for error rate, latency, target down, disk, memory, restarts, certificates and SLO burn rate, or paste a rule file to find missing for:, labels and expressions that never fire.";
+  "Free Prometheus alert rule builder and checker: generate alerting rules for error rate, latency, SLO burn rate, certificates, disk and memory, plus Kubernetes alerts for crash loops, OOM kills, pending pods, nodes and volumes, as a rule file or PrometheusRule. Or paste a rule file to find missing for:, labels and expressions that never fire.";
 const path = "/tools/prometheus-alert-rule-builder";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function PromAlertBuilderPage() {
   return (
     <ToolShell
       slug="prometheus-alert-rule-builder"
-      lead="Build Prometheus alerting rules from common examples, or paste a rule file to find alerts that will be noisy, silent or hard to act on."
+      lead="Build Prometheus alerting rules for services, servers and Kubernetes from common examples, or paste a rule file to find alerts that will be noisy, silent or hard to act on."
       description={description}
       notesHeading="What makes a good alert"
       notes={[
@@ -79,6 +79,44 @@ export default function PromAlertBuilderPage() {
               when 5% is used in 6 hours (6×). Each checks a long and a short window, so it stops firing soon after the
               errors stop. To see what an SLO target allows, use the{" "}
               <Link href="/tools/uptime-error-budget-calculator">uptime and error budget calculator</Link>.
+            </>
+          ),
+        },
+        {
+          title: "Kubernetes alerts",
+          body: (
+            <>
+              The Kubernetes templates use kube-state-metrics, kubelet volume stats and cAdvisor metrics, so those need to
+              be scraped. With the default values they write the same rules as my article{" "}
+              <Link href="/blog/kubernetes-prometheus-alert-rules">Prometheus alert rules every Kubernetes cluster needs</Link>
+              , which explains each threshold. <code>KubeContainerOOMKilled</code> has no <code>for:</code> on purpose, so
+              the checker flags it; the kill has already happened and there is nothing to wait for. If you run
+              kube-prometheus-stack, its default rules already include versions of most of these, so check what is loaded
+              before adding duplicates.
+            </>
+          ),
+        },
+        {
+          title: "Watchdog: the alert that always fires",
+          body: (
+            <>
+              <code>Watchdog</code> has the expression <code>vector(1)</code>, so it fires all the time. Route it to a
+              dead man&apos;s switch service, which tells you when it stops arriving: then Prometheus or Alertmanager is
+              down and no other alert would reach you either. The checker recognises an expression of exactly{" "}
+              <code>vector(1)</code> and does not ask it for a comparison or a <code>for:</code>.
+            </>
+          ),
+        },
+        {
+          title: "Why a PrometheusRule is not loaded",
+          body: (
+            <>
+              The Prometheus Operator only loads PrometheusRule objects whose labels match the <code>ruleSelector</code>{" "}
+              of the Prometheus resource, from the namespaces its <code>ruleNamespaceSelector</code> allows (by default,
+              only its own). With kube-prometheus-stack the selector usually expects a <code>release</code> label with
+              the Helm release name. See what yours expects with{" "}
+              <code>{"kubectl get prometheus -A -o jsonpath='{.items[*].spec.ruleSelector}'"}</code> and add those
+              labels in the builder.
             </>
           ),
         },

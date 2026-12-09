@@ -39,7 +39,31 @@ export type TemplateId =
   | "memory"
   | "pod-restarts"
   | "cert-expiry"
-  | "slo-burn";
+  | "slo-burn"
+  | "crash-looping"
+  | "oom-killed"
+  | "pod-not-ready"
+  | "deployment-replicas"
+  | "hpa-maxed"
+  | "job-failed"
+  | "container-memory"
+  | "cpu-throttling"
+  | "node-not-ready"
+  | "node-pressure"
+  | "pv-free"
+  | "pv-filling"
+  | "watchdog";
+
+export type TemplateGroup = "services" | "hosts" | "kubernetes-workloads" | "kubernetes-nodes" | "monitoring";
+
+/** The headings the builder lists templates under, in order. */
+export const TEMPLATE_GROUPS: { id: TemplateGroup; label: string }[] = [
+  { id: "services", label: "Services" },
+  { id: "kubernetes-workloads", label: "Kubernetes workloads" },
+  { id: "kubernetes-nodes", label: "Kubernetes nodes and volumes" },
+  { id: "hosts", label: "Servers (node exporter)" },
+  { id: "monitoring", label: "Monitoring itself" },
+];
 
 export type FieldKind = "text" | "metric" | "number" | "duration" | "select";
 
@@ -56,6 +80,7 @@ export interface FieldDef {
 
 export interface TemplateDef {
   id: TemplateId;
+  group: TemplateGroup;
   label: string;
   /** One line on what the alert catches. */
   summary: string;
@@ -71,10 +96,12 @@ export interface TemplateDef {
 export const SEVERITIES = ["critical", "warning", "info"] as const;
 
 const job = (def: string): FieldDef => ({ key: "job", label: "job label", kind: "text", default: def, hint: "leave empty for all", optional: true });
+const namespace: FieldDef = { key: "namespace", label: "namespace", kind: "text", default: "", hint: "leave empty for all", optional: true };
 
 export const TEMPLATES: TemplateDef[] = [
   {
     id: "error-rate",
+    group: "services",
     label: "High HTTP error rate",
     summary: "The share of requests answered with a 5xx status is above a percentage.",
     alertName: "HighErrorRate",
@@ -90,6 +117,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "latency",
+    group: "services",
     label: "High latency (percentile)",
     summary: "A latency percentile from a histogram is above a number of seconds.",
     alertName: "HighLatency",
@@ -105,6 +133,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "target-down",
+    group: "monitoring",
     label: "Target down",
     summary: "Prometheus cannot scrape a target (the up metric is 0).",
     alertName: "TargetDown",
@@ -114,6 +143,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "disk-filling",
+    group: "hosts",
     label: "Disk filling up",
     summary: "At the current rate, a filesystem will run out of space within a number of hours.",
     alertName: "DiskFillingUp",
@@ -127,6 +157,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "disk-free",
+    group: "hosts",
     label: "Low free disk space",
     summary: "A filesystem has less than a percentage of its space free.",
     alertName: "DiskSpaceLow",
@@ -136,6 +167,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "memory",
+    group: "hosts",
     label: "High memory use",
     summary: "A node is using more than a percentage of its memory.",
     alertName: "HighMemoryUsage",
@@ -145,6 +177,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "pod-restarts",
+    group: "kubernetes-workloads",
     label: "Container restarting",
     summary: "A Kubernetes container restarted more than a number of times in a window.",
     alertName: "ContainerRestarting",
@@ -158,6 +191,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "cert-expiry",
+    group: "services",
     label: "TLS certificate expiring",
     summary: "A certificate checked by the blackbox exporter expires within a number of days.",
     alertName: "CertificateExpiringSoon",
@@ -167,6 +201,7 @@ export const TEMPLATES: TemplateDef[] = [
   },
   {
     id: "slo-burn",
+    group: "services",
     label: "SLO error budget burn",
     summary: "A fast and a slow burn-rate alert for an availability SLO, each checked over a long and a short window.",
     alertName: "ErrorBudgetBurn",
@@ -179,6 +214,147 @@ export const TEMPLATES: TemplateDef[] = [
       { key: "status", label: "Status code label", kind: "metric", default: "status" },
       { key: "slo", label: "SLO target", kind: "number", default: "99.9", hint: "%" },
     ],
+  },
+  // Kubernetes: the rules from /blog/kubernetes-prometheus-alert-rules. With the default values the output
+  // matches the article. Metrics come from kube-state-metrics, the kubelet and cAdvisor.
+  {
+    id: "crash-looping",
+    group: "kubernetes-workloads",
+    label: "Pod crash looping",
+    summary: "A container is in CrashLoopBackOff, smoothed over 5 minutes so the alert does not flap between restarts.",
+    alertName: "KubePodCrashLooping",
+    defaultFor: "15m",
+    defaultSeverity: "warning",
+    fields: [namespace],
+  },
+  {
+    id: "oom-killed",
+    group: "kubernetes-workloads",
+    label: "Container OOMKilled",
+    summary: "A container was killed for using more memory than its limit and restarted recently. No for: on purpose: the kill has already happened.",
+    alertName: "KubeContainerOOMKilled",
+    defaultFor: "",
+    defaultSeverity: "warning",
+    fields: [namespace, { key: "window", label: "Restarted within", kind: "duration", default: "10m" }],
+  },
+  {
+    id: "pod-not-ready",
+    group: "kubernetes-workloads",
+    label: "Pod stuck in Pending",
+    summary: "A pod is in the Pending or Unknown phase, usually because nothing can schedule it or its image cannot be pulled.",
+    alertName: "KubePodNotReady",
+    defaultFor: "15m",
+    defaultSeverity: "warning",
+    fields: [namespace],
+  },
+  {
+    id: "deployment-replicas",
+    group: "kubernetes-workloads",
+    label: "Deployment missing replicas",
+    summary: "Fewer replicas are available than the Deployment asks for: a rollout that never finishes, or pods that cannot start.",
+    alertName: "KubeDeploymentReplicasMismatch",
+    defaultFor: "15m",
+    defaultSeverity: "warning",
+    fields: [namespace],
+  },
+  {
+    id: "hpa-maxed",
+    group: "kubernetes-workloads",
+    label: "Autoscaler at its maximum",
+    summary: "A HorizontalPodAutoscaler is at its maximum replicas and cannot add pods. Autoscalers whose minimum equals their maximum are skipped.",
+    alertName: "KubeHpaMaxedOut",
+    defaultFor: "15m",
+    defaultSeverity: "warning",
+    fields: [namespace],
+  },
+  {
+    id: "job-failed",
+    group: "kubernetes-workloads",
+    label: "Job failed",
+    summary: "A Kubernetes Job has failed. The alert keeps firing until the Job is deleted.",
+    alertName: "KubeJobFailed",
+    defaultFor: "15m",
+    defaultSeverity: "warning",
+    fields: [namespace],
+  },
+  {
+    id: "container-memory",
+    group: "kubernetes-workloads",
+    label: "Container near its memory limit",
+    summary: "A container's working set is above a percentage of its memory limit, before it is OOMKilled. Containers without a limit are skipped.",
+    alertName: "KubeContainerMemoryNearLimit",
+    defaultFor: "15m",
+    defaultSeverity: "warning",
+    fields: [namespace, { key: "threshold", label: "Memory used above", kind: "number", default: "90", hint: "% of limit" }],
+  },
+  {
+    id: "cpu-throttling",
+    group: "kubernetes-workloads",
+    label: "CPU throttling",
+    summary: "A container is throttled by its CPU limit in more than a percentage of scheduling periods, which shows up as latency.",
+    alertName: "KubeCPUThrottlingHigh",
+    defaultFor: "15m",
+    defaultSeverity: "info",
+    fields: [
+      namespace,
+      { key: "threshold", label: "Throttled above", kind: "number", default: "25", hint: "% of periods" },
+      { key: "window", label: "Rate window", kind: "duration", default: "5m" },
+    ],
+  },
+  {
+    id: "node-not-ready",
+    group: "kubernetes-nodes",
+    label: "Node not ready",
+    summary: "A Kubernetes node is not reporting the Ready condition.",
+    alertName: "KubeNodeNotReady",
+    defaultFor: "15m",
+    defaultSeverity: "critical",
+    fields: [],
+  },
+  {
+    id: "node-pressure",
+    group: "kubernetes-nodes",
+    label: "Node under pressure",
+    summary: "A node reports MemoryPressure, DiskPressure or PIDPressure, which comes before the kubelet evicts pods.",
+    alertName: "KubeNodePressure",
+    defaultFor: "5m",
+    defaultSeverity: "warning",
+    fields: [],
+  },
+  {
+    id: "pv-free",
+    group: "kubernetes-nodes",
+    label: "Persistent volume almost full",
+    summary: "A persistent volume has less than a percentage of its space free.",
+    alertName: "KubePersistentVolumeFillingUp",
+    defaultFor: "1m",
+    defaultSeverity: "critical",
+    fields: [namespace, { key: "threshold", label: "Free space below", kind: "number", default: "3", hint: "%" }],
+  },
+  {
+    id: "pv-filling",
+    group: "kubernetes-nodes",
+    label: "Persistent volume filling up",
+    summary: "A persistent volume is below a percentage free and, at the recent trend, runs out within a number of days.",
+    alertName: "KubePersistentVolumeFillingUpSoon",
+    defaultFor: "1h",
+    defaultSeverity: "warning",
+    fields: [
+      namespace,
+      { key: "threshold", label: "Free space below", kind: "number", default: "15", hint: "%" },
+      { key: "lookback", label: "Trend over", kind: "duration", default: "6h" },
+      { key: "days", label: "Full within", kind: "number", default: "4", hint: "days" },
+    ],
+  },
+  {
+    id: "watchdog",
+    group: "monitoring",
+    label: "Watchdog (always firing)",
+    summary: "An alert that always fires, for a dead man's switch service: if it stops arriving, Prometheus or Alertmanager is down.",
+    alertName: "Watchdog",
+    defaultFor: "",
+    defaultSeverity: "none",
+    fields: [],
   },
 ];
 
@@ -199,6 +375,57 @@ export interface BuildInput {
   runbookBase?: string;
   format: "file" | "crd";
   alerts: AlertChoice[];
+  /** PrometheusRule only: metadata.name (derived from the group name when empty). */
+  crdName?: string;
+  /** PrometheusRule only: metadata.namespace (left out when empty). */
+  crdNamespace?: string;
+  /** PrometheusRule only: metadata.labels as key=value pairs, separated by commas or new lines. */
+  crdLabels?: string;
+}
+
+const DNS_LABEL_RE = /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$/;
+const LABEL_NAME_RE = /^[A-Za-z0-9](?:[-A-Za-z0-9_.]*[A-Za-z0-9])?$/;
+
+/** A DNS subdomain as Kubernetes uses it: dot-separated DNS labels, 253 characters at most. */
+export function isDnsSubdomain(value: string): boolean {
+  return value.length > 0 && value.length <= 253 && value.split(".").every((part) => part.length <= 63 && DNS_LABEL_RE.test(part));
+}
+
+/** A Kubernetes namespace name: one DNS label, 63 characters at most. */
+export const isNamespaceName = (value: string) => value.length <= 63 && DNS_LABEL_RE.test(value);
+
+/** A Kubernetes label key: an optional DNS subdomain prefix and a slash, then a name of 63 characters at most. */
+export function isLabelKey(key: string): boolean {
+  const slash = key.lastIndexOf("/");
+  const prefix = slash === -1 ? null : key.slice(0, slash);
+  const name = slash === -1 ? key : key.slice(slash + 1);
+  if (prefix !== null && !isDnsSubdomain(prefix)) return false;
+  return name.length <= 63 && LABEL_NAME_RE.test(name);
+}
+
+/** A Kubernetes label value: empty, or 63 characters at most starting and ending with a letter or digit. */
+export const isLabelValue = (value: string) => value === "" || (value.length <= 63 && LABEL_NAME_RE.test(value));
+
+/** Reads "release=kube-prometheus-stack, team: platform" into labels, with an error per bad entry. */
+export function parseLabelList(text: string): { labels: Record<string, string>; errors: string[] } {
+  const labels: Record<string, string> = {};
+  const errors: string[] = [];
+  for (const raw of text.split(/[,\n]/)) {
+    const entry = raw.trim();
+    if (!entry) continue;
+    const m = /^([^=:\s]+)\s*[=:]\s*(.*)$/.exec(entry);
+    if (!m) {
+      errors.push(`Label "${entry}" should be written as key=value.`);
+      continue;
+    }
+    const key = m[1];
+    const value = m[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+    if (!isLabelKey(key)) errors.push(`"${key}" is not a valid Kubernetes label key.`);
+    else if (!isLabelValue(value)) errors.push(`"${value}" is not a valid value for label ${key}: up to 63 letters, digits, dashes, underscores or dots, starting and ending with a letter or digit.`);
+    else if (key in labels) errors.push(`Label ${key} is given twice.`);
+    else labels[key] = value;
+  }
+  return { labels, errors };
 }
 
 export interface BuiltRule {
@@ -224,6 +451,27 @@ function selector(...pairs: [string, string, string][]): string {
   return parts.length ? `{${parts.join(", ")}}` : "";
 }
 
+/** `{namespace="prod", reason="X"}`: an optional namespace filter in front of fixed matchers. */
+function nsSelector(ns: string, ...matchers: string[]): string {
+  const parts = [...(ns ? [`namespace="${escapeLabel(ns)}"`] : []), ...matchers];
+  return parts.length ? `{${parts.join(", ")}}` : "";
+}
+
+/** A percentage as a fraction, without float noise: 90 → "0.9", 3 → "0.03". */
+export function percentToFraction(percent: string): string {
+  return String(Number((Number(percent) / 100).toPrecision(6)));
+}
+
+const UNIT_WORDS: Record<string, string> = { s: "second", m: "minute", h: "hour", d: "day", w: "week", y: "year" };
+
+/** "15m" → "15 minutes", "1h" → "1 hour"; a duration with more than one unit is returned as written. */
+export function durationWords(duration: string): string {
+  const m = /^(\d+)([smhdwy])$/.exec(duration.trim());
+  if (!m) return duration.trim();
+  const n = Number(m[1]);
+  return `${n} ${UNIT_WORDS[m[2]]}${n === 1 ? "" : "s"}`;
+}
+
 /** Error budget as a fraction, without float noise: 99.9 → "0.001". */
 export function errorBudget(sloPercent: number): string {
   return String(Number(((100 - sloPercent) / 100).toPrecision(6)));
@@ -232,6 +480,10 @@ export function errorBudget(sloPercent: number): string {
 function rulesFor(t: TemplateDef, v: Record<string, string>, name: string, forDuration: string, severity: string): BuiltRule[] {
   const base = { alert: name, for: forDuration, severity };
   const fsFilter: [string, string, string] = ["fstype", "!~", "tmpfs|overlay"];
+  // " for 15 minutes", or nothing when the rule has no for:
+  const forWords = forDuration ? ` for ${durationWords(forDuration)}` : "";
+  const ns = v.namespace ?? "";
+  const who = "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }})";
   switch (t.id) {
     case "error-rate": {
       const all = selector(["job", "=", v.job]);
@@ -350,6 +602,153 @@ function rulesFor(t: TemplateDef, v: Record<string, string>, name: string, forDu
         },
       ];
     }
+    case "crash-looping":
+      return [
+        {
+          ...base,
+          expr: `max_over_time(kube_pod_container_status_waiting_reason${nsSelector(ns, 'reason="CrashLoopBackOff"')}[5m]) >= 1`,
+          summary: `${who} is crash looping`,
+          description: `The container has been restarting in a loop${forWords}. Check kubectl logs --previous.`,
+        },
+      ];
+    case "oom-killed":
+      return [
+        {
+          ...base,
+          expr: [
+            `(kube_pod_container_status_last_terminated_reason${nsSelector(ns, 'reason="OOMKilled"')} == 1)`,
+            "and on (namespace, pod, container)",
+            `(increase(kube_pod_container_status_restarts_total${nsSelector(ns)}[${v.window}]) > 0)`,
+          ].join("\n"),
+          summary: `${who} was OOMKilled`,
+          description: `The container used more memory than its limit and was killed in the last ${durationWords(v.window)}.`,
+        },
+      ];
+    case "pod-not-ready":
+      return [
+        {
+          ...base,
+          expr: `sum by (namespace, pod) (kube_pod_status_phase${nsSelector(ns, 'phase=~"Pending|Unknown"')}) > 0`,
+          summary: `{{ $labels.namespace }}/{{ $labels.pod }} has not been ready${forWords}`,
+          description: "The pod is stuck in Pending or Unknown. kubectl describe pod shows why.",
+        },
+      ];
+    case "deployment-replicas":
+      return [
+        {
+          ...base,
+          expr: `kube_deployment_spec_replicas${nsSelector(ns)} > kube_deployment_status_replicas_available${nsSelector(ns)}`,
+          summary: "{{ $labels.namespace }}/{{ $labels.deployment }} is missing replicas",
+          description: `Fewer replicas are available than the Deployment asks for${forWords ? `,${forWords}` : ""}.`,
+        },
+      ];
+    case "hpa-maxed": {
+      const sel = nsSelector(ns);
+      return [
+        {
+          ...base,
+          expr: [
+            `(kube_horizontalpodautoscaler_status_current_replicas${sel} == kube_horizontalpodautoscaler_spec_max_replicas${sel})`,
+            "and on (namespace, horizontalpodautoscaler)",
+            `(kube_horizontalpodautoscaler_spec_max_replicas${sel} != kube_horizontalpodautoscaler_spec_min_replicas${sel})`,
+          ].join("\n"),
+          summary: "{{ $labels.namespace }}/{{ $labels.horizontalpodautoscaler }} is at its maximum replicas",
+          description: `The autoscaler has been at its maximum${forWords} and cannot add more pods.`,
+        },
+      ];
+    }
+    case "job-failed":
+      return [
+        {
+          ...base,
+          expr: `kube_job_failed${nsSelector(ns, 'condition="true"')} > 0`,
+          summary: "Job {{ $labels.namespace }}/{{ $labels.job_name }} failed",
+          description: "Delete the Job once you have read its logs, or the alert keeps firing.",
+        },
+      ];
+    case "container-memory":
+      return [
+        {
+          ...base,
+          expr: [
+            `max by (namespace, pod, container) (container_memory_working_set_bytes${nsSelector(ns, 'container!=""', 'image!=""')})`,
+            "/ on (namespace, pod, container)",
+            `max by (namespace, pod, container) (kube_pod_container_resource_limits${nsSelector(ns, 'resource="memory"')})`,
+            `> ${percentToFraction(v.threshold)}`,
+          ].join("\n"),
+          summary: `${who} is above ${v.threshold}% of its memory limit`,
+          description: "At the limit the container is OOMKilled. Raise the limit or find out why memory keeps growing.",
+        },
+      ];
+    case "cpu-throttling": {
+      const sel = nsSelector(ns, 'container!=""');
+      return [
+        {
+          ...base,
+          expr: [
+            `sum by (namespace, pod, container) (increase(container_cpu_cfs_throttled_periods_total${sel}[${v.window}]))`,
+            "/ on (namespace, pod, container)",
+            `sum by (namespace, pod, container) (increase(container_cpu_cfs_periods_total${sel}[${v.window}]))`,
+            `> ${percentToFraction(v.threshold)}`,
+          ].join("\n"),
+          summary: `${who} is throttled in over ${v.threshold}% of CPU periods`,
+          description: "The container keeps hitting its CPU limit, which shows up as slow responses rather than errors.",
+        },
+      ];
+    }
+    case "node-not-ready":
+      return [
+        {
+          ...base,
+          expr: 'kube_node_status_condition{condition="Ready", status="true"} == 0',
+          summary: "Node {{ $labels.node }} is not ready",
+          description: `The node has not reported Ready${forWords}.`,
+        },
+      ];
+    case "node-pressure":
+      return [
+        {
+          ...base,
+          expr: 'kube_node_status_condition{condition=~"MemoryPressure|DiskPressure|PIDPressure", status="true"} == 1',
+          summary: "Node {{ $labels.node }} reports {{ $labels.condition }}",
+          description: "The kubelet starts evicting pods from this node if the pressure continues.",
+        },
+      ];
+    case "pv-free": {
+      const sel = nsSelector(ns);
+      return [
+        {
+          ...base,
+          expr: `kubelet_volume_stats_available_bytes${sel} / kubelet_volume_stats_capacity_bytes${sel} < ${percentToFraction(v.threshold)}`,
+          summary: `Volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has less than ${v.threshold}% free`,
+          description: "The application on this volume will start failing writes very soon.",
+        },
+      ];
+    }
+    case "pv-filling": {
+      const sel = nsSelector(ns);
+      const days = `${v.days} ${v.days === "1" ? "day" : "days"}`;
+      return [
+        {
+          ...base,
+          expr: [
+            `(kubelet_volume_stats_available_bytes${sel} / kubelet_volume_stats_capacity_bytes${sel} < ${percentToFraction(v.threshold)})`,
+            `and predict_linear(kubelet_volume_stats_available_bytes${sel}[${v.lookback}], ${v.days} * 24 * 3600) < 0`,
+          ].join("\n"),
+          summary: `Volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} will be full within ${days}`,
+          description: `Less than ${v.threshold}% is free and the trend over the last ${durationWords(v.lookback)} runs out within ${days}.`,
+        },
+      ];
+    }
+    case "watchdog":
+      return [
+        {
+          ...base,
+          expr: "vector(1)",
+          summary: "Always firing, to prove the alerting pipeline works",
+          description: "Route this to a dead man's switch. If it stops arriving, Prometheus or Alertmanager is down.",
+        },
+      ];
   }
 }
 
@@ -419,12 +818,21 @@ export function buildRules(input: BuildInput): BuildResult {
   const groups: Plain = [{ name: groupName, rules: ruleObjects }];
 
   if (input.format === "crd") {
-    const name = groupName.toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^-+|-+$/g, "") || "alerts";
+    const name = (input.crdName ?? "").trim() || groupName.toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "alerts";
+    const ns = (input.crdNamespace ?? "").trim();
+    const { labels, errors: labelErrors } = parseLabelList(input.crdLabels ?? "");
+    const crdErrors = [...labelErrors];
+    if (!isDnsSubdomain(name)) crdErrors.push("The resource name should use lowercase letters, digits, dashes and dots, starting and ending with a letter or digit.");
+    if (ns && !isNamespaceName(ns)) crdErrors.push("The namespace should use lowercase letters, digits and dashes, starting and ending with a letter or digit, 63 characters at most.");
+    if (crdErrors.length) return { errors: crdErrors };
+    const metadata: PlainMap = { name };
+    if (ns) metadata.namespace = ns;
+    if (Object.keys(labels).length) metadata.labels = labels;
     return {
       rules,
       fileName: `${name}.yaml`,
       command: `kubectl apply -f ${name}.yaml`,
-      yaml: toYaml({ apiVersion: "monitoring.coreos.com/v1", kind: "PrometheusRule", metadata: { name }, spec: { groups } }),
+      yaml: toYaml({ apiVersion: "monitoring.coreos.com/v1", kind: "PrometheusRule", metadata, spec: { groups } }),
     };
   }
   return { rules, fileName: "alerts.yml", command: "promtool check rules alerts.yml", yaml: toYaml({ groups }) };
@@ -447,6 +855,11 @@ export function stripPromql(expr: string): string {
   return expr
     .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`/g, '""')
     .replace(/#.*$/gm, "");
+}
+
+/** True for an expression that is exactly vector(1): an always-firing heartbeat such as Watchdog. */
+export function isHeartbeat(expr: string): boolean {
+  return /^\s*vector\s*\(\s*1\s*\)\s*$/.test(stripPromql(expr));
 }
 
 /** Every call to one of `names`, with its argument text (balanced parentheses). */
@@ -589,7 +1002,7 @@ export function analyzeExpr(expr: string, kind: "alert" | "record", scrapeMs: nu
     const flat = clean.replace(/\{[^{}]*\}/g, "").replace(/\[[^\]]*\]/g, "");
     const hasComparison = /(==|!=|>=|<=|>|<)/.test(flat);
     const usesAbsent = /\babsent(_over_time)?\s*\(/.test(flat);
-    if (!hasComparison && !usesAbsent) {
+    if (!hasComparison && !usesAbsent && !isHeartbeat(expr)) {
       issues.push({
         id: "no-comparison",
         severity: "medium",
@@ -696,6 +1109,7 @@ export function checkRules(text: string, scrapeInterval = "1m"): { error: string
   let alertCount = 0;
   let recordCount = 0;
   const tally = { noFor: 0, noSeverity: 0, noAnnotations: 0, shortRange: 0 };
+  const heartbeats: string[] = [];
 
   for (const list of groupLists) {
     const seenGroups = new Set<string>();
@@ -792,9 +1206,11 @@ export function checkRules(text: string, scrapeInterval = "1m"): { error: string
           ruleAdd({ id: "alert-dup", severity: "low", line, title: `${name} appears twice with the same labels`, detail: "Two rules with the same name and labels produce alerts that cannot be told apart. Reusing a name is fine when the severity differs (a warning and a critical version); otherwise rename one." });
         seenAlerts.set(name, labelKey);
 
+        const heartbeat = isHeartbeat(expr);
+        if (heartbeat) heartbeats.push(name);
         if (forValue !== undefined && parseDuration(forValue) === null) {
           ruleAdd({ id: "bad-duration", severity: "high", line: forNode?.line, title: `for: ${forValue} is not a valid duration`, detail: "Use a duration such as 5m. Prometheus will refuse to load the file." });
-        } else if (forValue === undefined || parseDuration(forValue) === 0) {
+        } else if (!heartbeat && (forValue === undefined || parseDuration(forValue) === 0)) {
           tally.noFor++;
           ruleAdd({
             id: "no-for",
@@ -843,6 +1259,8 @@ export function checkRules(text: string, scrapeInterval = "1m"): { error: string
   }
   if (alertCount + recordCount > 0 && tally.shortRange === 0 && /\b(rate|irate|increase)\s*\(/.test(text))
     passed.push(`Every rate() and increase() range is at least four times the ${scrapeInterval.trim()} scrape interval.`);
+  for (const name of [...new Set(heartbeats)])
+    passed.push(`${name} is vector(1), so it is always firing on purpose. Route it to a dead man's switch service, not to people.`);
 
   return { groups: groupCount, alerts: alertCount, records: recordCount, findings, passed };
 }
