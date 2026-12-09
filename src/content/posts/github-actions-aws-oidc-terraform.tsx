@@ -9,6 +9,7 @@ export const meta: PostMeta = {
   description:
     "Set up GitHub Actions OIDC for AWS with Terraform: the identity provider, a role locked to one repository and branch, a least-privilege policy, and the workflow.",
   date: "2026-11-06",
+  updated: "2026-12-09",
   tags: ["GitHub Actions", "AWS", "Terraform", "CI/CD", "IAM"],
   readingMinutes: 7,
   service: "ci-cd-automation",
@@ -233,6 +234,18 @@ export default function Article() {
           A job that uses a GitHub environment: <code>repo:ORG/REPO:environment:production</code>
         </li>
       </ul>
+      <Callout title="Repositories created or renamed after 15 July 2026">
+        <p>
+          GitHub now adds the numeric owner and repository IDs to the subject for repositories created, renamed or
+          transferred after 15 July 2026, for example{" "}
+          <code>repo:ORG@123456/REPO@456789:ref:refs/heads/main</code>. A policy that only allows the name-only
+          form rejects those tokens. How to find the IDs and allow both forms is in{" "}
+          <A href="/blog/github-actions-oidc-not-authorized-assumerolewithwebidentity">
+            fixing &quot;Not authorized to perform sts:AssumeRoleWithWebIdentity&quot;
+          </A>
+          .
+        </p>
+      </Callout>
       <p>
         Be careful with wildcards. <code>repo:ORG/REPO:*</code> lets pull request runs assume the role too,
         which is usually not what you want for a role that can push images.
@@ -272,8 +285,9 @@ export default function Article() {
       <p>
         <strong>&quot;Not authorized to perform sts:AssumeRoleWithWebIdentity&quot;.</strong> Almost always
         the <code>sub</code> condition. Check for a typo in the organisation or repository name, a branch
-        other than the one in the policy, or a job that uses an environment, which changes the claim format
-        completely.
+        other than the one in the policy, a job that uses an environment, which changes the claim format
+        completely, or a newer repository that sends the subject with IDs. There is a full walkthrough in{" "}
+        <A href="/blog/github-actions-oidc-not-authorized-assumerolewithwebidentity">a separate article</A>.
       </p>
       <p>
         <strong>The provider already exists.</strong> If <code>terraform apply</code> fails because the
