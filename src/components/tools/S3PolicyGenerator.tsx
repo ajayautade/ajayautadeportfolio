@@ -30,13 +30,15 @@ const CORS_OUTPUTS = [
 type PolicyOut = (typeof POLICY_OUTPUTS)[number]["id"];
 type CorsOut = (typeof CORS_OUTPUTS)[number]["id"];
 
-const SHARE_KEYS = ["b", "p", "on", "cfa", "cfd", "vpce", "vx", "gp", "ga", "co", "cm", "ch", "ce", "cx"];
+const SHARE_KEYS = ["b", "p", "on", "cfa", "cfd", "cl", "vpce", "vx", "ip", "ipv", "org", "gp", "ga", "kk", "co", "cm", "ch", "ce", "cx"];
 
 const RULES = [
   { id: "cf", label: "Serve it through CloudFront", hint: "origin access control" },
   { id: "https", label: "Refuse plain HTTP", hint: "aws:SecureTransport" },
   { id: "grant", label: "Give a role or another account access" },
   { id: "vpce", label: "Only allow requests through a VPC endpoint" },
+  { id: "ip", label: "Only allow requests from listed IP addresses", hint: "aws:SourceIp" },
+  { id: "org", label: "Only allow principals in my AWS organization", hint: "aws:PrincipalOrgID" },
   { id: "kms", label: "Refuse uploads without SSE-KMS" },
   { id: "public", label: "Public read for a static website", hint: "not recommended" },
   { id: "cors", label: "Add a CORS configuration", hint: "browser access" },
@@ -91,6 +93,11 @@ export default function S3PolicyGenerator() {
   const [cfDistribution, setCfDistribution] = useState("E2QWRUHAPOMQZL");
   const [vpceId, setVpceId] = useState("vpce-1a2b3c4d5e6f7a8b9");
   const [vpceExcept, setVpceExcept] = useState("");
+  const [cfList, setCfList] = useState(false);
+  const [ipRanges, setIpRanges] = useState("203.0.113.0/24");
+  const [ipEndpoints, setIpEndpoints] = useState("");
+  const [orgId, setOrgId] = useState("o-a1b2c3d4e5");
+  const [kmsKey, setKmsKey] = useState("");
   const [principal, setPrincipal] = useState("arn:aws:iam::210987654321:role/reporting");
   const [access, setAccess] = useState<Access>("read");
   const [origins, setOrigins] = useState(PRESIGNED_UPLOAD_CORS.origins.join("\n"));
@@ -112,14 +119,17 @@ export default function S3PolicyGenerator() {
         : buildPolicy({
             bucket,
             prefix,
-            cloudfront: { enabled: on.has("cf"), accountId: cfAccount, distributionId: cfDistribution },
+            cloudfront: { enabled: on.has("cf"), accountId: cfAccount, distributionId: cfDistribution, listBucket: cfList },
             httpsOnly: on.has("https"),
             vpce: { enabled: on.has("vpce"), endpointId: vpceId, exceptRoleArn: vpceExcept },
+            ipAllow: { enabled: on.has("ip"), cidrs: splitLines(ipRanges), endpointIds: splitLines(ipEndpoints) },
+            org: { enabled: on.has("org"), orgId },
             grant: { enabled: on.has("grant"), principal, access },
             requireKms: on.has("kms"),
+            kmsKeyArn: kmsKey,
             publicRead: on.has("public"),
           }),
-    [policyRules, bucket, prefix, on, cfAccount, cfDistribution, vpceId, vpceExcept, principal, access],
+    [policyRules, bucket, prefix, on, cfAccount, cfDistribution, cfList, vpceId, vpceExcept, ipRanges, ipEndpoints, orgId, principal, access, kmsKey],
   );
 
   const cors = useMemo(
@@ -147,6 +157,15 @@ export default function S3PolicyGenerator() {
     if (cfa !== null) setCfAccount(cfa);
     const cfd = cleanText(params.get("cfd"), 20);
     if (cfd !== null) setCfDistribution(cfd);
+    if (params.get("cl") === "1") setCfList(true);
+    const ip = params.getAll("ip").map((r) => cleanText(r, 50)).filter((r): r is string => r !== null);
+    if (ip.length > 0) setIpRanges(ip.slice(0, 50).join("\n"));
+    const ipv = params.getAll("ipv").map((r) => cleanText(r, 30)).filter((r): r is string => r !== null);
+    if (ipv.length > 0) setIpEndpoints(ipv.slice(0, 20).join("\n"));
+    const org = cleanText(params.get("org"), 40);
+    if (org !== null) setOrgId(org);
+    const kk = cleanText(params.get("kk"), 200);
+    if (kk !== null) setKmsKey(kk);
     const v = cleanText(params.get("vpce"), 30);
     if (v !== null) setVpceId(v);
     const vx = cleanText(params.get("vx"), 300);
@@ -216,11 +235,61 @@ export default function S3PolicyGenerator() {
     </div>
   );
 
+  const area = (id: string, label: string, value: string, set: (v: string) => void, hint?: string, placeholder?: string) => (
+    <div>
+      <FieldLabel htmlFor={`s3-${id}`} hint={hint}>
+        {label}
+      </FieldLabel>
+      <textarea
+        id={`s3-${id}`}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => {
+          touch();
+          set(event.target.value);
+        }}
+        rows={3}
+        spellCheck={false}
+        autoComplete="off"
+        className={inputClass}
+      />
+    </div>
+  );
+
   const details: Partial<Record<RuleId, React.ReactNode>> = {
     cf: (
-      <div className="grid gap-5 sm:grid-cols-2">
-        {text("cf-account", "Account ID", cfAccount, setCfAccount, "owns the distribution")}
-        {text("cf-dist", "Distribution ID", cfDistribution, setCfDistribution, "starts with E")}
+      <div className="grid gap-5">
+        <div className="grid gap-5 sm:grid-cols-2">
+          {text("cf-account", "Account ID", cfAccount, setCfAccount, "owns the distribution")}
+          {text("cf-dist", "Distribution ID", cfDistribution, setCfDistribution, "starts with E")}
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-text-primary">
+          <input
+            type="checkbox"
+            checked={cfList}
+            onChange={(event) => {
+              touch();
+              setCfList(event.target.checked);
+            }}
+            className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-text-primary)]"
+          />
+          <span>
+            Return 404 for missing objects
+            <span className="ml-2 text-sm text-text-tertiary">adds s3:ListBucket</span>
+          </span>
+        </label>
+      </div>
+    ),
+    ip: (
+      <div className="grid gap-5">
+        {area("ip-ranges", "Allowed IP addresses", ipRanges, setIpRanges, "one per line, IPv4 or IPv6", "203.0.113.0/24")}
+        {area("ip-vpce", "Also allow VPC endpoints", ipEndpoints, setIpEndpoints, "optional, one per line", "vpce-1a2b3c4d5e6f7a8b9")}
+      </div>
+    ),
+    org: <div className="grid gap-5">{text("org", "Organization ID", orgId, setOrgId, "starts with o-")}</div>,
+    kms: (
+      <div className="grid gap-5">
+        {text("kms-key", "Require one KMS key", kmsKey, setKmsKey, "optional key ARN", "arn:aws:kms:us-east-1:123456789012:key/…")}
       </div>
     ),
     vpce: (
@@ -459,8 +528,11 @@ export default function S3PolicyGenerator() {
               b: bucket,
               p: prefix,
               on: [...on],
-              ...(on.has("cf") ? { cfa: cfAccount, cfd: cfDistribution } : {}),
+              ...(on.has("cf") ? { cfa: cfAccount, cfd: cfDistribution, ...(cfList ? { cl: "1" } : {}) } : {}),
               ...(on.has("vpce") ? { vpce: vpceId, vx: vpceExcept } : {}),
+              ...(on.has("ip") ? { ip: splitLines(ipRanges), ipv: splitLines(ipEndpoints) } : {}),
+              ...(on.has("org") ? { org: orgId } : {}),
+              ...(on.has("kms") && kmsKey.trim() ? { kk: kmsKey.trim() } : {}),
               ...(on.has("grant") ? { gp: principal, ga: access } : {}),
               ...(on.has("cors")
                 ? { co: splitLines(origins), cm: methods, ch: allowedHeaders, ce: exposeHeaders, cx: maxAge }
