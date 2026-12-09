@@ -239,9 +239,9 @@ export function checkWorkflow(text: string): { error: string } | CheckResult {
   }
   if (!findings.some((f) => f.id === "injection")) passed.push("No untrusted event data pasted into run scripts");
 
-  // 4. pull_request_target with a checkout of the PR head.
+  // 4. pull_request_target with a checkout of the PR's code ("pwn request").
   const onLine = lines.find((l) => l.indent === 0 && /^(["']?)(on|true)\1\s*:/.test(l.text));
-  let prTarget = false;
+  let prTargetLine: Line | undefined;
   if (onLine) {
     const i = lines.indexOf(onLine);
     let end = lines.length;
@@ -250,23 +250,55 @@ export function checkWorkflow(text: string): { error: string } | CheckResult {
         end = j;
         break;
       }
-    prTarget = lines.slice(i, end).some((l) => /\bpull_request_target\b/.test(l.text));
+    prTargetLine = lines.slice(i, end).find((l) => /\bpull_request_target\b/.test(l.text));
   }
-  if (prTarget) {
-    for (const l of lines) {
-      if (keyOf(l.text) !== "ref") continue;
-      if (/github\.event\.pull_request\.head\.(sha|ref)|github\.head_ref/.test(valueOf(l.text)))
-        add({
-          id: "prt-checkout",
-          severity: "high",
-          line: l.n,
-          title: "pull_request_target checks out the pull request's code",
-          detail:
-            "pull_request_target runs with your secrets and a write token, even for pull requests from forks, so building or running the fork's code hands both to its author.",
-          fix: "Use the pull_request trigger for anything that builds or runs the PR's code. Keep pull_request_target for labelling and commenting, without checking out the head.",
-          snippet: "on:\n  pull_request:\n    branches: [main]",
-        });
+  if (prTargetLine) {
+    // The PR head, the merge ref or merge commit, or the fork itself: all of them are code the PR's author wrote
+    const prCode =
+      /github\.event\.pull_request\.(head\.(sha|ref|repo\.full_name)|merge_commit_sha)|github\.head_ref|refs\/pull\/|\bpull\/\$\{\{|'refs\/pull\//;
+    const fetchesPr = /\bgh\s+pr\s+checkout\b|\bgit\s+(fetch|checkout|pull)\b.*\bpull\//;
+    // Steps that, after the checkout, run what is in the workspace: scripts, local actions, build and test actions
+    const inertUses = /^(actions\/(checkout|upload-artifact|download-artifact|cache|setup-[\w-]+)|docker:\/\/)/;
+    const runsCode = (l: Line) =>
+      keyOf(l.text) === "run" ||
+      keyOf(l.text) === "script" ||
+      (keyOf(l.text) === "uses" && !inertUses.test(valueOf(l.text).replace(/^["']/, "")));
+    const runBlocks = scriptBlocks(lines).filter((b) => b.key === "run");
+    const checkouts = lines.filter(
+      (l) =>
+        ((keyOf(l.text) === "ref" || keyOf(l.text) === "repository") && prCode.test(valueOf(l.text))) ||
+        runBlocks.some((b) => b.lines.includes(l) && fetchesPr.test(l.text)),
+    );
+    for (const l of checkouts) {
+      const i = lines.indexOf(l);
+      const job = jobs.find((j) => i >= j.start && i < j.end);
+      const later = job ? lines.slice(i + 1, job.end) : [];
+      // a run line that fetches the PR also runs whatever follows it in the same script
+      const sameScript = runBlocks.find((b) => b.lines.includes(l));
+      const runsAfter = later.some(runsCode) || (!!sameScript && sameScript.lines.some((s) => s.n > l.n));
+      add({
+        id: "prt-checkout",
+        severity: runsAfter ? "high" : "medium",
+        line: l.n,
+        title: runsAfter
+          ? "pull_request_target checks out and runs the pull request's code"
+          : "pull_request_target checks out the pull request's code",
+        detail: runsAfter
+          ? "pull_request_target runs with your secrets and a write token, even for pull requests from forks, so building or testing the fork's code hands both to its author (a \"pwn request\")."
+          : "pull_request_target runs with your secrets and a write token, even for pull requests from forks. Nothing runs the checked-out code yet, but any build or test step added later hands both to the PR's author.",
+        fix: "Use the pull_request trigger for anything that builds or tests the PR's code. If you need secrets or a write token, split it: build under pull_request, then act on the result in a separate workflow_run workflow. Or keep pull_request_target for labelling and commenting, and don't check out the PR's code.",
+        snippet: "on:\n  pull_request:\n    branches: [main]",
+      });
     }
+    if (checkouts.length === 0)
+      add({
+        id: "prt-trigger",
+        severity: "low",
+        line: prTargetLine.n,
+        title: "pull_request_target runs with secrets and a write token",
+        detail: "This workflow does not check out the pull request's code, which is what keeps it safe. A checkout of the PR head or merge ref added later would run a fork's code with your secrets.",
+        fix: "Keep it to labelling and commenting. Use pull_request for anything that builds or tests the PR.",
+      });
   }
 
   // 5. Long-lived cloud keys.

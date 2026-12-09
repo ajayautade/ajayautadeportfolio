@@ -297,6 +297,46 @@ describe("checkWorkflow: pull_request_target", () => {
     expect(byId(ok(prt("pull_request_target", "main")), "prt-checkout")).toEqual([]);
   });
 
+  // Regression tests, fixed 2026-12-09. Was: only head.sha, head.ref and github.head_ref were recognised, so a checkout of the merge
+  // ref or merge commit (the same untrusted code) under pull_request_target passed, and a safe pull_request_target got no note at all.
+  it("flags checkouts of the merge ref, merge commit or the fork's repository", () => {
+    for (const ref of [
+      "refs/pull/${{ github.event.number }}/merge",
+      "refs/pull/${{ github.event.pull_request.number }}/head",
+      "${{ github.event.pull_request.merge_commit_sha }}",
+      "${{ format('refs/pull/{0}/merge', github.event.pull_request.number) }}",
+    ]) {
+      const f = byId(ok(prt("pull_request_target", ref)), "prt-checkout");
+      expect(f.map((x) => [x.line, x.severity])).toEqual([[13, "high"]]);
+    }
+    const repo = prt("pull_request_target", "main").replace("ref: main", "repository: ${{ github.event.pull_request.head.repo.full_name }}");
+    expect(byId(ok(repo), "prt-checkout").map((x) => [x.line, x.severity])).toEqual([[13, "high"]]);
+  });
+
+  it("flags fetching the PR in a run step", () => {
+    const text = prt("pull_request_target", "main").replace("      - run: npm test", "      - run: gh pr checkout ${{ github.event.number }}\n      - run: make test");
+    expect(byId(ok(text), "prt-checkout").map((x) => [x.line, x.severity])).toEqual([[14, "high"]]);
+  });
+
+  it("is medium, not high, when nothing runs after the checkout", () => {
+    const text = prt("pull_request_target", "${{ github.event.pull_request.head.sha }}").replace("      - run: npm test", `      - uses: actions/upload-artifact@${SHA}`);
+    expect(byId(ok(text), "prt-checkout").map((x) => [x.line, x.severity])).toEqual([[13, "medium"]]);
+  });
+
+  it("explains the fix: pull_request, a workflow_run split, or no checkout of the PR", () => {
+    const [f] = byId(ok(prt("pull_request_target", "${{ github.event.pull_request.head.sha }}")), "prt-checkout");
+    expect(f.fix).toMatch(/pull_request\b/);
+    expect(f.fix).toMatch(/workflow_run/);
+  });
+
+  it("gives pull_request_target without a PR checkout a low note only", () => {
+    const r = ok(prt("pull_request_target", "main"));
+    expect(byId(r, "prt-trigger").map((x) => [x.line, x.severity])).toEqual([[2, "low"]]);
+    expect(r.findings.filter((f) => f.severity === "high")).toEqual([]);
+    expect(byId(ok(prt("pull_request_target", "${{ github.head_ref }}")), "prt-trigger")).toEqual([]);
+    expect(byId(ok(prt("pull_request", "main")), "prt-trigger")).toEqual([]);
+  });
+
   it("reads the trigger from the flow form on: [..]", () => {
     const text = prt("pull_request_target", "${{ github.event.pull_request.head.sha }}").replace(
       "on:\n  pull_request_target:\n    types: [opened]",
