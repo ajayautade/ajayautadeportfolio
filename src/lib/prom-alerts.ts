@@ -203,7 +203,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: "slo-burn",
     group: "services",
     label: "SLO error budget burn",
-    summary: "A fast and a slow burn-rate alert for an availability SLO, each checked over a long and a short window.",
+    summary: "The three burn-rate alerts the Google SRE Workbook recommends for an availability SLO: two that page and one that opens a ticket, each checked over a long and a short window.",
     alertName: "ErrorBudgetBurn",
     defaultFor: "",
     defaultSeverity: "",
@@ -595,10 +595,18 @@ function rulesFor(t: TemplateDef, v: Record<string, string>, name: string, forDu
         {
           alert: "ErrorBudgetBurnSlow",
           for: "15m",
-          severity: "warning",
+          severity: "critical",
           expr: burn("6", "6h", "30m"),
           summary: `${service} is burning its error budget`,
           description: `Errors over the last 6 hours are using the ${v.slo}% SLO's error budget 6 times faster than allowed: at this rate 5% of a 30-day budget is gone in 6 hours.`,
+        },
+        {
+          alert: "ErrorBudgetBurnGradual",
+          for: "1h",
+          severity: "warning",
+          expr: burn("1", "3d", "6h"),
+          summary: `${service} is using its error budget faster than it lasts`,
+          description: `Errors over the last 3 days are using the ${v.slo}% SLO's error budget faster than allowed: at this rate 10% of a 30-day budget is gone in 3 days, and the budget will not last the month. Open a ticket rather than paging.`,
         },
       ];
     }
