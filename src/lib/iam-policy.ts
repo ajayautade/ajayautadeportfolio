@@ -4,6 +4,8 @@
  * evaluate it against other policies, SCPs or permission boundaries.
  */
 
+import { findEscalations, type EscalationFinding, type StatementFacts } from "./iam-escalation";
+
 export interface ExplainedStatement {
   index: number;
   sid?: string;
@@ -14,12 +16,17 @@ export interface ExplainedStatement {
   resources: string;
   conditions: string[];
   warnings: string[];
+  /** The Action or NotAction entries as written, for expanding against the AWS action list. */
+  actionList: string[];
+  notAction: boolean;
 }
 
 export interface Explanation {
   kind: "identity" | "resource" | "trust";
   statements: ExplainedStatement[];
   warnings: string[];
+  /** Well-known privilege-escalation paths the Allow statements open; see iam-escalation.ts. */
+  escalations: EscalationFinding[];
 }
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -220,6 +227,7 @@ export function explainPolicy(text: string): { error: string } | Explanation {
     warnings.push('No Version. Without "Version": "2012-10-17", policy variables such as ${aws:username} are treated as plain text.');
 
   const statements: ExplainedStatement[] = [];
+  const facts: StatementFacts[] = [];
   let hasPrincipal = false;
   let isTrust = false;
 
@@ -300,12 +308,24 @@ export function explainPolicy(text: string): { error: string } | Explanation {
       resources: resourceText,
       conditions,
       warnings: own,
+      actionList: actions,
+      notAction,
+    });
+    facts.push({
+      index: i + 1,
+      effect,
+      actions,
+      notAction,
+      resources,
+      notResource,
+      hasPrincipal: principalJson !== undefined,
+      condition: s.Condition,
     });
   }
 
   const kind: Explanation["kind"] = isTrust ? "trust" : hasPrincipal ? "resource" : "identity";
   if (statements.some((s) => s.effect === "Deny"))
     warnings.push("An explicit Deny always wins over any Allow, in this policy or any other that applies.");
-  return { kind, statements, warnings };
+  return { kind, statements, warnings, escalations: findEscalations(facts) };
 }
 
