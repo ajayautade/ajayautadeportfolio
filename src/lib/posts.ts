@@ -23,6 +23,7 @@ import { meta as djangoProd } from "@/content/posts/django-react-docker-compose-
 import { meta as oidcNotAuthorized } from "@/content/posts/github-actions-oidc-not-authorized-assumerolewithwebidentity";
 import { meta as tfReplacement } from "@/content/posts/terraform-plan-forces-replacement";
 import { meta as k8sAlerts } from "@/content/posts/kubernetes-prometheus-alert-rules";
+import { meta as node20Deprecated } from "@/content/posts/github-actions-node-20-deprecated";
 
 export interface PostMeta {
   slug: string;
@@ -54,6 +55,7 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  node20Deprecated,
   oidcNotAuthorized,
   tfReplacement,
   k8sAlerts,

@@ -24,9 +24,11 @@ import DjangoProd, { headings as djangoProdHeadings } from "./django-react-docke
 import OidcNotAuthorized, { headings as oidcNotAuthorizedHeadings } from "./github-actions-oidc-not-authorized-assumerolewithwebidentity";
 import TfReplacement, { headings as tfReplacementHeadings } from "./terraform-plan-forces-replacement";
 import K8sAlerts, { headings as k8sAlertsHeadings } from "./kubernetes-prometheus-alert-rules";
+import Node20Deprecated, { headings as node20DeprecatedHeadings } from "./github-actions-node-20-deprecated";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "github-actions-node-20-deprecated": { Body: Node20Deprecated, headings: node20DeprecatedHeadings },
   "github-actions-oidc-not-authorized-assumerolewithwebidentity": { Body: OidcNotAuthorized, headings: oidcNotAuthorizedHeadings },
   "terraform-plan-forces-replacement": { Body: TfReplacement, headings: tfReplacementHeadings },
   "kubernetes-prometheus-alert-rules": { Body: K8sAlerts, headings: k8sAlertsHeadings },
