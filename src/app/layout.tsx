@@ -42,10 +42,10 @@ export const metadata: Metadata = {
     title: `${site.name} — ${site.role}`,
     description: site.description,
   },
+  // Card type only: X falls back to each page's og:title, og:description and og:image. Setting a title here
+  // would show this site-wide title on every page that does not set its own.
   twitter: {
     card: "summary_large_image",
-    title: `${site.name} — ${site.role}`,
-    description: site.description,
   },
   robots: {
     index: true,
