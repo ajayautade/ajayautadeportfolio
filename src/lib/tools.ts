@@ -31,7 +31,7 @@ export const tools: Tool[] = [
     category: "aws",
     title: "CIDR and AWS subnet calculator",
     short: "Subnet calculator",
-    summary: "Enter a CIDR block like 10.0.0.0/16 to see its range and usable addresses, split it into subnets, plan AWS VPC subnets per Availability Zone with Terraform, find the smallest subnet for N hosts, or check a list of blocks for overlaps.",
+    summary: "Enter an IPv4 or IPv6 CIDR block like 10.0.0.0/16 or 2001:db8::/48 to see its range and size, split it into subnets, plan AWS VPC subnets per Availability Zone with Terraform (optionally dual-stack), find the smallest subnet for N hosts, or check a list of blocks for overlaps.",
   },
   {
     slug: "cron-expression-explainer",
@@ -59,7 +59,7 @@ export const tools: Tool[] = [
     category: "aws",
     title: "IAM policy explainer",
     short: "IAM explainer",
-    summary: "Paste an IAM, S3 bucket or trust policy to read each statement in plain English, with warnings for public access, broad wildcards and ARNs that match nothing.",
+    summary: "Paste an IAM, S3 bucket or trust policy to read each statement in plain English, see which actions each wildcard grants, catch misspelled actions, and spot privilege-escalation paths, public access and ARNs that match nothing.",
   },
   {
     slug: "dockerfile-checker",
@@ -73,7 +73,7 @@ export const tools: Tool[] = [
     category: "aws",
     title: "EC2 pricing and EKS cost calculator",
     short: "EC2 & EKS cost",
-    summary: "An EC2 pricing calculator and EKS cost calculator: price instances or a cluster per month, line by line, including NAT gateways, load balancers and public IPv4, from AWS's published on-demand prices.",
+    summary: "An EC2 pricing calculator and EKS cost calculator: price instances or a cluster per month, line by line, including NAT gateways, load balancers and public IPv4, across 12 regions and Graviton families, from AWS's published on-demand prices, with a Savings Plans comparison.",
   },
   {
     slug: "github-actions-workflow-checker",
@@ -101,7 +101,7 @@ export const tools: Tool[] = [
     category: "kubernetes",
     title: "Docker Compose to Kubernetes converter",
     short: "Compose to K8s",
-    summary: "Paste a docker-compose.yml to get Deployments, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over (start order, bind mounts, env files) and why.",
+    summary: "Paste a docker-compose.yml to get Deployments, StatefulSets for databases, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over (start order, bind mounts, env files) and why.",
   },
   {
     slug: "kubernetes-yaml-to-helm-chart",
