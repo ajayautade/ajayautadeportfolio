@@ -3,7 +3,8 @@
  *
  * Each Compose service becomes a Deployment, plus a Service when it listens on a port. Named
  * volumes become PersistentVolumeClaims and secret-looking environment values move into a
- * Secret. Anything with no direct Kubernetes equivalent (start order, bind mounts, env files,
+ * Secret. A database image with a named volume becomes a StatefulSet with a volumeClaimTemplate
+ * and a headless Service instead (unless that option is off). Anything with no direct Kubernetes equivalent (start order, bind mounts, env files,
  * restart policies, networks...) is listed so nothing is dropped silently.
  *
  * Pure functions, no React, so it can be tested without the UI.
@@ -17,6 +18,12 @@ export interface ConvertOptions {
   namespace?: string;
   /** Service type for services that publish a port in Compose. Internal-only services stay ClusterIP. */
   exposure?: Exposure;
+  /**
+   * Run a database image (postgres, mysql, mongo, redis...) that has a named volume as a
+   * StatefulSet with volumeClaimTemplates and a headless Service, instead of a Deployment and a
+   * separate claim. On by default.
+   */
+  statefulSets?: boolean;
 }
 
 /** Something from the Compose file that was not carried over, or carried over only in part. */
@@ -38,6 +45,8 @@ export interface ConvertResult {
   resources: Resource[];
   /** Compose service name → Kubernetes name (they differ when the Compose name is not DNS-safe). */
   services: { compose: string; name: string; ports: number[]; published: boolean }[];
+  /** Claims that StatefulSets create from volumeClaimTemplates (not listed in resources). */
+  claimTemplates: number;
   /** Generated, but needs your attention before you apply it. */
   warnings: Note[];
   /** Not carried over: needs a Kubernetes-side decision. */
@@ -159,6 +168,27 @@ export function looksSecret(name: string, value: string): boolean {
 }
 
 const DATABASE_IMAGES = /(^|\/)(mysql|mariadb|postgres|postgresql|mongo|mongodb|redis|valkey|elasticsearch|opensearch|cassandra|rabbitmq|kafka|zookeeper|etcd|minio)(:|$|@|[-_])/i;
+
+/** The port each database listens on by default, which other containers use when Compose lists no port. */
+const DATABASE_PORTS: Record<string, number> = {
+  mysql: 3306, mariadb: 3306, postgres: 5432, postgresql: 5432, mongo: 27017, mongodb: 27017, redis: 6379, valkey: 6379,
+  elasticsearch: 9200, opensearch: 9200, cassandra: 9042, rabbitmq: 5672, kafka: 9092, zookeeper: 2181, etcd: 2379, minio: 9000,
+};
+
+/** Companion images whose names start with a database name but hold no data: exporters, admin UIs, dashboards. */
+const NOT_DATABASE = /[-_](exporter|express|commander|admin|ui|web|dashboards?|operator|proxy|client|cli|tools?)$/i;
+
+/**
+ * The database an image runs, matched on the repository name with any registry, path, tag or
+ * digest (`postgres:16`, `docker.io/bitnami/postgresql`, `ghcr.io/x/redis@sha256:...`), and the
+ * port it listens on by default. Undefined for anything else, including exporters and admin UIs.
+ */
+export function databaseImage(image: string): { name: string; port: number } | undefined {
+  const repo = (image.split("@")[0].split("/").pop() ?? "").split(":")[0].toLowerCase();
+  if (NOT_DATABASE.test(repo)) return undefined;
+  const m = repo.match(/^(mysql|mariadb|postgresql|postgres|mongodb|mongo|redis|valkey|elasticsearch|opensearch|cassandra|rabbitmq|kafka|zookeeper|etcd|minio)(?:$|[-_])/);
+  return m ? { name: m[1], port: DATABASE_PORTS[m[1]] } : undefined;
+}
 
 /* ------------------------------------------------------------------ */
 /* Ports                                                               */
@@ -288,6 +318,34 @@ const NO_EQUIVALENT: Record<string, string> = {
   hostname: "Pods get their own hostname. Other services should use the Service name.",
 };
 
+interface VolumeSpec {
+  type: string;
+  source?: string;
+  target?: string;
+  readOnly: boolean;
+}
+
+/** One entry of a service's `volumes:`, short or long syntax. */
+function parseVolume(v: Plain): VolumeSpec {
+  if (isMap(v)) return { type: str(v.type) ?? "volume", source: str(v.source), target: str(v.target), readOnly: v.read_only === "true" };
+  const parts = (str(v) ?? "").split(":");
+  if (parts.length === 1) return { type: "anonymous", target: parts[0], readOnly: false };
+  const source = parts[0];
+  return {
+    type: /^[./~]/.test(source) || source.includes("/") || source.startsWith("$") ? "bind" : "volume",
+    source,
+    target: parts[1],
+    readOnly: parts[2]?.split(",").includes("ro") ?? false,
+  };
+}
+
+/** Claim names of a service's named volumes. */
+const namedVolumes = (svc: PlainMap): string[] =>
+  list(svc.volumes)
+    .map(parseVolume)
+    .filter((v) => v.type === "volume" && v.source && v.target)
+    .map((v) => dnsName(v.source!));
+
 function containerEnv(
   svc: string,
   env: Plain | undefined,
@@ -340,6 +398,7 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
 
   const namespace = options.namespace?.trim() ? dnsName(options.namespace) : undefined;
   const exposure: Exposure = options.exposure ?? "ClusterIP";
+  const useStatefulSets = options.statefulSets ?? true;
   const meta = (name: string, extra: PlainMap = {}): PlainMap => ({ name, ...(namespace ? { namespace } : {}), ...extra });
 
   const warnings: Note[] = [];
@@ -358,6 +417,13 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
   const workloads: PlainMap[] = [];
   const services: ConvertResult["services"] = [];
   const usedNames = new Map<string, string>();
+  let claimTemplateCount = 0;
+
+  // How many services mount each named volume. A volumeClaimTemplate gives each pod a claim of
+  // its own, so a database whose volume another service also mounts stays a Deployment.
+  const volumeUsers = new Map<string, number>();
+  for (const raw of Object.values(servicesNode))
+    for (const claim of new Set(namedVolumes(isMap(raw) ? raw : {}))) volumeUsers.set(claim, (volumeUsers.get(claim) ?? 0) + 1);
 
   for (const [compose, raw] of Object.entries(servicesNode)) {
     const svc = isMap(raw) ? raw : {};
@@ -400,6 +466,17 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     if (svc.build !== undefined && str(svc.image)) notCarried.push({ service: compose, key: "build", detail: NO_EQUIVALENT.build });
     else if (svc.build !== undefined) notCarried.push({ service: compose, key: "build", detail: "Kubernetes cannot build images. Build and push it from CI." });
 
+    // A database with a named volume of its own runs as a StatefulSet.
+    const database = databaseImage(image);
+    const ownVolumes = namedVolumes(svc);
+    const stateful = useStatefulSets && !!database && ownVolumes.length > 0 && ownVolumes.every((v) => volumeUsers.get(v) === 1);
+    if (useStatefulSets && database && ownVolumes.length > 0 && !stateful)
+      warnings.push({
+        service: compose,
+        key: "volumes",
+        detail: `${compose} looks like a database, but another service mounts the same volume, so it stays a Deployment with a shared claim. A StatefulSet would give it a claim of its own.`,
+      });
+
     // Ports
     const ports: PortSpec[] = [];
     for (const entry of list(svc.ports)) {
@@ -421,6 +498,16 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
           key === "image"
             ? `The image uses ${vars} with no default, so Compose takes it from your shell or a .env file. It is left as written; put the real image name in.`
             : `${vars} has no default, so Compose takes it from your shell or a .env file. It was read as empty here; check the ports below.`,
+      });
+    }
+    // Compose containers reach each other on any port, so a database often lists none. Its Service
+    // needs one, or a host name such as db:5432 in another service would not resolve.
+    if (stateful && database && ports.length === 0) {
+      ports.push({ target: database.port, published: false, protocol: "TCP" });
+      warnings.push({
+        service: compose,
+        key: "ports",
+        detail: `No port is listed, so the Service uses ${database.port}, the port ${database.name} listens on by default. Change it if the container is set to another port.`,
       });
     }
     const seen = new Set<string>();
@@ -534,29 +621,9 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
       mounts.push({ name: volName, mountPath: target, ...(readOnly ? { readOnly: true } : {}) });
     };
     let emptyDirCount = 0;
+    const claimTemplates: PlainMap[] = [];
     for (const v of list(svc.volumes)) {
-      let type: string;
-      let source: string | undefined;
-      let target: string | undefined;
-      let readOnly = false;
-      if (isMap(v)) {
-        type = str(v.type) ?? "volume";
-        source = str(v.source);
-        target = str(v.target);
-        readOnly = v.read_only === "true";
-      } else {
-        const s = str(v) ?? "";
-        const parts = s.split(":");
-        if (parts.length === 1) {
-          type = "anonymous";
-          target = parts[0];
-        } else {
-          source = parts[0];
-          target = parts[1];
-          readOnly = parts[2]?.split(",").includes("ro") ?? false;
-          type = /^[./~]/.test(source) || source.includes("/") || source.startsWith("$") ? "bind" : "volume";
-        }
-      }
+      const { type, source, target, readOnly } = parseVolume(v);
       if (!target) continue;
       if (type === "bind") {
         notCarried.push({
@@ -564,6 +631,17 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
           key: "volumes",
           detail: `The bind mount ${source} → ${target} uses a folder on your machine. For config files, use a ConfigMap; for data, a PersistentVolumeClaim; for code, build it into the image.`,
         });
+      } else if (type === "volume" && source && stateful) {
+        // The StatefulSet creates the claim from a template; the mount refers to the template by name.
+        const claimName = dnsName(source);
+        if (!claimTemplates.some((t) => isMap(t.metadata) && t.metadata.name === claimName)) {
+          claimTemplates.push({
+            metadata: { name: claimName },
+            spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: "1Gi" } } },
+          });
+          claimTemplateCount++;
+        }
+        addMount(claimName, target, readOnly);
       } else if (type === "volume" && source) {
         const claimName = dnsName(source);
         const claim = claims.get(claimName) ?? { name: claimName, users: [] };
@@ -606,37 +684,73 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
         notCarried.push({ service: compose, key, detail: `${key} has no direct Kubernetes equivalent in this converter. Check whether you need it.` });
     }
 
-    // Deployment
+    // Workload
     const replicas = Number(str(deploy.replicas));
     const labels = { app: name };
     const podSpec: PlainMap = { containers: [container] };
     if (volumes.length) podSpec.volumes = volumes;
     const grace = durationSeconds(str(svc.stop_grace_period));
     if (grace !== undefined) podSpec.terminationGracePeriodSeconds = grace;
-    const spec: PlainMap = {
-      replicas: Number.isInteger(replicas) && replicas >= 0 ? replicas : 1,
-      selector: { matchLabels: labels },
-      ...(usesClaim ? { strategy: { type: "Recreate" } } : {}),
-      template: { metadata: { labels }, spec: podSpec },
-    };
-    workloads.push({ apiVersion: "apps/v1", kind: "Deployment", metadata: meta(name, { labels }), spec });
-    if (usesClaim && DATABASE_IMAGES.test(image))
+    const headless = dnsName(`${name.slice(0, 54)}-headless`);
+    if (stateful) {
+      // podManagementPolicy (OrderedReady) and updateStrategy (RollingUpdate) keep their defaults:
+      // with one replica the old pod stops before the new one starts, so the disk is never shared.
+      workloads.push({
+        apiVersion: "apps/v1",
+        kind: "StatefulSet",
+        metadata: meta(name, { labels }),
+        spec: {
+          serviceName: headless,
+          replicas: 1,
+          selector: { matchLabels: labels },
+          template: { metadata: { labels }, spec: podSpec },
+          volumeClaimTemplates: claimTemplates,
+        },
+      });
+      const claimNames = claimTemplates.map((t) => `${(t.metadata as PlainMap).name}-${name}-0`);
       warnings.push({
         service: compose,
         key: "volumes",
-        detail: `${compose} looks like a database. It is a single-replica Deployment with the Recreate strategy here, which is safe; for anything bigger, use a StatefulSet, an operator or a managed database.`,
+        detail: `${compose} looks like a database, so it is a StatefulSet with one replica. Its disk comes from volumeClaimTemplates as the claim ${claimNames.join(" and ")}, which stays when the StatefulSet is deleted or scaled down. Raising replicas does not replicate the database: each new pod gets its own empty disk and runs as a separate server. For replicas, use the database's own replication through an operator, or a managed database.`,
       });
-    else if (usesClaim)
-      warnings.push({
-        service: compose,
-        key: "volumes",
-        detail: "Uses a ReadWriteOnce volume, so the Deployment uses the Recreate strategy: the old pod stops before the new one starts, which means a short gap on each update.",
-      });
+      if (Number.isInteger(replicas) && replicas > 1)
+        notCarried.push({
+          service: compose,
+          key: "deploy",
+          detail: `Compose asks for ${replicas} replicas. The StatefulSet runs 1, because more copies of a database are separate servers with separate data, not a cluster.`,
+        });
+    } else {
+      const spec: PlainMap = {
+        replicas: Number.isInteger(replicas) && replicas >= 0 ? replicas : 1,
+        selector: { matchLabels: labels },
+        ...(usesClaim ? { strategy: { type: "Recreate" } } : {}),
+        template: { metadata: { labels }, spec: podSpec },
+      };
+      workloads.push({ apiVersion: "apps/v1", kind: "Deployment", metadata: meta(name, { labels }), spec });
+      if (usesClaim && DATABASE_IMAGES.test(image))
+        warnings.push({
+          service: compose,
+          key: "volumes",
+          detail: `${compose} looks like a database. It is a single-replica Deployment with the Recreate strategy here, which is safe; for anything bigger, use a StatefulSet, an operator or a managed database.`,
+        });
+      else if (usesClaim)
+        warnings.push({
+          service: compose,
+          key: "volumes",
+          detail: "Uses a ReadWriteOnce volume, so the Deployment uses the Recreate strategy: the old pod stops before the new one starts, which means a short gap on each update.",
+        });
+    }
 
     // Service
     if (uniquePorts.length) {
       const type: Exposure = published ? exposure : "ClusterIP";
       const many = uniquePorts.length > 1;
+      const servicePorts = uniquePorts.map((p) => ({
+        ...(many ? { name: `${p.protocol.toLowerCase()}-${p.target}` } : {}),
+        port: p.target,
+        targetPort: p.target,
+        ...(p.protocol !== "TCP" ? { protocol: p.protocol } : {}),
+      }));
       workloads.push({
         apiVersion: "v1",
         kind: "Service",
@@ -644,14 +758,18 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
         spec: {
           ...(type !== "ClusterIP" ? { type } : {}),
           selector: labels,
-          ports: uniquePorts.map((p) => ({
-            ...(many ? { name: `${p.protocol.toLowerCase()}-${p.target}` } : {}),
-            port: p.target,
-            targetPort: p.target,
-            ...(p.protocol !== "TCP" ? { protocol: p.protocol } : {}),
-          })),
+          ports: servicePorts,
         },
       });
+      // A StatefulSet's governing Service: headless, so each pod gets a stable DNS name
+      // (db-0.db-headless). Other services keep using the normal Service above.
+      if (stateful)
+        workloads.push({
+          apiVersion: "v1",
+          kind: "Service",
+          metadata: meta(headless, { labels }),
+          spec: { clusterIP: "None", selector: labels, ports: servicePorts },
+        });
     }
     services.push({ compose, name, ports: uniquePorts.map((p) => p.target), published });
   }
@@ -672,11 +790,11 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
         detail: `The volume ${claim.name} is shared by ${claim.users.join(" and ")}. A ReadWriteOnce claim can only be mounted on one node at a time, so either keep those pods together or use storage that supports ReadWriteMany.`,
       });
   }
-  if (pvcs.length)
+  if (pvcs.length || claimTemplateCount)
     warnings.push({
       service: "",
       key: "volumes",
-      detail: `The PersistentVolumeClaim size (1Gi) is a placeholder; Compose volumes have no size. Set what you need. The cluster's default storage class provides the disk.`,
+      detail: `The ${pvcs.length ? "PersistentVolumeClaim" : "volumeClaimTemplates"} size (1Gi) is a placeholder; Compose volumes have no size. Set what you need. The cluster's default storage class provides the disk.`,
     });
 
   if (exposure !== "ClusterIP" && services.some((s) => s.published))
@@ -697,6 +815,7 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     yaml: toYamlDocuments(docs),
     resources: docs.map((d) => ({ kind: str(d.kind) ?? "", name: str((d.metadata as PlainMap).name) ?? "" })),
     services,
+    claimTemplates: claimTemplateCount,
     warnings,
     notCarried,
   };

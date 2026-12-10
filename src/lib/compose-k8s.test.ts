@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { convertCompose, cpuQuantity, dnsName, durationSeconds, looksSecret, memoryQuantity, shellSplit, type ConvertResult } from "./compose-k8s";
+import { checkManifest } from "./k8s-manifest";
+import { convertCompose, cpuQuantity, databaseImage, dnsName, durationSeconds, looksSecret, memoryQuantity, shellSplit, type ConvertResult } from "./compose-k8s";
 import { parsePlainDocuments, isMap, type Plain, type PlainMap } from "./yaml";
 
 function ok(text: string, opts?: Parameters<typeof convertCompose>[1]): ConvertResult {
@@ -168,8 +169,8 @@ describe("convertCompose: errors", () => {
   });
 });
 
-describe("convertCompose: the chat app", () => {
-  const r = ok(CHAT);
+describe("convertCompose: the chat app, with StatefulSets off", () => {
+  const r = ok(CHAT, { statefulSets: false });
 
   it("creates a Deployment for each service and Services for those with ports", () => {
     expect(r.resources).toEqual([
@@ -501,5 +502,199 @@ services:
     expect(note).not.toMatch(/api-secrets/);
     expect(container(r, "api").envFrom).toEqual([{ secretRef: { name: "api-env" } }]);
     expect(r.resources).toContainEqual({ kind: "Secret", name: "api-secrets" });
+  });
+});
+
+describe("convertCompose: StatefulSets for databases", () => {
+  const APP = `services:
+  web:
+    image: myorg/web:1.0.0
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: db
+      DATABASE_URL: postgres://app:change-me@db:5432/app
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: change-me
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+    volumes:
+      - db-data:/var/lib/postgresql/data
+volumes:
+  db-data:
+`;
+  const r = ok(APP);
+  const sts = () => find(r, "StatefulSet", "db");
+  const stsContainer = get(find(r, "StatefulSet", "db"), "spec", "template", "spec", "containers", 0) as PlainMap;
+
+  it("turns a postgres service with a named volume into a StatefulSet with a headless Service and no separate claim", () => {
+    expect(r.resources).toEqual([
+      { kind: "Secret", name: "web-secrets" },
+      { kind: "Secret", name: "db-secrets" },
+      { kind: "Deployment", name: "web" },
+      { kind: "Service", name: "web" },
+      { kind: "StatefulSet", name: "db" },
+      { kind: "Service", name: "db" },
+      { kind: "Service", name: "db-headless" },
+    ]);
+    const spec = get(sts(), "spec") as PlainMap;
+    expect(r.claimTemplates).toBe(1);
+    expect(spec.serviceName).toBe("db-headless");
+    expect(spec.replicas).toBe("1");
+    expect(spec.strategy).toBeUndefined();
+    expect(spec.updateStrategy).toBeUndefined();
+    expect(spec.podManagementPolicy).toBeUndefined();
+    expect(spec.volumeClaimTemplates).toEqual([
+      { metadata: { name: "db-data" }, spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: "1Gi" } } } },
+    ]);
+    expect(get(sts(), "spec", "template", "spec", "volumes")).toBeUndefined();
+    expect(stsContainer.volumeMounts).toEqual([{ name: "db-data", mountPath: "/var/lib/postgresql/data" }]);
+
+    const headless = find(r, "Service", "db-headless");
+    expect(get(headless, "spec", "clusterIP")).toBe("None");
+    expect(get(headless, "spec", "selector")).toEqual({ app: "db" });
+  });
+
+  it("keeps env, secrets, probes and resources as a Deployment would have them", () => {
+    expect(stsContainer.env).toEqual([{ name: "POSTGRES_PASSWORD", valueFrom: { secretKeyRef: { name: "db-secrets", key: "POSTGRES_PASSWORD" } } }]);
+    expect(get(stsContainer, "readinessProbe", "exec", "command")).toEqual(["pg_isready", "-U", "postgres"]);
+    expect(get(stsContainer, "resources", "limits", "memory")).toBe("512Mi");
+    const depContainer = container(ok(APP, { statefulSets: false }), "db");
+    expect({ ...stsContainer, ports: undefined }).toEqual({ ...depContainer, ports: undefined });
+  });
+
+  it("keeps the Service named after the Compose service, so db:5432 in another service still resolves", () => {
+    const svc = find(r, "Service", "db");
+    expect(get(svc, "spec", "clusterIP")).toBeUndefined();
+    expect(get(svc, "spec", "selector")).toEqual({ app: "db" });
+    // No port in Compose: the Service uses postgres's default port, and says so.
+    expect(get(svc, "spec", "ports")).toEqual([{ port: "5432", targetPort: "5432" }]);
+    expect(stsContainer.ports).toEqual([{ containerPort: "5432" }]);
+    expect(r.warnings.some((w) => w.service === "db" && w.key === "ports" && /5432/.test(w.detail))).toBe(true);
+    expect(container(r, "web").env).toContainEqual({ name: "DB_HOST", value: "db" });
+    expect(get(find(r, "Secret", "web-secrets"), "stringData", "DATABASE_URL")).toBe("postgres://app:change-me@db:5432/app");
+  });
+
+  it("notes that more replicas do not replicate the database, and that the claim outlives the StatefulSet", () => {
+    const note = r.warnings.find((w) => w.service === "db" && w.key === "volumes")!.detail;
+    expect(note).toMatch(/StatefulSet with one replica/);
+    expect(note).toMatch(/db-data-db-0/);
+    expect(note).toMatch(/does not replicate/);
+    expect(r.warnings.some((w) => /placeholder/.test(w.detail) && /1Gi/.test(w.detail))).toBe(true);
+  });
+
+  it("caps Compose replicas at 1 and lists why", () => {
+    const r2 = ok(APP.replace("    deploy:\n", "    deploy:\n      replicas: 3\n"));
+    expect(get(find(r2, "StatefulSet", "db"), "spec", "replicas")).toBe("1");
+    expect(r2.notCarried.some((n) => n.service === "db" && n.key === "deploy" && /3 replicas/.test(n.detail))).toBe(true);
+  });
+
+  it("keeps the ports listed in Compose and the chosen exposure on the main Service", () => {
+    const r2 = ok(CHAT, { exposure: "LoadBalancer" });
+    expect(get(find(r2, "Service", "mongodb"), "spec", "type")).toBe("LoadBalancer");
+    expect(get(find(r2, "Service", "mongodb"), "spec", "ports")).toEqual([{ port: "27017", targetPort: "27017" }]);
+    expect(get(find(r2, "Service", "mongodb-headless"), "spec", "type")).toBeUndefined();
+    expect(r2.resources).not.toContainEqual({ kind: "PersistentVolumeClaim", name: "mongo-data" });
+    // MONGODB_URI in the backend uses mongodb:27017, which the Service of that name still serves.
+    expect(get(find(r2, "Secret", "backend-secrets"), "stringData", "MONGODB_URI")).toMatch(/@mongodb:27017\//);
+  });
+
+  it("returns the old Deployment and PersistentVolumeClaim output when the option is off", () => {
+    const off = ok(APP, { statefulSets: false });
+    expect(off.resources).toEqual([
+      { kind: "Secret", name: "web-secrets" },
+      { kind: "Secret", name: "db-secrets" },
+      { kind: "PersistentVolumeClaim", name: "db-data" },
+      { kind: "Deployment", name: "web" },
+      { kind: "Service", name: "web" },
+      { kind: "Deployment", name: "db" },
+    ]);
+    expect(get(find(off, "Deployment", "db"), "spec", "strategy", "type")).toBe("Recreate");
+    expect(off.warnings.some((w) => /single-replica Deployment with the Recreate strategy/.test(w.detail))).toBe(true);
+  });
+
+  it("leaves a database with only a bind mount as a Deployment with the bind-mount note", () => {
+    const r2 = ok(`services:
+  db:
+    image: mysql:8.4
+    volumes:
+      - ./data:/var/lib/mysql
+`);
+    expect(r2.resources).toEqual([{ kind: "Deployment", name: "db" }]);
+    expect(r2.notCarried.some((n) => n.service === "db" && n.key === "volumes" && /bind mount \.\/data/.test(n.detail))).toBe(true);
+  });
+
+  it("leaves a non-database service with a named volume as a Deployment with a claim", () => {
+    const r2 = ok(`services:
+  app:
+    image: myorg/uploads:2.0.0
+    volumes:
+      - uploads:/srv/uploads
+volumes:
+  uploads:
+`);
+    expect(r2.resources).toEqual([
+      { kind: "PersistentVolumeClaim", name: "uploads" },
+      { kind: "Deployment", name: "app" },
+    ]);
+    expect(get(find(r2, "Deployment", "app"), "spec", "strategy", "type")).toBe("Recreate");
+  });
+
+  it("keeps a database Deployment when another service mounts the same volume", () => {
+    const r2 = ok(`services:
+  db:
+    image: postgres:16
+    volumes:
+      - shared:/var/lib/postgresql/data
+  backup:
+    image: myorg/backup:1.0.0
+    volumes:
+      - shared:/backup
+volumes:
+  shared:
+`);
+    expect(r2.resources).toContainEqual({ kind: "Deployment", name: "db" });
+    expect(r2.resources).toContainEqual({ kind: "PersistentVolumeClaim", name: "shared" });
+    expect(r2.resources.some((x) => x.kind === "StatefulSet")).toBe(false);
+    expect(r2.warnings.some((w) => w.service === "db" && /another service mounts the same volume/.test(w.detail))).toBe(true);
+  });
+
+  it("passes the manifest checker with no high findings and nothing the Deployment version lacks", () => {
+    const on = checkManifest(r.yaml);
+    const off = checkManifest(ok(APP, { statefulSets: false }).yaml);
+    if ("error" in on || "error" in off) throw new Error("checker failed");
+    const dbFindings = (c: typeof on) => c.findings.filter((f) => f.resource?.endsWith("/db"));
+    expect(on.workloads).toContainEqual(expect.objectContaining({ kind: "StatefulSet", name: "db" }));
+    expect(dbFindings(on).filter((f) => f.severity === "high")).toEqual([]);
+    const offIds = new Set(dbFindings(off).map((f) => `${f.id}:${f.severity}`));
+    for (const f of dbFindings(on)) expect(offIds).toContain(`${f.id}:${f.severity}`);
+  });
+});
+
+describe("databaseImage", () => {
+  it("matches database images with any registry, path, tag or digest", () => {
+    for (const image of [
+      "postgres:16", "postgres", "docker.io/library/postgres:16-alpine", "bitnami/postgresql:16", "registry.local:5000/team/mysql:8",
+      "mariadb@sha256:abc", "mongo:7", "redis:7-alpine", "valkey/valkey:8", "rabbitmq:3-management",
+      "docker.elastic.co/elasticsearch/elasticsearch:8.15.0", "opensearchproject/opensearch:2",
+    ])
+      expect(databaseImage(image), image).toBeDefined();
+    expect(databaseImage("postgres:16")?.port).toBe(5432);
+    expect(databaseImage("bitnami/mongodb:7")?.port).toBe(27017);
+  });
+
+  it("ignores exporters, admin UIs and other images", () => {
+    for (const image of [
+      "prometheuscommunity/postgres-exporter:v0.15.0", "mongo-express:1", "rediscommander/redis-commander", "opensearchproject/opensearch-dashboards:2",
+      "nginx:1.27", "myorg/web:1.0.0",
+    ])
+      expect(databaseImage(image), image).toBeUndefined();
   });
 });

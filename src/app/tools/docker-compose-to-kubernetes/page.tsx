@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Docker Compose to Kubernetes Converter: YAML Online";
 const description =
-  "Free Docker Compose to Kubernetes converter: paste a docker-compose.yml to get Deployments, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over and why.";
+  "Free Docker Compose to Kubernetes converter: paste a docker-compose.yml to get Deployments, StatefulSets for databases, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over and why.";
 const path = "/tools/docker-compose-to-kubernetes";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export default function ComposeConverterPage() {
   return (
     <ToolShell
       slug="docker-compose-to-kubernetes"
-      lead="Paste a docker-compose.yml to convert it to Kubernetes YAML: a Deployment and Service per service, claims for named volumes and a Secret for passwords, plus a list of everything that needs a decision."
+      lead="Paste a docker-compose.yml to convert it to Kubernetes YAML: a Deployment and Service per service, a StatefulSet for each database with a volume, claims for named volumes and a Secret for passwords, plus a list of everything that needs a decision."
       description={description}
       notesHeading="How the conversion works"
       notes={[
@@ -65,6 +65,24 @@ export default function ComposeConverterPage() {
               Named volumes become PersistentVolumeClaims with a placeholder size, and a Deployment with a claim uses
               the <code>Recreate</code> strategy so two pods never fight over one disk. Bind mounts point at folders on
               your machine and are not converted: build code into the image, and use a ConfigMap for config files.
+            </>
+          ),
+        },
+        {
+          title: "Databases become StatefulSets",
+          body: (
+            <>
+              A service whose image is a database such as Postgres, MySQL, MariaDB, MongoDB, Redis, Valkey, RabbitMQ or
+              Elasticsearch, and that has a named volume, becomes a{" "}
+              <a href="https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/" target="_blank" rel="noopener noreferrer">
+                StatefulSet
+              </a> with one
+              replica. Its disk comes from <code>volumeClaimTemplates</code>, so the claim is named after the pod (
+              <code>db-data-db-0</code>) and is kept when the StatefulSet is deleted. A headless Service (
+              <code>clusterIP: None</code>) named <code>db-headless</code> gives the pod a stable DNS name, and the normal
+              Service keeps the Compose name, so <code>db:5432</code> still works. If Compose lists no port, the
+              Service uses the database&apos;s default port. More replicas do not make a database replicated: each pod
+              gets its own empty disk. Turn the option off to get a Deployment and a claim instead.
             </>
           ),
         },
