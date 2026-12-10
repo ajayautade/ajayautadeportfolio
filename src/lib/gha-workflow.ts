@@ -149,7 +149,7 @@ const NODE_12_16_20_24 = (v12: number[], v16: number[], v20: number[], v24: numb
 /**
  * Widely used actions: the latest major from each repository's latest GitHub release, and the runtime each major
  * declares in its action.yml. Checked 2026-12-09. Artifact v1-v3 stopped working on 2025-01-30, cache v1-v2 (and
- * releases before v3.4.0 / v4.2.0) on 2025-03-01; Node 20 left GitHub-hosted runners on 2026-09-23.
+ * releases before v3.4.0 / v4.2.0) from 2025-02-01, per the actions/cache README; Node 20 left GitHub-hosted runners on 2026-09-23.
  */
 export const ACTION_VERSIONS: Record<string, ActionVersions> = {
   "actions/checkout": { current: 7, majors: { 1: "other", ...NODE_12_16_20_24([2], [3], [4], [5, 6, 7]) } },
@@ -174,7 +174,7 @@ export const ACTION_VERSIONS: Record<string, ActionVersions> = {
 };
 
 /** A finding for an action version that no longer works, runs on a retired Node version, or is behind the current major. */
-function outdatedAction(name: string, version: string, line: number): Finding | undefined {
+function outdatedAction(name: string, version: string, line: number, pinnedSha = false): Finding | undefined {
   // github/codeql-action/init and similar: the versions belong to the repository
   const repo = name.split("/").slice(0, 2).join("/").toLowerCase();
   const info = ACTION_VERSIONS[repo];
@@ -183,8 +183,9 @@ function outdatedAction(name: string, version: string, line: number): Finding | 
   const [major, minor, patch] = [Number(m[1]), m[2] === undefined ? undefined : Number(m[2]), m[3] === undefined ? undefined : Number(m[3])];
   const runtime = info.majors[major];
   if (!runtime) return undefined; // a major newer than the table knows about
+  const label = pinnedSha ? `${name} pinned to ${version}` : `${name}@${version}`;
   const latest = `${name}@v${info.current}`;
-  const snippet = `uses: ${latest}`;
+  const snippet = pinnedSha ? `uses: ${name}@<v${info.current} commit SHA> # v${info.current}` : `uses: ${latest}`;
   const min = info.minWorking?.[major];
   const tooOld =
     min && minor !== undefined && (minor < min[1] || (minor === min[1] && patch !== undefined && patch < min[2]));
@@ -193,7 +194,7 @@ function outdatedAction(name: string, version: string, line: number): Finding | 
       id: "outdated-action",
       severity: "high",
       line,
-      title: `${name}@${version} no longer works`,
+      title: `${label} no longer works`,
       detail: `GitHub retired ${tooOld ? `releases of ${repo} before v${min.join(".")}` : `${repo} v${major}`}, so this step fails on github.com.`,
       fix: repo.endsWith("-artifact")
         ? `Move to v${info.current}. Since v4 artifacts are immutable, so jobs can no longer upload to the same artifact name: give each one its own.`
@@ -205,7 +206,7 @@ function outdatedAction(name: string, version: string, line: number): Finding | 
       id: "outdated-action",
       severity: "medium",
       line,
-      title: `${name}@${version} is built for ${runtime.replace("node", "Node ")}`,
+      title: `${label} is built for ${runtime.replace("node", "Node ")}`,
       detail: `GitHub-hosted runners no longer ship ${runtime.replace("node", "Node ")} and run JavaScript actions on Node 24, a runtime this version was not built or tested for. Newer majors also get the fixes this one does not.`,
       fix: `Move to v${info.current} and read the release notes for breaking changes between v${major} and v${info.current}.`,
       snippet,
@@ -215,7 +216,7 @@ function outdatedAction(name: string, version: string, line: number): Finding | 
       id: "outdated-action",
       severity: "low",
       line,
-      title: `${name}@${version} is behind the current v${info.current}`,
+      title: `${label} is behind the current v${info.current}`,
       detail: "It still runs, but fixes and new features land in the newest major only.",
       fix: `Move to v${info.current} when you next touch this workflow. Dependabot can open these updates for you.`,
       snippet,
@@ -249,6 +250,7 @@ const OIDC_LINKS = [
 export function checkWorkflow(text: string): { error: string } | CheckResult {
   if (text.trim() === "") return { error: "Paste a workflow file." };
   const lines = parseLines(text);
+  const rawLines = text.replace(/\r\n/g, "\n").split("\n");
   const jobs = findJobs(lines);
   if (jobs === null)
     return { error: "No jobs: key found. A workflow file has a top-level jobs: block, usually in .github/workflows/*.yml." };
@@ -270,7 +272,13 @@ export function checkWorkflow(text: string): { error: string } | CheckResult {
     if (at === -1) continue;
     const name = ref.slice(0, at);
     const version = ref.slice(at + 1);
-    if (SHA_RE.test(version)) continue;
+    if (SHA_RE.test(version)) {
+      // A SHA pin usually carries its version in a comment, "@<sha> # v4.2.2": check that version.
+      const commented = rawLines[l.n - 1]?.match(/#\s*(v?\d+(?:\.\d+){0,2})\b/)?.[1];
+      const outdated = commented ? outdatedAction(name, commented, l.n, true) : undefined;
+      if (outdated) add(outdated);
+      continue;
+    }
     const outdated = outdatedAction(name, version, l.n);
     if (outdated) add(outdated);
     const firstParty = /^(actions|github)\//i.test(name);

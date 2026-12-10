@@ -305,7 +305,7 @@ export default function Article() {
         If you would rather paste a file than run commands, the free{" "}
         <A href="/tools/github-actions-workflow-checker">GitHub Actions workflow checker</A> flags actions built for
         Node 20 or older and versions behind the current major, along with unpinned actions and missing
-        permissions. It reads tags such as <code>@v4</code>; for SHA pins, check the version comment yourself.
+        permissions. It reads tags such as <code>@v4</code>, and for SHA pins the version in the comment, such as <code>@&lt;sha&gt; # v4.2.2</code>.
       </p>
       <Callout title="Across an organisation">
         <p>

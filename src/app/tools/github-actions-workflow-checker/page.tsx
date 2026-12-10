@@ -29,7 +29,7 @@ export default function WorkflowCheckerPage() {
           body: (
             <>
               A tag such as <code>@v3</code> or a branch such as <code>@main</code> can be moved to new code. A full
-              commit SHA cannot. Keep the version in a comment, <code>@&lt;sha&gt; # v4.2.2</code>, and let Dependabot
+              commit SHA cannot. Keep the version in a comment, <code>@&lt;sha&gt; # v7.0.1</code>, and let Dependabot
               update it.
             </>
           ),
