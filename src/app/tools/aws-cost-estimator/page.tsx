@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import AwsCostEstimator from "@/components/tools/AwsCostEstimator";
+import { regions } from "@/lib/aws-cost";
 import { site } from "@/lib/site";
 
 const title = "EC2 Pricing Calculator and EKS Cost Calculator (Monthly)";
 const description =
-  "Free EC2 pricing calculator and EKS cost calculator: price EC2 instances or an EKS cluster per month, line by line, with NAT gateways, load balancers, public IPv4 and gp3 EBS disks, from AWS's published on-demand prices.";
+  "Free EC2 pricing calculator and EKS cost calculator: price EC2 instances or an EKS cluster per month, line by line, with NAT gateways, load balancers, public IPv4 and gp3 EBS disks, from AWS's published on-demand prices, with Savings Plans rates to compare.";
 const path = "/tools/aws-cost-estimator";
 
 export const metadata: Metadata = {
@@ -63,9 +64,31 @@ export default function AwsCostPage() {
           title: "Where the prices come from",
           body: (
             <>
-              The AWS Price List, the machine-readable source behind the pricing pages: Linux, shared tenancy,
-              on-demand, in US dollars. The date the prices were taken is shown under the result. AWS changes prices, so
-              treat the number as a starting point.
+              The AWS Price List bulk files, the machine-readable source behind the pricing pages: Linux, shared
+              tenancy, on-demand, in US dollars, for {regions.length} regions and the current burstable, general
+              purpose, compute and memory families, Intel, AMD and Graviton. The Savings Plans rates come from the
+              Savings Plans price list for the same instances. The date the prices were taken is shown under the
+              result. AWS changes prices, so treat the number as a starting point.
+            </>
+          ),
+        },
+        {
+          title: "What do Savings Plans save?",
+          body: (
+            <>
+              Tick &ldquo;Compare with Savings Plans&rdquo; to see the same setup with the instances on a Compute or
+              EC2 Instance Savings Plan, for 1 or 3 years with no upfront payment. A Savings Plan is a commitment to
+              spend a set amount an hour for the whole term, and it only discounts compute: the EKS cluster fee, NAT
+              gateways, load balancers, EBS disks and public IPv4 addresses are billed as before.
+            </>
+          ),
+        },
+        {
+          title: "What about Spot instances?",
+          body: (
+            <>
+              Spot prices are not part of the AWS Price List and change often, so this calculator does not show them.
+              Check the current Spot price for your instance type in the EC2 console before you plan around it.
             </>
           ),
         },
@@ -92,8 +115,8 @@ export default function AwsCostPage() {
           title: "What is not included",
           body: (
             <>
-              Tax, data transfer out to the internet, load balancer capacity units, CloudWatch, EBS snapshots, Savings
-              Plans and Reserved Instances. It also assumes everything runs all month. Use the AWS Pricing Calculator for
+              Tax, data transfer out to the internet, load balancer capacity units, CloudWatch, EBS snapshots, Spot,
+              Reserved Instances and Savings Plans with an upfront payment. It also assumes everything runs all month. Use the AWS Pricing Calculator for
               a quote you can budget against.
             </>
           ),

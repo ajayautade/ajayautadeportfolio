@@ -1,59 +1,111 @@
 /**
- * Monthly cost of a small EC2 or EKS setup, from AWS's published on-demand prices.
+ * Monthly cost of a small EC2 or EKS setup, from AWS's published prices.
  *
- * Every price below comes from the AWS Price List (the machine-readable source behind the
- * pricing pages): EC2 Linux, shared tenancy, on-demand, in US dollars. Change PRICES_AS_OF
- * whenever you refresh them. Nothing here estimates savings or usage; it multiplies.
+ * Every price comes from the AWS Price List bulk files (the machine-readable source behind the
+ * pricing pages), read by scripts/aws-prices.mjs into aws-prices.generated.json: EC2 Linux,
+ * shared tenancy, on-demand, in US dollars, plus the Savings Plans rates for the same usage.
+ * Run `npm run prices:aws` to refresh them; the date they were taken travels with the data.
+ * Nothing here estimates savings or usage; it multiplies.
  */
+import prices from "./aws-prices.generated.json";
 
-export const PRICES_AS_OF = "2026-11-22";
+/** The day the prices were read from the AWS Price List. */
+export const PRICES_AS_OF: string = prices.asOf;
 export const HOURS_PER_MONTH = 730;
 
-export type Region = "us-east-1" | "ap-south-1";
+export type Region = string;
 
-export const regions: { id: Region; label: string }[] = [
-  { id: "us-east-1", label: "US East (N. Virginia)" },
-  { id: "ap-south-1", label: "Asia Pacific (Mumbai)" },
+export const regions: { id: Region; label: string }[] = prices.regions.map((r) => ({ id: r.id, label: r.label }));
+
+/** Savings Plans: Compute (c) or EC2 Instance (i), 1 or 3 years, no upfront payment. */
+export type SavingsPlan = "c1" | "c3" | "i1" | "i3";
+export const savingsPlans: { id: SavingsPlan; label: string; short: string }[] = [
+  { id: "c1", label: "Compute Savings Plan, 1 year", short: "Compute SP, 1 yr" },
+  { id: "c3", label: "Compute Savings Plan, 3 years", short: "Compute SP, 3 yr" },
+  { id: "i1", label: "EC2 Instance Savings Plan, 1 year", short: "EC2 Instance SP, 1 yr" },
+  { id: "i3", label: "EC2 Instance Savings Plan, 3 years", short: "EC2 Instance SP, 3 yr" },
 ];
 
 export interface InstanceType {
   name: string;
+  family: string;
   vcpu: number;
   memGiB: number;
   arch: "x86" | "arm";
-  /** On-demand USD per hour, by region. */
+  /** On-demand USD per hour, by region. A region is missing when AWS does not offer the type there. */
   hourly: Record<Region, number>;
+  /** Savings Plans USD per hour (no upfront), by region and plan, where AWS publishes a rate. */
+  savings: Record<Region, Partial<Record<SavingsPlan, number>>>;
 }
 
-export const instanceTypes: InstanceType[] = [
-  { name: "t3.micro", vcpu: 2, memGiB: 1, arch: "x86", hourly: { "us-east-1": 0.0104, "ap-south-1": 0.0112 } },
-  { name: "t3.small", vcpu: 2, memGiB: 2, arch: "x86", hourly: { "us-east-1": 0.0208, "ap-south-1": 0.0224 } },
-  { name: "t3.medium", vcpu: 2, memGiB: 4, arch: "x86", hourly: { "us-east-1": 0.0416, "ap-south-1": 0.0448 } },
-  { name: "t3.large", vcpu: 2, memGiB: 8, arch: "x86", hourly: { "us-east-1": 0.0832, "ap-south-1": 0.0896 } },
-  { name: "t3.xlarge", vcpu: 4, memGiB: 16, arch: "x86", hourly: { "us-east-1": 0.1664, "ap-south-1": 0.1792 } },
-  { name: "t4g.small", vcpu: 2, memGiB: 2, arch: "arm", hourly: { "us-east-1": 0.0168, "ap-south-1": 0.0112 } },
-  { name: "t4g.medium", vcpu: 2, memGiB: 4, arch: "arm", hourly: { "us-east-1": 0.0336, "ap-south-1": 0.0224 } },
-  { name: "t4g.large", vcpu: 2, memGiB: 8, arch: "arm", hourly: { "us-east-1": 0.0672, "ap-south-1": 0.0448 } },
-  { name: "m6i.large", vcpu: 2, memGiB: 8, arch: "x86", hourly: { "us-east-1": 0.096, "ap-south-1": 0.101 } },
-  { name: "m6i.xlarge", vcpu: 4, memGiB: 16, arch: "x86", hourly: { "us-east-1": 0.192, "ap-south-1": 0.202 } },
-  { name: "m6i.2xlarge", vcpu: 8, memGiB: 32, arch: "x86", hourly: { "us-east-1": 0.384, "ap-south-1": 0.404 } },
-  { name: "m7g.large", vcpu: 2, memGiB: 8, arch: "arm", hourly: { "us-east-1": 0.0816, "ap-south-1": 0.0583 } },
-  { name: "m7g.xlarge", vcpu: 4, memGiB: 16, arch: "arm", hourly: { "us-east-1": 0.1632, "ap-south-1": 0.1166 } },
-  { name: "c6i.large", vcpu: 2, memGiB: 4, arch: "x86", hourly: { "us-east-1": 0.085, "ap-south-1": 0.085 } },
-  { name: "c6i.xlarge", vcpu: 4, memGiB: 8, arch: "x86", hourly: { "us-east-1": 0.17, "ap-south-1": 0.17 } },
-  { name: "c7g.large", vcpu: 2, memGiB: 4, arch: "arm", hourly: { "us-east-1": 0.0725, "ap-south-1": 0.0491 } },
-  { name: "r6i.large", vcpu: 2, memGiB: 16, arch: "x86", hourly: { "us-east-1": 0.126, "ap-south-1": 0.13 } },
-  { name: "r6i.xlarge", vcpu: 4, memGiB: 32, arch: "x86", hourly: { "us-east-1": 0.252, "ap-south-1": 0.26 } },
-];
+type Column = (number | null)[];
+
+const byRegion = (column: Column) => {
+  const out: Record<Region, number> = {};
+  column.forEach((value, i) => {
+    if (value !== null) out[prices.regions[i].id] = value;
+  });
+  return out;
+};
+
+export const instanceTypes: InstanceType[] = prices.types.map((t) => {
+  const savings: Record<Region, Partial<Record<SavingsPlan, number>>> = {};
+  for (const plan of savingsPlans) {
+    for (const [region, rate] of Object.entries(byRegion(t[plan.id] as Column))) (savings[region] ??= {})[plan.id] = rate;
+  }
+  return {
+    name: t.n,
+    family: t.n.split(".")[0],
+    vcpu: t.v,
+    memGiB: t.m,
+    arch: t.a === "arm" ? "arm" : "x86",
+    hourly: byRegion(t.od as Column),
+    savings,
+  };
+});
+
+/** Instance types AWS offers in a region, in the order of the price table. */
+export const typesIn = (region: Region) => instanceTypes.filter((t) => t.hourly[region] !== undefined);
+
+/** Families, in table order, for a grouped picker. */
+export function familiesIn(region: Region): { family: string; label: string; types: InstanceType[] }[] {
+  const groups = new Map<string, InstanceType[]>();
+  for (const t of typesIn(region)) groups.set(t.family, [...(groups.get(t.family) ?? []), t]);
+  return [...groups].map(([family, types]) => ({ family, label: familyLabel(family, types[0].arch), types }));
+}
+
+const CATEGORY: Record<string, string> = { t: "burstable", m: "general purpose", c: "compute", r: "memory" };
+export const familyLabel = (family: string, arch: "x86" | "arm") =>
+  `${family} · ${CATEGORY[family[0]] ?? "other"}${arch === "arm" ? " · Graviton (Arm)" : ""}`;
 
 /** Non-EC2 unit prices, the same ones used in the EKS cost article. */
-export const unitPrices: Record<
-  Region,
-  { eksStandard: number; eksExtended: number; natHourly: number; natPerGB: number; albHourly: number; ipv4Hourly: number; gp3PerGB: number }
-> = {
-  "us-east-1": { eksStandard: 0.1, eksExtended: 0.6, natHourly: 0.045, natPerGB: 0.045, albHourly: 0.0225, ipv4Hourly: 0.005, gp3PerGB: 0.08 },
-  "ap-south-1": { eksStandard: 0.1, eksExtended: 0.6, natHourly: 0.056, natPerGB: 0.056, albHourly: 0.0239, ipv4Hourly: 0.005, gp3PerGB: 0.0912 },
-};
+export interface UnitPrices {
+  eksStandard: number;
+  eksExtended: number;
+  natHourly: number;
+  natPerGB: number;
+  albHourly: number;
+  /** Per load balancer capacity unit-hour; shown as a note, not priced (it depends on traffic). */
+  albLcuHourly: number;
+  ipv4Hourly: number;
+  gp3PerGB: number;
+}
+
+export const unitPrices: Record<Region, UnitPrices> = Object.fromEntries(
+  prices.regions.map((r) => [
+    r.id,
+    {
+      eksStandard: r.eks,
+      eksExtended: r.eksExt,
+      natHourly: r.natH,
+      natPerGB: r.natGB,
+      albHourly: r.alb,
+      albLcuHourly: r.lcu,
+      ipv4Hourly: r.ip4,
+      gp3PerGB: r.gp3,
+    },
+  ]),
+);
 
 export interface CostInput {
   region: Region;
@@ -78,6 +130,16 @@ export const presets: Record<CostInput["mode"], CostInput> = {
   ec2: { region: "us-east-1", mode: "ec2", instanceType: "t3.small", count: 1, volumeGB: 20, natGateways: 0, natDataGB: 0, loadBalancers: 0, lbZones: 2, publicInstances: 1, extendedSupport: false },
 };
 
+/** Used when the chosen type is unknown or not offered in the region; t3.medium is offered in every region here. */
+export const FALLBACK_TYPE = "t3.medium";
+
+/** The instance type the estimate prices: the chosen one if AWS offers it in the region, else the fallback. */
+export function resolveType(name: string, region: Region): InstanceType {
+  const chosen = instanceTypes.find((t) => t.name === name);
+  if (chosen && chosen.hourly[region] !== undefined) return chosen;
+  return instanceTypes.find((t) => t.name === FALLBACK_TYPE)!;
+}
+
 /**
  * Switches between EKS and EC2. An untouched example is swapped for the other mode's example (keeping the region);
  * anything the user has entered is kept, and only the mode changes.
@@ -97,6 +159,8 @@ export interface CostLine {
   item: string;
   unit: string;
   monthly: number;
+  /** True for the instance line, the only one a Savings Plan discounts. */
+  compute?: boolean;
 }
 
 export interface CostResult {
@@ -106,15 +170,15 @@ export interface CostResult {
   computeShare: number;
 }
 
-const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 })}`;
 
 export function estimate(input: CostInput): CostResult {
-  const instance = instanceTypes.find((t) => t.name === input.instanceType) ?? instanceTypes[2];
-  const p = unitPrices[input.region];
-  const hourly = instance.hourly[input.region];
+  const instance = resolveType(input.instanceType, input.region);
+  const p = unitPrices[input.region] ?? unitPrices[presets.eks.region];
+  const hourly = instance.hourly[input.region] ?? instance.hourly[presets.eks.region];
   const lines: CostLine[] = [];
-  const push = (item: string, unit: string, monthly: number) => {
-    if (monthly > 0) lines.push({ item, unit, monthly });
+  const push = (item: string, unit: string, monthly: number, compute?: boolean) => {
+    if (monthly > 0) lines.push(compute ? { item, unit, monthly, compute } : { item, unit, monthly });
   };
 
   if (input.mode === "eks") {
@@ -125,6 +189,7 @@ export function estimate(input: CostInput): CostResult {
     `${input.count} × ${instance.name}${input.mode === "eks" ? " nodes" : ""}`,
     `${money(hourly)} / hour each`,
     hourly * HOURS_PER_MONTH * input.count,
+    true,
   );
   push(`${input.count} × ${input.volumeGB} GB gp3`, `${money(p.gp3PerGB)} / GB-month`, p.gp3PerGB * input.volumeGB * input.count);
   push(`${input.natGateways} × NAT gateway, hourly`, `${money(p.natHourly)} / hour each`, p.natHourly * HOURS_PER_MONTH * input.natGateways);
@@ -136,10 +201,47 @@ export function estimate(input: CostInput): CostResult {
 
   // Lines keep full precision; round only for display, so the total matches the unrounded sum.
   const total = lines.reduce((sum, l) => sum + l.monthly, 0);
-  const compute = lines.find((l) => l.item.includes(instance.name))?.monthly ?? 0;
+  const compute = lines.find((l) => l.compute)?.monthly ?? 0;
   return { lines, total, instance, computeShare: total > 0 ? compute / total : 0 };
 }
 
+export interface PlanRow {
+  plan: "od" | SavingsPlan;
+  label: string;
+  /** USD per instance-hour. */
+  hourly: number;
+  /** The instance line for a month. */
+  computeMonthly: number;
+  /** The whole estimate with the instance line at this rate; every other line stays on-demand. */
+  total: number;
+  /** Saved per month against on-demand. */
+  saving: number;
+}
+
+/**
+ * The estimate on-demand and under each Savings Plan AWS publishes for the type and region.
+ * Savings Plans discount the instance hours only: the EKS cluster fee, NAT gateway, load balancer,
+ * gp3 volumes and public IPv4 addresses are billed at their usual prices. It assumes the
+ * commitment exactly covers the instances, all month.
+ */
+export function compareSavingsPlans(input: CostInput): PlanRow[] {
+  const result = estimate(input);
+  const instance = result.instance;
+  const od = instance.hourly[input.region];
+  const other = result.total - (result.lines.find((l) => l.compute)?.monthly ?? 0);
+  const row = (plan: PlanRow["plan"], label: string, hourly: number): PlanRow => {
+    const computeMonthly = hourly * HOURS_PER_MONTH * input.count;
+    const total = other + computeMonthly;
+    return { plan, label, hourly, computeMonthly, total, saving: result.total - total };
+  };
+  const rows = [row("od", "On-demand", od)];
+  const rates = instance.savings[input.region] ?? {};
+  for (const plan of savingsPlans) {
+    const rate = rates[plan.id];
+    if (rate !== undefined) rows.push(row(plan.id, plan.label, rate));
+  }
+  return rows;
+}
 
 export const formatUsd = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

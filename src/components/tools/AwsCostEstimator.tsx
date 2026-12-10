@@ -2,7 +2,9 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
+  compareSavingsPlans,
   estimate,
+  familiesIn,
   formatUsd,
   HOURS_PER_MONTH,
   instanceTypes,
@@ -10,7 +12,9 @@ import {
   PRICES_AS_OF,
   publicIpCount,
   regions,
+  resolveType,
   switchMode,
+  unitPrices,
   type CostInput,
   type Region,
 } from "@/lib/aws-cost";
@@ -41,13 +45,16 @@ const HASH_KEYS: Record<NumberField, string> = {
   lbZones: "albzones",
   publicInstances: "pubinst",
 };
-const SHARE_KEYS = ["mode", "region", "type", "ext", ...Object.values(HASH_KEYS)];
+const SHARE_KEYS = ["mode", "region", "type", "ext", "sp", ...Object.values(HASH_KEYS)];
 
 export default function AwsCostEstimator() {
   const [input, setInput] = useState<CostInput>(PRESETS.eks);
   const [raw, setRaw] = useState<Record<NumberField, string>>(() => toRaw(PRESETS.eks));
+  const [showPlans, setShowPlans] = useState(false);
   const used = useRef(false);
   const result = useMemo(() => estimate(input), [input]);
+  const plans = useMemo(() => compareSavingsPlans(input), [input]);
+  const families = useMemo(() => familiesIn(input.region), [input.region]);
 
   function touch() {
     if (!used.current) {
@@ -65,6 +72,11 @@ export default function AwsCostEstimator() {
     setRaw((current) => ({ ...current, [field.id]: value }));
     const n = Number(value);
     if (value.trim() === "" || (Number.isFinite(n) && n >= 0)) update({ [field.id]: Math.min(field.max, Math.round(n || 0)) });
+  }
+
+  /** A type AWS does not offer in the new region is swapped for the fallback, so the picker never shows a hidden value. */
+  function changeRegion(region: Region) {
+    update({ region, instanceType: resolveType(input.instanceType, region).name });
   }
 
   function changeMode(mode: CostInput["mode"]) {
@@ -87,6 +99,9 @@ export default function AwsCostEstimator() {
     }
     const ext = params.get("ext");
     if (ext === "1" || ext === "0") next.extendedSupport = ext === "1";
+    next.instanceType = resolveType(next.instanceType, next.region).name;
+    const sp = params.get("sp");
+    if (sp === "1" || sp === "0") setShowPlans(sp === "1");
     setInput(next);
     setRaw(toRaw(next));
   });
@@ -97,17 +112,21 @@ export default function AwsCostEstimator() {
     type: input.instanceType,
     ...Object.fromEntries(NUMBER_FIELDS.map((field) => [HASH_KEYS[field.id], String(input[field.id])])),
     ext: input.extendedSupport ? "1" : "0",
+    ...(showPlans ? { sp: "1" } : {}),
   });
 
   const summary = [
     `AWS cost estimate (${input.mode === "eks" ? "EKS cluster" : "EC2 instances"}, ${input.region}): ${formatUsd(result.total)} a month, on-demand (prices as of ${PRICES_AS_OF}).`,
     ...result.lines.map((line) => `- ${line.item}: ${formatUsd(line.monthly)}`),
+    ...(showPlans && plans.length > 1
+      ? ["With a Savings Plan (no upfront, instances only):", ...plans.slice(1).map((p) => `- ${p.label}: ${formatUsd(p.total)} a month`)]
+      : []),
   ].join("\n");
 
   const invalid = (id: NumberField) => raw[id].trim() !== "" && !(Number(raw[id]) >= 0);
 
   return (
-    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-10">
         <fieldset>
           <legend className="type-headline text-text-primary">What you run</legend>
@@ -127,10 +146,10 @@ export default function AwsCostEstimator() {
             ))}
           </div>
 
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
+            <div className="min-w-0">
               <FieldLabel htmlFor="cost-region">Region</FieldLabel>
-              <select id="cost-region" value={input.region} onChange={(e) => update({ region: e.target.value as Region })} className={`${inputClass} font-sans`}>
+              <select id="cost-region" value={input.region} onChange={(e) => changeRegion(e.target.value)} className={`${inputClass} min-w-0 font-sans`}>
                 {regions.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.label} · {r.id}
@@ -138,15 +157,19 @@ export default function AwsCostEstimator() {
                 ))}
               </select>
             </div>
-            <div>
+            <div className="min-w-0">
               <FieldLabel htmlFor="cost-type" hint={input.mode === "eks" ? "worker nodes" : undefined}>
                 Instance type
               </FieldLabel>
-              <select id="cost-type" value={input.instanceType} onChange={(e) => update({ instanceType: e.target.value })} className={inputClass}>
-                {instanceTypes.map((t) => (
-                  <option key={t.name} value={t.name}>
-                    {t.name} · {t.vcpu} vCPU · {t.memGiB} GiB{t.arch === "arm" ? " · Arm" : ""}
-                  </option>
+              <select id="cost-type" value={input.instanceType} onChange={(e) => update({ instanceType: e.target.value })} className={`${inputClass} min-w-0`}>
+                {families.map((group) => (
+                  <optgroup key={group.family} label={group.label}>
+                    {group.types.map((t) => (
+                      <option key={t.name} value={t.name}>
+                        {t.name} · {t.vcpu} vCPU · {t.memGiB} GiB
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -179,6 +202,19 @@ export default function AwsCostEstimator() {
               <span>Kubernetes version is in extended support (control plane $0.60 an hour instead of $0.10)</span>
             </label>
           )}
+
+          <label className="mt-5 flex cursor-pointer items-start gap-3 text-text-secondary">
+            <input
+              type="checkbox"
+              checked={showPlans}
+              onChange={(e) => {
+                touch();
+                setShowPlans(e.target.checked);
+              }}
+              className="mt-1 h-4 w-4 accent-[var(--color-text-primary)]"
+            />
+            <span>Compare with Savings Plans (1 and 3 years, no upfront)</span>
+          </label>
         </fieldset>
       </div>
 
@@ -221,12 +257,54 @@ export default function AwsCostEstimator() {
           </table>
         </div>
 
+        {showPlans && (
+          <div className="mt-8">
+            <h3 className="type-eyebrow text-text-tertiary">With a Savings Plan</h3>
+            {plans.length > 1 ? (
+              <div className="mt-3 overflow-x-auto border-t border-text-primary">
+                <table className="w-full text-left">
+                  <caption className="sr-only">Monthly total on-demand and with each Savings Plan</caption>
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th scope="col" className="py-3 pr-4 type-eyebrow text-text-tertiary">{result.instance.name}</th>
+                      <th scope="col" className="py-3 pr-4 text-right type-eyebrow text-text-tertiary">Month</th>
+                      <th scope="col" className="py-3 text-right type-eyebrow text-text-tertiary">Saved</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {plans.map((p) => (
+                      <tr key={p.plan} className="border-b border-border align-top">
+                        <th scope="row" className="py-3 pr-4 font-normal">
+                          <span className="block text-text-primary">{p.label}</span>
+                          <span className="block font-mono text-xs text-text-tertiary">${p.hourly} / hour each</span>
+                        </th>
+                        <td className="py-3 pr-4 text-right font-mono text-text-primary">{formatUsd(p.total)}</td>
+                        <td className="py-3 text-right font-mono text-text-secondary">{p.plan === "od" ? "–" : formatUsd(p.saving)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-3 text-text-secondary">AWS publishes no Savings Plans rate for {result.instance.name} in this region.</p>
+            )}
+            <p className="mt-3 text-sm text-text-tertiary">
+              A Savings Plan is a commitment to spend a set amount per hour for 1 or 3 years, billed whether you use it
+              or not. It discounts the instance hours only: the{input.mode === "eks" ? " EKS cluster fee," : ""} NAT
+              gateway, load balancer, gp3 disks and public IPv4 addresses stay at on-demand prices. A Compute Savings
+              Plan applies to any instance family and region; an EC2 Instance Savings Plan is tied to one family in one
+              region. This assumes the commitment exactly covers these instances all month.
+            </p>
+          </div>
+        )}
+
         <p className="mt-5 text-sm text-text-tertiary">
           On-demand Linux prices in US dollars from the AWS Price List, as of {PRICES_AS_OF}. A month is {HOURS_PER_MONTH} hours.
           Public IPv4 addresses ({publicIpCount(input)} here): one per NAT gateway, one per zone of each load balancer
           and one per instance with a public IP.
-          Not included: tax, data transfer out to the internet, load balancer capacity units, CloudWatch, snapshots and
-          anything else in the account. Check the{" "}
+          Not included: tax, data transfer out to the internet, load balancer capacity units (
+          {`$${unitPrices[input.region]?.albLcuHourly ?? ""}`} per LCU-hour here), CloudWatch, snapshots and anything else
+          in the account. Spot prices are not in the AWS Price List and change often; check them in the EC2 console. Check the{" "}
           <a href="https://calculator.aws/" className="underline decoration-primary decoration-2 underline-offset-4" rel="noopener" target="_blank">
             AWS Pricing Calculator
           </a>{" "}
