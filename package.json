@@ -11,7 +11,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
     "audit:mobile": "node scripts/mobile-audit.mjs",
-    "iam-actions": "node scripts/iam-actions.mjs"
+    "iam-actions": "node scripts/iam-actions.mjs",
+    "prices:aws": "node scripts/aws-prices.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

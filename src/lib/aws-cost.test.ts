@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
+import prices from "./aws-prices.generated.json";
 import {
   type CostInput,
+  compareSavingsPlans,
   estimate,
+  familiesIn,
+  FALLBACK_TYPE,
+  PRICES_AS_OF,
+  regions,
+  resolveType,
+  typesIn,
   formatUsd,
   HOURS_PER_MONTH,
   instanceTypes,
@@ -210,17 +218,110 @@ describe("price tables", () => {
     expect(HOURS_PER_MONTH).toBe(730);
   });
 
-  it("has a positive price in every region for every instance type", () => {
+  it("takes the as-of date from the generated price file", () => {
+    expect(PRICES_AS_OF).toBe(prices.asOf);
+    expect(PRICES_AS_OF).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("covers the regions the calculator lists, with every unit price", () => {
+    expect(regions.map((r) => r.id)).toEqual(
+      expect.arrayContaining(["us-east-1", "us-east-2", "us-west-2", "eu-west-1", "eu-central-1", "ap-south-1", "ap-southeast-1"]),
+    );
+    for (const r of regions) {
+      const p = unitPrices[r.id];
+      for (const value of Object.values(p)) expect(value).toBeGreaterThan(0);
+      expect(p.eksExtended).toBeGreaterThan(p.eksStandard);
+    }
+  });
+
+  it("has a positive price for every type in every region where AWS offers it", () => {
     for (const t of instanceTypes) {
-      expect(t.hourly["us-east-1"]).toBeGreaterThan(0);
-      expect(t.hourly["ap-south-1"]).toBeGreaterThan(0);
+      const offered = Object.entries(t.hourly);
+      expect(offered.length).toBeGreaterThan(0);
+      for (const [, hourly] of offered) expect(hourly).toBeGreaterThan(0);
     }
     expect(new Set(instanceTypes.map((t) => t.name)).size).toBe(instanceTypes.length);
   });
 
-  it("prices the EKS control plane the same in both regions", () => {
-    expect(unitPrices["us-east-1"].eksStandard).toBe(0.1);
-    expect(unitPrices["ap-south-1"].eksStandard).toBe(0.1);
+  it("keeps every instance type the calculator listed before, in both original regions", () => {
+    const before = ["t3.micro", "t3.small", "t3.medium", "t3.large", "t3.xlarge", "t4g.small", "t4g.medium", "t4g.large", "m6i.large", "m6i.xlarge", "m6i.2xlarge", "m7g.large", "m7g.xlarge", "c6i.large", "c6i.xlarge", "c7g.large", "r6i.large", "r6i.xlarge"];
+    for (const name of before) {
+      const t = instanceTypes.find((x) => x.name === name);
+      expect(t?.hourly["us-east-1"], name).toBeGreaterThan(0);
+      expect(t?.hourly["ap-south-1"], name).toBeGreaterThan(0);
+    }
+  });
+
+  it("offers the fallback type in every region", () => {
+    for (const r of regions) expect(typesIn(r.id).some((t) => t.name === FALLBACK_TYPE)).toBe(true);
+  });
+
+  it("prices the EKS control plane at $0.10 and $0.60 an hour in both original regions", () => {
+    for (const id of ["us-east-1", "ap-south-1"]) {
+      expect(unitPrices[id].eksStandard).toBe(0.1);
+      expect(unitPrices[id].eksExtended).toBe(0.6);
+    }
+  });
+});
+
+describe("regions and instance types", () => {
+  it("groups the types offered in a region by family, with Graviton marked", () => {
+    const groups = familiesIn("us-east-1");
+    expect(groups[0].family).toBe("t3");
+    expect(groups.flatMap((g) => g.types).length).toBe(typesIn("us-east-1").length);
+    expect(groups.find((g) => g.family === "m7g")?.label).toBe("m7g · general purpose · Graviton (Arm)");
+    expect(groups.find((g) => g.family === "c6i")?.label).toBe("c6i · compute");
+  });
+
+  it("prices a type that is not offered in the region as the fallback", () => {
+    const missing = instanceTypes.find((t) => regions.some((r) => t.hourly[r.id] === undefined));
+    if (!missing) return; // every type is offered everywhere in this data
+    const region = regions.find((r) => missing.hourly[r.id] === undefined)!.id;
+    expect(resolveType(missing.name, region).name).toBe(FALLBACK_TYPE);
+    expect(estimate({ ...EC2, region, instanceType: missing.name }).instance.name).toBe(FALLBACK_TYPE);
+  });
+
+  it("keeps a type that is offered", () => {
+    expect(resolveType("m7g.large", "ap-south-1").name).toBe("m7g.large");
+  });
+});
+
+describe("Savings Plans", () => {
+  it("discounts only the instance line and leaves the rest on-demand", () => {
+    const rows = compareSavingsPlans(EKS);
+    const od = estimate(EKS);
+    expect(rows[0]).toMatchObject({ plan: "od", hourly: 0.0416 });
+    expect(rows[0].total).toBeCloseTo(od.total, 9);
+    expect(rows[0].saving).toBeCloseTo(0, 9);
+    const nonCompute = od.total - 0.0416 * HOURS_PER_MONTH * 2;
+    for (const row of rows.slice(1)) {
+      expect(row.hourly).toBeLessThan(0.0416);
+      expect(row.computeMonthly).toBeCloseTo(row.hourly * HOURS_PER_MONTH * 2, 9);
+      expect(row.total).toBeCloseTo(nonCompute + row.computeMonthly, 9);
+      expect(row.saving).toBeCloseTo(od.total - row.total, 9);
+    }
+  });
+
+  it("lists the four no-upfront plans where AWS publishes them, and 3 years costs less than 1", () => {
+    const rows = compareSavingsPlans(EKS);
+    expect(rows.map((r) => r.plan)).toEqual(["od", "c1", "c3", "i1", "i3"]);
+    const rate = Object.fromEntries(rows.map((r) => [r.plan, r.hourly]));
+    expect(rate.c3).toBeLessThan(rate.c1);
+    expect(rate.i3).toBeLessThan(rate.i1);
+    // An EC2 Instance Savings Plan gives up flexibility for a bigger discount.
+    expect(rate.i1).toBeLessThanOrEqual(rate.c1);
+  });
+
+  it("uses the rates in the generated file", () => {
+    const t3 = prices.types.find((t) => t.n === "t3.medium")!;
+    const i = prices.regions.findIndex((r) => r.id === "ap-south-1");
+    const rows = compareSavingsPlans({ ...EKS, region: "ap-south-1" });
+    expect(rows.find((r) => r.plan === "c1")?.hourly).toBe(t3.c1[i]);
+    expect(rows.find((r) => r.plan === "i3")?.hourly).toBe(t3.i3[i]);
+  });
+
+  it("saves nothing when there are no instances", () => {
+    for (const row of compareSavingsPlans({ ...EKS, count: 0 })) expect(row.saving).toBeCloseTo(0, 9);
   });
 });
 
