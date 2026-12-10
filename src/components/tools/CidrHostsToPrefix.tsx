@@ -120,6 +120,15 @@ export default function CidrHostsToPrefix({ initial }: { initial: URLSearchParam
         </section>
       )}
 
+      <p className="mt-8 border-l-2 border-border-strong pl-4 text-sm text-text-tertiary">
+        This sizes IPv4 subnets. IPv6 subnets are not sized by host count: a LAN or cloud subnet is a{" "}
+        <code className="font-mono text-text-secondary">/64</code> whatever its size, because address
+        autoconfiguration uses 64-bit interface IDs. On AWS the usual choice is a{" "}
+        <code className="font-mono text-text-secondary">/64</code> from the VPC&rsquo;s{" "}
+        <code className="font-mono text-text-secondary">/56</code>. Use the Split a block tab to divide an IPv6
+        block into <code className="font-mono text-text-secondary">/64</code>s.
+      </p>
+
       {!("error" in result) && (
         <ResultActions
           tool="cidr"

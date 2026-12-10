@@ -16,7 +16,9 @@ const EXAMPLE = `prod-vpc     10.0.0.0/16
 staging-vpc  10.1.0.0/16
 shared: 10.0.128.0/20
 office 192.168.0.0/22, vpn 192.168.2.0/24
-dev-vpc 10.1.0.5/16`;
+dev-vpc 10.1.0.5/16
+edge-v6 2001:db8:1234:1a00::/56
+app-v6  2001:db8:1234:1a05::/64`;
 
 /** "prod-vpc 10.0.0.0/16" or just the block when there is no label. */
 function Name({ entry }: { entry: ListedCidr }) {
@@ -72,7 +74,9 @@ export default function CidrOverlapCheck({ initial }: { initial: URLSearchParams
       />
       <p className="mt-2 text-sm text-text-tertiary">
         Write a label before or after each block, such as <code className="font-mono text-text-secondary">prod-vpc 10.0.0.0/16</code>.
-        A bare address is read as a <code className="font-mono text-text-secondary">/32</code>; lines starting with{" "}
+        IPv4 and IPv6 can be mixed; each is only compared with its own family, since they never share an address.
+        A bare address is read as a <code className="font-mono text-text-secondary">/32</code>, or a{" "}
+        <code className="font-mono text-text-secondary">/128</code> for IPv6; lines starting with{" "}
         <code className="font-mono text-text-secondary">#</code> are skipped.
       </p>
 

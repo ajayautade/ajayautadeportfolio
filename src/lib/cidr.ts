@@ -1,4 +1,6 @@
-/** IPv4 CIDR maths. Addresses are held as unsigned 32-bit numbers. */
+/** IPv4 CIDR maths. Addresses are held as unsigned 32-bit numbers. IPv6 lives in cidr6.ts. */
+import { type Cidr6, formatCidr6, normaliseCidr6, parseCidr6, within6 } from "./cidr6";
+
 export interface Cidr {
   ip: number;
   prefix: number;
@@ -190,6 +192,8 @@ export interface VpcPlanInput {
   prefixes: Record<TierId, number>;
   /** Used in Name tags in the Terraform output. */
   name: string;
+  /** Add an Amazon-provided IPv6 /56 to the VPC and a /64 to every subnet. */
+  ipv6?: boolean;
 }
 
 export interface PlannedSubnet {
@@ -203,6 +207,11 @@ export interface PlannedSubnet {
   usable: number;
   firstUsable: string;
   lastUsable: string;
+  /**
+   * With IPv6 on, which /64 of the VPC's /56 the subnet gets: the 8 bits after the /56, 0 to 255, used as
+   * cidrsubnet(aws_vpc.main.ipv6_cidr_block, 8, index). Null without IPv6.
+   */
+  ipv6Index: number | null;
 }
 
 export interface VpcPlan {
@@ -216,6 +225,8 @@ export interface VpcPlan {
   spareAddresses: number;
   total: number;
   warnings: string[];
+  /** True when the plan adds IPv6. */
+  ipv6: boolean;
   terraform: string;
 }
 
@@ -310,11 +321,14 @@ export function planVpc(input: VpcPlanInput): VpcPlan | { error: string } {
       usable: size - AWS_RESERVED,
       firstUsable: toIp(ip + 4),
       lastUsable: toIp(ip + size - 2),
+      ipv6Index: null,
     });
   }
-  const subnets = tiers.flatMap((tier) =>
-    Array.from({ length: input.azs }, (_, az) => placed.get(`${tier}-${az + 1}`)!),
-  );
+  const ipv6 = input.ipv6 === true;
+  // IPv6 /64s are numbered in table order. At most 18 subnets, well inside the 256 a /56 holds.
+  const subnets = tiers
+    .flatMap((tier) => Array.from({ length: input.azs }, (_, az) => placed.get(`${tier}-${az + 1}`)!))
+    .map((s, i) => (ipv6 ? { ...s, ipv6Index: i } : s));
 
   const warnings: string[] = [];
   if (!RFC1918.some((range) => within(vpc, range))) {
@@ -334,6 +348,7 @@ export function planVpc(input: VpcPlanInput): VpcPlan | { error: string } {
     spareAddresses: vpcSize - offset,
     total: vpcSize,
     warnings,
+    ipv6,
   };
   return { ...plan, terraform: vpcTerraform(plan, name, input.azs) };
 }
@@ -341,8 +356,12 @@ export function planVpc(input: VpcPlanInput): VpcPlan | { error: string } {
 function vpcTerraform(plan: Omit<VpcPlan, "terraform">, name: string, azs: number): string {
   const width = Math.max(...plan.subnets.map((s) => s.name.length)) + 2;
   const rows = plan.subnets.map(
-    (s) => `    ${`"${s.name}"`.padEnd(width)} = { cidr = "${s.cidr}", az = ${s.az}, tier = "${s.tier}" }`,
+    (s) =>
+      `    ${`"${s.name}"`.padEnd(width)} = { cidr = "${s.cidr}", az = ${s.az}, tier = "${s.tier}"${
+        s.ipv6Index === null ? "" : `, ipv6 = ${s.ipv6Index}`
+      } }`,
   );
+  const v6 = plan.ipv6;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return `# VPC ${plan.vpc}: ${plural(plan.subnets.length, "subnet")} across ${plural(azs, "Availability Zone")}.
 # Unallocated, kept for growth: ${plan.spare.length > 0 ? plan.spare.join(", ") : "none"}
@@ -360,7 +379,14 @@ data "aws_availability_zones" "available" {
 resource "aws_vpc" "main" {
   cidr_block           = "${plan.vpc}"
   enable_dns_support   = true
-  enable_dns_hostnames = true
+  enable_dns_hostnames = true${
+    v6
+      ? `
+
+  # Amazon assigns a /56 from its pool; you cannot choose the range or the size.
+  assign_generated_ipv6_cidr_block = true`
+      : ""
+  }
 
   tags = {
     Name = "${name}"
@@ -368,7 +394,9 @@ resource "aws_vpc" "main" {
 }
 
 locals {
-  # az is an index into data.aws_availability_zones.available.names.
+  # az is an index into data.aws_availability_zones.available.names.${
+    v6 ? "\n  # ipv6 picks the subnet's /64 within the VPC's /56: 8 more bits, so 0 to 255." : ""
+  }
   subnets = {
 ${rows.join("\n")}
   }
@@ -380,7 +408,14 @@ resource "aws_subnet" "this" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = each.value.cidr
   availability_zone       = data.aws_availability_zones.available.names[each.value.az]
-  map_public_ip_on_launch = each.value.tier == "public"
+  map_public_ip_on_launch = each.value.tier == "public"${
+    v6
+      ? `
+
+  ipv6_cidr_block                 = cidrsubnet(aws_vpc.main.ipv6_cidr_block, 8, each.value.ipv6)
+  assign_ipv6_address_on_creation = true`
+      : ""
+  }
 
   tags = {
     Name = "${name}-\${each.key}"
@@ -447,6 +482,7 @@ export function prefixForHosts(hosts: number, mode: ReserveMode): PrefixFit | { 
 export interface ListedCidr {
   /** One-based line number in the input. */
   line: number;
+  family: 4 | 6;
   label: string;
   /** The block as typed. */
   input: string;
@@ -454,7 +490,7 @@ export interface ListedCidr {
   cidr: string;
   /** True when the input had host bits set and was moved to the network address. */
   normalised: boolean;
-  /** True when the input was a bare address, read as a /32. */
+  /** True when the input was a bare address, read as a /32 (IPv4) or /128 (IPv6). */
   bareAddress: boolean;
 }
 
@@ -473,10 +509,25 @@ export const MAX_OVERLAP_ITEMS = 500;
 
 const CIDR_TOKEN = /(?:^|[\s:=])(\d{1,3}(?:\.\d{1,3}){3})(?:\s*\/\s*(\d{1,3}))?(?=[\s:=]|$)/;
 
+/** A whitespace-separated word that could be an IPv6 address or block: hex digits, at least two colons. */
+const IPV6_WORD = /^[0-9a-fA-F:.]*:[0-9a-fA-F:.]*:[0-9a-fA-F:.]*(?:\/\d{1,3})?$/;
+
+/** Finds an IPv6 address or block among the words of an item; the other words are the label. */
+function ipv6Item(item: string): { typed: string; label: string } | null {
+  const words = item.split(/[\s=]+/).filter(Boolean);
+  const index = words.findIndex((w) => IPV6_WORD.test(w));
+  if (index === -1) return null;
+  const label = [...words.slice(0, index), ...words.slice(index + 1)]
+    .join(" ")
+    .replace(/:(\s|$)/g, "$1")
+    .trim();
+  return { typed: words[index], label };
+}
+
 /**
  * Reads a list of blocks, one per line or separated by commas, each with an optional label before or after it:
- * "prod-vpc 10.0.0.0/16", "10.1.0.0/16 staging" or "office: 192.168.0.0/24". Blank lines and lines starting
- * with # are skipped. A bare address is read as a /32.
+ * "prod-vpc 10.0.0.0/16", "10.1.0.0/16 staging", "office: 192.168.0.0/24" or "edge 2001:db8::/32". Blank
+ * lines and lines starting with # are skipped. A bare address is read as a /32, or a /128 for IPv6.
  */
 export function parseCidrList(text: string): Pick<OverlapReport, "entries" | "invalid" | "capped"> {
   const entries: ListedCidr[] = [];
@@ -494,9 +545,34 @@ export function parseCidrList(text: string): Pick<OverlapReport, "entries" | "in
         capped = true;
         break;
       }
+      // IPv6 first: a mixed-notation block such as ::ffff:10.0.0.0/104 also contains something IPv4-shaped.
+      const v6 = ipv6Item(item);
+      if (v6) {
+        const bareAddress = !v6.typed.includes("/");
+        const parsed = parseCidr6(bareAddress ? `${v6.typed}/128` : v6.typed);
+        if ("error" in parsed) {
+          invalid.push({ line: i + 1, text: item, error: parsed.error });
+          continue;
+        }
+        const cidr = normaliseCidr6(parsed);
+        entries.push({
+          line: i + 1,
+          family: 6,
+          label: v6.label,
+          input: v6.typed,
+          cidr: formatCidr6(cidr),
+          normalised: cidr.ip !== parsed.ip,
+          bareAddress,
+        });
+        continue;
+      }
       const match = CIDR_TOKEN.exec(item);
       if (!match) {
-        invalid.push({ line: i + 1, text: item, error: "No IPv4 block found. Write it like 10.0.0.0/16." });
+        invalid.push({
+          line: i + 1,
+          text: item,
+          error: "No IPv4 or IPv6 block found. Write it like 10.0.0.0/16 or 2001:db8::/32.",
+        });
         continue;
       }
       const bareAddress = match[2] === undefined;
@@ -514,6 +590,7 @@ export function parseCidrList(text: string): Pick<OverlapReport, "entries" | "in
       const cidr = normaliseCidr(parsed);
       entries.push({
         line: i + 1,
+        family: 4,
         label,
         input: typed,
         cidr: formatCidr(cidr),
@@ -527,15 +604,18 @@ export function parseCidrList(text: string): Pick<OverlapReport, "entries" | "in
 
 export function checkOverlaps(text: string): OverlapReport {
   const { entries, invalid, capped } = parseCidrList(text);
-  const blocks = entries.map((e) => block(e.cidr));
+  // An IPv4 block and an IPv6 block never share an address, so only blocks of the same family are compared.
+  const blocks = entries.map((e) => (e.family === 4 ? block(e.cidr) : (parseCidr6(e.cidr) as Cidr6)));
   const duplicates: OverlapReport["duplicates"] = [];
   const found: OverlapReport["overlaps"] = [];
+  const inside = (x: number, y: number) =>
+    entries[x].family === 4 ? within(blocks[x] as Cidr, blocks[y] as Cidr) : within6(blocks[x] as Cidr6, blocks[y] as Cidr6);
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
-      const [a, b] = [blocks[i], blocks[j]];
-      if (a.ip === b.ip && a.prefix === b.prefix) duplicates.push({ a: entries[i], b: entries[j] });
-      else if (within(b, a)) found.push({ outer: entries[i], inner: entries[j] });
-      else if (within(a, b)) found.push({ outer: entries[j], inner: entries[i] });
+      if (entries[i].family !== entries[j].family) continue;
+      if (entries[i].cidr === entries[j].cidr) duplicates.push({ a: entries[i], b: entries[j] });
+      else if (inside(j, i)) found.push({ outer: entries[i], inner: entries[j] });
+      else if (inside(i, j)) found.push({ outer: entries[j], inner: entries[i] });
     }
   }
   return { entries, invalid, duplicates, overlaps: found, capped };
