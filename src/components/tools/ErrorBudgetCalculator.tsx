@@ -25,6 +25,7 @@ import {
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, Row } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import { percentOf, windowLabel } from "@/lib/uptime-targets";
 
 interface ComponentRow {
   name: string;
@@ -47,12 +48,6 @@ const DEFAULT_DOWNTIME = "43m";
 const DEFAULT_REVERSE_PERIOD = "month";
 
 const SHARE_KEYS = ["t", "w", "e", "i", "c", "d", "p"];
-
-/** A share of the budget or of requests, as a readable percentage: 0.02 → "2%", 0.0144 → "1.44%". */
-const percentOf = (fraction: number) => `${Number((fraction * 100).toPrecision(4))}%`;
-
-const windowLabel = (seconds: number) =>
-  seconds % 86_400 === 0 ? `${seconds / 86_400}d` : seconds % 3600 === 0 ? `${seconds / 3600}h` : `${seconds / 60}m`;
 
 const chip = (active: boolean) =>
   `tech-pill min-h-9 font-mono normal-case tracking-normal transition-colors ${
