@@ -3,6 +3,7 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import ErrorBudgetCalculator from "@/components/tools/ErrorBudgetCalculator";
 import { site } from "@/lib/site";
+import { downtimeText, targetPath, UPTIME_TARGETS } from "@/lib/uptime-targets";
 
 const title = "SLA Uptime and Error Budget Calculator: Downtime per Month";
 const description =
@@ -106,6 +107,21 @@ export default function ErrorBudgetPage() {
       ]}
     >
       <ErrorBudgetCalculator />
+      <nav aria-labelledby="common-targets-heading" className="mt-16 border-t border-border pt-12">
+        <h2 id="common-targets-heading" className="type-eyebrow text-text-tertiary">
+          Common targets
+        </h2>
+        <ul className="mt-4 grid border-t border-text-primary sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
+          {UPTIME_TARGETS.map((value) => (
+            <li key={value} className="border-b border-border">
+              <Link href={targetPath(value)} className="group flex items-baseline justify-between gap-4 py-3">
+                <span className="type-card-title text-text-primary transition-colors group-hover:text-primary">{value}% uptime</span>
+                <span className="font-mono text-sm text-text-secondary">{downtimeText(value, "month")} / 30 days</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </ToolShell>
   );
 }
