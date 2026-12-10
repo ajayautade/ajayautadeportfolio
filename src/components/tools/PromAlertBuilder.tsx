@@ -445,8 +445,9 @@ export default function PromAlertBuilder() {
                                 })}
                                 {t.fixedRules ? (
                                   <p className="text-sm text-text-tertiary sm:col-span-2">
-                                    Writes two alerts: ErrorBudgetBurnFast (critical, 14.4× over 1h and 5m) and ErrorBudgetBurnSlow
-                                    (warning, 6× over 6h and 30m).
+                                    Writes three alerts, as in the Google SRE Workbook: ErrorBudgetBurnFast (critical, 14.4× over 1h and 5m),
+                                    ErrorBudgetBurnSlow (critical, 6× over 6h and 30m) and ErrorBudgetBurnGradual (warning, 1× over 3d
+                                    and 6h, for a ticket).
                                   </p>
                                 ) : (
                                   <>

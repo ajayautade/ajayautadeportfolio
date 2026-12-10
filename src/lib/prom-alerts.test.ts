@@ -21,6 +21,7 @@ import {
   type TemplateId,
 } from "./prom-alerts";
 import { parsePlainDocuments, isMap } from "./yaml";
+import { BURN_RATE_ALERTS } from "./error-budget";
 
 const MIN = 60_000;
 const ids = (r: CheckResult) => r.findings.map((f) => f.id);
@@ -71,8 +72,8 @@ describe("buildRules", () => {
     expect(isMap(doc)).toBe(true);
     if (!isMap(doc) || !Array.isArray(doc.groups) || !isMap(doc.groups[0])) throw new Error("bad shape");
     const rules = doc.groups[0].rules as Record<string, unknown>[];
-    // One rule per template, two for the SLO burn pair
-    expect(rules).toHaveLength(TEMPLATES.length + 1);
+    // One rule per template, three for the SLO burn-rate alerts
+    expect(rules).toHaveLength(TEMPLATES.length + 2);
     expect(rules.map((x) => x.alert)).toEqual(r.rules.map((x) => x.alert));
     // Expressions and templated annotations survive the YAML round trip unchanged
     rules.forEach((rule, i) => {
@@ -87,7 +88,7 @@ describe("buildRules", () => {
     if ("errors" in r) throw new Error(r.errors.join("; "));
     const check = ok(r.yaml);
     expect(check.findings.map((f) => [f.id, f.rule])).toEqual([["no-for", "KubeContainerOOMKilled"]]);
-    expect(check.alerts).toBe(TEMPLATES.length + 1);
+    expect(check.alerts).toBe(TEMPLATES.length + 2);
   });
 
   it("leaves runbook_url out when no base URL is given, and the checker notes it", () => {
@@ -133,12 +134,13 @@ describe("buildRules", () => {
     expect(restarts.expr).toBe('increase(kube_pod_container_status_restarts_total{namespace="prod"}[15m]) > 3');
   });
 
-  it("writes the SLO burn-rate pair from the SLO target", () => {
+  it("writes the SLO burn-rate alerts from the SLO target", () => {
     const r = buildRules({ groupName: "slo", format: "file", alerts: [{ template: "slo-burn", values: { slo: "99.5" } }] });
     if ("errors" in r) throw new Error(r.errors.join("; "));
     expect(r.rules.map((x) => [x.alert, x.severity, x.for])).toEqual([
       ["ErrorBudgetBurnFast", "critical", "2m"],
-      ["ErrorBudgetBurnSlow", "warning", "15m"],
+      ["ErrorBudgetBurnSlow", "critical", "15m"],
+      ["ErrorBudgetBurnGradual", "warning", "1h"],
     ]);
     expect(r.rules[0].expr).toContain("> (14.4 * 0.005)");
     expect(r.rules[0].expr).toContain("[1h]");
@@ -146,6 +148,23 @@ describe("buildRules", () => {
     expect(r.rules[1].expr).toContain("> (6 * 0.005)");
     expect(r.rules[1].expr).toContain("[6h]");
     expect(r.rules[1].expr).toContain("[30m]");
+    expect(r.rules[2].expr).toContain("> (1 * 0.005)");
+    expect(r.rules[2].expr).toContain("[3d]");
+    expect(r.rules[2].expr).toContain("[6h]");
+  });
+
+  it("uses the same burn rates, windows and page or ticket split as the error budget calculator", () => {
+    const r = buildRules({ groupName: "slo", format: "file", alerts: [{ template: "slo-burn", values: { slo: "99.9" } }] });
+    if ("errors" in r) throw new Error(r.errors.join("; "));
+    const dur = (s: number) => (s % 86_400 === 0 ? `${s / 86_400}d` : s % 3600 === 0 ? `${s / 3600}h` : `${s / 60}m`);
+    expect(r.rules.length).toBe(BURN_RATE_ALERTS.length);
+    BURN_RATE_ALERTS.forEach((a, i) => {
+      const rule = r.rules[i];
+      expect(rule.severity).toBe(a.severity === "page" ? "critical" : "warning");
+      expect(rule.expr).toContain(`> (${a.burnRate} * 0.001)`);
+      expect(rule.expr).toContain(`[${dur(a.longSeconds)}]`);
+      expect(rule.expr).toContain(`[${dur(a.shortSeconds)}]`);
+    });
   });
 
   it("escapes quotes in label values", () => {

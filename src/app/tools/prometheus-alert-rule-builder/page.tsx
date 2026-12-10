@@ -75,9 +75,10 @@ export default function PromAlertBuilderPage() {
               <a href="https://sre.google/workbook/alerting-on-slos/" target="_blank" rel="noopener noreferrer">
                 Google SRE Workbook
               </a>
-              : a fast alert when 2% of a 30-day error budget is used in an hour (14.4× the allowed rate), and a slower one
-              when 5% is used in 6 hours (6×). Each checks a long and a short window, so it stops firing soon after the
-              errors stop. To see what an SLO target allows, use the{" "}
+              : two alerts that page, when 2% of a 30-day error budget is used in an hour (14.4× the allowed rate) or 5% in
+              6 hours (6×), and one that should open a ticket, when 10% is used in 3 days (1×). Each checks a long and a
+              short window, so it stops firing soon after the errors stop. The 3-day window reads a lot of data, so on a
+              busy service consider recording rules for the error ratio. To see what an SLO target allows, use the{" "}
               <Link href="/tools/uptime-error-budget-calculator">uptime and error budget calculator</Link>.
             </>
           ),
