@@ -12,6 +12,16 @@ interface PageHeroProps {
 }
 
 /**
+ * Lets a long CamelCase word such as CrashLoopBackOff wrap at its capitals on a narrow screen,
+ * instead of breaking at whatever letter reaches the edge.
+ */
+function softBreaks(title: string): React.ReactNode {
+  const parts = title.split(/(?<=[a-z])(?=[A-Z])/);
+  if (parts.length === 1) return title;
+  return parts.flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]));
+}
+
+/**
  * The black opening stage every inner page shares. The h1 lives here,
  * so each page gets exactly one.
  */
@@ -24,7 +34,7 @@ export default function PageHero({ eyebrow, title, lead, crumbs, children, aside
         <div className={`mt-4 sm:mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 ${aside ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-end" : ""}`}>
           <div className="max-w-4xl">
             {eyebrow && <p className="type-eyebrow text-text-tertiary mb-5">{eyebrow}</p>}
-            <h1 className="type-display-xl text-text-primary text-balance break-words">{title}</h1>
+            <h1 className="type-display-xl text-text-primary text-balance break-words">{softBreaks(title)}</h1>
             {lead && (
               <p className="mt-6 max-w-2xl type-body-lg sm:type-subhead text-text-secondary text-pretty break-words">
                 {lead}
