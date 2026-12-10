@@ -9,14 +9,14 @@ export const meta: PostMeta = {
   description:
     "Amazon EKS pricing in one place: the control plane, Auto Mode, Fargate, Hybrid Nodes and EKS Anywhere, then a small cluster priced line by line for N. Virginia and Mumbai, with how to cut it.",
   date: "2026-11-20",
-  updated: "2026-12-07",
+  updated: "2026-12-10",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],
   readingMinutes: 11,
   service: "cloud-optimization-reliability",
   project: "gitops-argocd-deployment",
   cta: "Not sure where your own AWS bill goes? I can go through what you run and write up what each part costs and what can go.",
   summary:
-    "A small EKS cluster (two t3.medium nodes, one NAT gateway, one Application Load Balancer) costs $197.16 a month in N. Virginia and $211.33 in Mumbai before traffic, at on-demand prices published on 15 November 2026. The control plane alone is $73.00, more than both nodes ($60.74), and rises to $438.00 once the Kubernetes version moves to extended support.",
+    "A small EKS cluster (two t3.medium nodes, one NAT gateway, one Application Load Balancer) costs $197.16 a month in N. Virginia and $211.33 in Mumbai before traffic, at on-demand prices published on 9 December 2026. The control plane alone is $73.00, more than both nodes ($60.74), and rises to $438.00 once the Kubernetes version moves to extended support.",
   faqs: [
     {
       q: "How much does an EKS cluster cost per month?",
@@ -71,7 +71,7 @@ export default function Article() {
       <p>
         All prices are on-demand, in US dollars, from the{" "}
         <A href="https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json">AWS Price List</A>, the
-        machine-readable source behind the pricing pages, as published on 15 November 2026. A month is taken as 730 hours. AWS changes prices, so check the{" "}
+        machine-readable source behind the pricing pages, as published on 9 December 2026. A month is taken as 730 hours. AWS changes prices, so check the{" "}
         <A href="https://aws.amazon.com/eks/pricing/">EKS</A>,{" "}
         <A href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</A> and{" "}
         <A href="https://aws.amazon.com/vpc/pricing/">VPC</A> pricing pages before relying on any figure here.
