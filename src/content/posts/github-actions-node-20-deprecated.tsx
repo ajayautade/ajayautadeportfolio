@@ -8,8 +8,9 @@ import { A, Callout, DataTable, H2, H3, Prose, type Heading } from "@/components
 export const meta: PostMeta = {
   slug: "github-actions-node-20-deprecated",
   title: "“Node.js 20 actions are deprecated”: moving GitHub Actions workflows to Node 24",
+  seoTitle: "GitHub Actions Node 20 deprecation: move to Node 24",
   description:
-    "What the Node.js 20 deprecation warning in GitHub Actions means, the dates (Node 24 default on 16 June 2026, Node 20 removed on 23 September 2026), which action versions to move to, the breaking changes, and how to keep them current.",
+    "What GitHub Actions' Node.js 20 deprecation means: the dates, which action versions to move to, the breaking changes, and how to keep actions current.",
   date: "2026-12-10",
   tags: ["GitHub Actions", "CI/CD", "Security"],
   readingMinutes: 10,

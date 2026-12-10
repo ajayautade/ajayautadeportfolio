@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import HelmConverter from "@/components/tools/HelmConverter";
 import { site } from "@/lib/site";
 
-const title = "Kubernetes YAML to Helm Chart Converter, with Dev and Prod Values";
+const title = "Kubernetes YAML to Helm Chart Converter";
 const description =
-  "Free Kubernetes YAML to Helm chart converter: paste manifests to get Chart.yaml, templates, values.yaml and dev and prod values files, with images, replicas, resources, env, ports and hosts moved into values.";
+  "Free Kubernetes YAML to Helm chart converter: get Chart.yaml, templates and dev and prod values files, with images, replicas, resources and env in values.";
 const path = "/tools/kubernetes-yaml-to-helm-chart";
 
 export const metadata: Metadata = {

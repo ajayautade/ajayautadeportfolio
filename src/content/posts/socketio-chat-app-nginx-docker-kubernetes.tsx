@@ -6,8 +6,9 @@ import { A, Callout, H2, H3, Prose, type Heading } from "@/components/blog/Prose
 export const meta: PostMeta = {
   slug: "socketio-chat-app-nginx-docker-kubernetes",
   title: "Deploying a Socket.io chat app: WebSockets through Nginx, Docker Compose and Kubernetes",
+  seoTitle: "Socket.io chat app: WebSockets via Nginx and Kubernetes",
   description:
-    "How a React, Node.js and MongoDB chat app is containerised, how Nginx has to be set up for WebSockets, and what changes when the same app moves from Docker Compose to Kubernetes.",
+    "How a React, Node.js and MongoDB chat app is containerised, how Nginx must be set up for WebSockets, and what changes when it moves to Kubernetes.",
   date: "2026-12-04",
   tags: ["Docker", "Kubernetes", "Nginx", "Jenkins"],
   readingMinutes: 9,

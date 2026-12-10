@@ -41,13 +41,13 @@ export function generateStaticParams() {
   return UPTIME_TARGETS.map((value) => ({ target: targetSlug(value) }));
 }
 
-const pageTitle = (value: string) => `${value}% uptime: allowed downtime per day, week, month and year`;
+const pageTitle = (value: string) => `${value}% uptime: downtime per day, month, year`;
 
 const pageDescription = (value: string) =>
   `${value}% uptime allows ${downtimeText(value, "day")} of downtime per day, ${downtimeText(value, "week")} per week, ${downtimeText(
     value,
     "month",
-  )} per 30-day month and ${downtimeText(value, "year")} per year, plus 28- and 31-day months, quarters and burn-rate alert thresholds.`;
+  )} per 30-day month and ${downtimeText(value, "year")} per year, with burn-rate alert thresholds.`;
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { target } = await params;

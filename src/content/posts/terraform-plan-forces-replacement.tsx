@@ -7,8 +7,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "terraform-plan-forces-replacement",
   title: "Terraform “must be replaced”: why a plan forces replacement and how to stop it",
+  seoTitle: "Terraform “must be replaced”: why, and how to stop it",
   description:
-    "What \"forces replacement\", \"-/+\" and \"must be replaced\" mean in a Terraform plan, the five usual causes (immutable arguments, count index shifts, renames, unknown values, taint), and how to stop or make replacements safe.",
+    "What \"forces replacement\" and \"must be replaced\" mean in a Terraform plan, the five usual causes, and how to stop replacements or make them safe.",
   date: "2026-12-08",
   tags: ["Terraform", "AWS", "CI/CD"],
   readingMinutes: 9,

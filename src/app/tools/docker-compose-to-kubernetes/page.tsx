@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import ComposeConverter from "@/components/tools/ComposeConverter";
 import { site } from "@/lib/site";
 
-const title = "Docker Compose to Kubernetes Converter: YAML Online";
+const title = "Docker Compose to Kubernetes YAML Converter";
 const description =
-  "Free Docker Compose to Kubernetes converter: paste a docker-compose.yml to get Deployments, StatefulSets for databases, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over and why.";
+  "Free Docker Compose to Kubernetes converter: paste docker-compose.yml to get Deployments, StatefulSets, Services, PVCs and Secrets, and what didn't carry over.";
 const path = "/tools/docker-compose-to-kubernetes";
 
 export const metadata: Metadata = {

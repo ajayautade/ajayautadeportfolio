@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Terms & Conditions";
 const description =
-  "Terms for using ajayautade.com and for buying Cloud and DevOps services from Ajay Autade: scope, payment, ownership of work, client responsibilities and liability.";
+  "Terms for using ajayautade.com and buying Cloud and DevOps services from Ajay Autade: scope, payment, ownership of work, client responsibilities and liability.";
 
 export const metadata: Metadata = {
   title,

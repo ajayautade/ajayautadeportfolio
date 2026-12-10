@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import WorkflowChecker from "@/components/tools/WorkflowChecker";
 import { site } from "@/lib/site";
 
-const title = "GitHub Actions Workflow Checker: Security and Reliability";
+const title = "GitHub Actions Workflow Security Checker";
 const description =
-  "Free GitHub Actions workflow checker: paste a workflow file to find unpinned actions, missing permissions, script injection from event data, long-lived cloud keys, jobs with no timeout, outdated action versions and deprecated workflow commands, with the fix for each.";
+  "Free GitHub Actions checker: find unpinned and outdated actions, missing permissions, script injection, long-lived cloud keys and jobs without timeouts.";
 const path = "/tools/github-actions-workflow-checker";
 
 export const metadata: Metadata = {

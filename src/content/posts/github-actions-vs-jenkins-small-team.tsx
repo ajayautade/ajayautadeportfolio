@@ -5,6 +5,7 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "github-actions-vs-jenkins-small-team",
   title: "GitHub Actions vs Jenkins for a small team: cost, upkeep and when each fits",
+  seoTitle: "GitHub Actions vs Jenkins for a small team",
   description:
     "A practical comparison for teams without a dedicated DevOps person: what each costs with current prices, what you have to maintain, and how credentials work.",
   date: "2026-11-19",

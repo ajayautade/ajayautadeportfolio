@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "how-this-site-is-built",
   title: "How this site is built: the pipeline, headers and checks behind it",
+  seoTitle: "How this site is built: pipeline, headers, checks",
   description:
-    "The CI pipeline, security headers, tests and privacy choices behind this site, with the files they live in, so you can check each one from the page source and response headers.",
+    "The CI pipeline, security headers, tests and privacy choices behind this site, with the files they live in, so you can check each one yourself.",
   date: "2026-11-30",
   updated: "2026-12-10",
   tags: ["CI/CD", "GitHub Actions", "Security"],

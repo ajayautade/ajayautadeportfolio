@@ -17,9 +17,9 @@ import { currency, formatInr, formatRupees, hasRupeePrices, priceItems, supportP
 import { process } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
 
-const title = "Pricing: DevOps Consultation and Project Rates in USD";
+const title = "Pricing: DevOps Consultation and Project Rates";
 const description =
-  "Prices for Cloud and DevOps work by Ajay Autade: a free intro call, a paid 60-minute session, and project prices for CI/CD, Kubernetes, Terraform and AWS. In USD.";
+  "Prices for Cloud and DevOps work by Ajay Autade: a free intro call, a paid 60-minute session and project prices for CI/CD, Kubernetes, Terraform and AWS (USD).";
 
 export const metadata: Metadata = {
   title,

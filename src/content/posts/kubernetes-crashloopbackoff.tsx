@@ -8,8 +8,9 @@ import { A, Callout, DataTable, H2, H3, Prose, type Heading } from "@/components
 export const meta: PostMeta = {
   slug: "kubernetes-crashloopbackoff",
   title: "Kubernetes CrashLoopBackOff: what it means and how to find the real cause",
+  seoTitle: "Kubernetes CrashLoopBackOff: how to find the cause",
   description:
-    "CrashLoopBackOff is the kubelet waiting between restarts of a container that keeps exiting. How the back-off works, a fixed order of kubectl commands to find the cause, what exit codes 0, 1, 126, 127, 137, 139 and 143 mean, and the usual fixes.",
+    "What CrashLoopBackOff means, the kubectl commands that find the cause, what exit codes 1, 126, 127, 137 and 143 mean, and the usual fixes.",
   date: "2026-12-10",
   tags: ["Kubernetes", "Docker", "Monitoring"],
   readingMinutes: 11,

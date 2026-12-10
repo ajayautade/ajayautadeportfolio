@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import PlanExplainer from "@/components/tools/PlanExplainer";
 import { site } from "@/lib/site";
 
-const title = "Terraform Plan Explainer: What Will Be Replaced or Destroyed";
+const title = "Terraform Plan Explainer: What Gets Replaced";
 const description =
-  "Free Terraform plan explainer: paste the JSON from terraform show -json to see what is created, changed, replaced or destroyed, which attributes change, and risky replacements first. Copy it as Markdown for a pull request.";
+  "Free Terraform plan explainer: paste terraform show -json output to see what is created, changed, replaced or destroyed, with risky replacements first.";
 const path = "/tools/terraform-plan-explainer";
 
 export const metadata: Metadata = {

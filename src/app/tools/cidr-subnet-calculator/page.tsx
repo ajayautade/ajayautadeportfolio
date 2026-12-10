@@ -5,9 +5,9 @@ import CidrCalculator from "@/components/tools/CidrCalculator";
 import { site } from "@/lib/site";
 import type { Faq } from "@/lib/faq";
 
-const title = "AWS Subnet Calculator (CIDR): IP Range, Mask and Usable IPs";
+const title = "AWS Subnet Calculator (CIDR, IPv4 and IPv6)";
 const description =
-  "Free IPv4 and IPv6 CIDR and AWS VPC subnet calculator: get the IP range, mask and usable hosts of a block (AWS reserves 5 per subnet), split it, plan dual-stack VPC subnets per AZ with Terraform, size a subnet for N hosts and check CIDRs for overlaps.";
+  "Free CIDR and AWS VPC subnet calculator: IP range, mask and usable IPs, subnet splits, dual-stack VPC plans with Terraform and overlap checks.";
 const path = "/tools/cidr-subnet-calculator";
 
 export const metadata: Metadata = {

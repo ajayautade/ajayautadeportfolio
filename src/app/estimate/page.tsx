@@ -7,7 +7,7 @@ import { site } from "@/lib/site";
 
 const title = "Get a Rough Price for DevOps Work";
 const description =
-  "Pick what you need and see the published starting prices for AWS, CI/CD, Kubernetes, Terraform and monitoring work, then send a scope request or book a free call.";
+  "Pick what you need and see published starting prices for AWS, CI/CD, Kubernetes, Terraform and monitoring work, then send a scope request or book a free call.";
 
 export const metadata: Metadata = {
   title,

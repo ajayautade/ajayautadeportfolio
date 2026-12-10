@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import OidcTrustGenerator from "@/components/tools/OidcTrustGenerator";
 import { site } from "@/lib/site";
 
-const title = "GitHub Actions OIDC Trust Policy Generator for AWS";
+const title = "GitHub OIDC Trust Policy Generator for AWS";
 const description =
-  "Free generator for the IAM trust policy that lets GitHub Actions assume an AWS role with OIDC, locked to a repository, branch, tag or environment. Outputs JSON, Terraform, AWS CLI and the workflow.";
+  "Free generator for the IAM trust policy that lets GitHub Actions assume an AWS role with OIDC, locked to a repo, branch or environment. JSON, Terraform, CLI.";
 const path = "/tools/github-oidc-trust-policy";
 
 export const metadata: Metadata = {

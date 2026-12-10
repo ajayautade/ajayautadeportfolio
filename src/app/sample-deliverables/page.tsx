@@ -17,9 +17,9 @@ import { process } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
 
 const path = "/sample-deliverables";
-const title = "Sample Deliverables: Scope, Review and Handover README";
+const title = "Sample Deliverables: Scope, Review, Handover";
 const description =
-  "Examples of the three documents you get from a project: a written scope, an infrastructure review and a handover README, all based on my public AWS 3-tier Terraform project.";
+  "The three documents a project delivers: a written scope, an infrastructure review and a handover README, based on my public AWS 3-tier Terraform project.";
 
 export const metadata: Metadata = {
   title,

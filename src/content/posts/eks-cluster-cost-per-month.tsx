@@ -6,8 +6,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "eks-cluster-cost-per-month",
   title: "Amazon EKS pricing explained: what a small cluster costs per month",
+  seoTitle: "Amazon EKS pricing: what a small cluster costs",
   description:
-    "Amazon EKS pricing in one place: the control plane, Auto Mode, Fargate, Hybrid Nodes and EKS Anywhere, then a small cluster priced line by line for N. Virginia and Mumbai, with how to cut it.",
+    "Amazon EKS pricing: control plane, Auto Mode, Fargate and Hybrid Nodes, then a small cluster priced line by line for N. Virginia and Mumbai, and how to cut it.",
   date: "2026-11-20",
   updated: "2026-12-10",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],

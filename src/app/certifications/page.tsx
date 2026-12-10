@@ -8,7 +8,7 @@ import { certifications, earnedCertificates } from "@/lib/data";
 
 const title = "Certifications and Course Certificates";
 const description =
-  "Certifications Ajay Autade is studying for (AWS Solutions Architect, CKA, Terraform Associate) and completed Coursera and Udemy courses, with verification links.";
+  "Certifications Ajay Autade is studying for (AWS Solutions Architect, CKA, Terraform Associate) and finished Coursera and Udemy courses, with verification links.";
 
 export const metadata: Metadata = {
   title,

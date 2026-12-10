@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import PromAlertBuilder from "@/components/tools/PromAlertBuilder";
 import { site } from "@/lib/site";
 
-const title = "Prometheus Alert Rules: Builder, Examples and Rule Checker";
+const title = "Prometheus Alert Rule Builder and Checker";
 const description =
-  "Free Prometheus alert rule builder and checker: generate alerting rules for error rate, latency, SLO burn rate, certificates, disk and memory, plus Kubernetes alerts for crash loops, OOM kills, pending pods, nodes and volumes, as a rule file or PrometheusRule. Or paste a rule file to find missing for:, labels and expressions that never fire.";
+  "Free Prometheus alert rule builder: error rate, latency, SLO burn rate, disk and Kubernetes alerts as a rule file or PrometheusRule, plus a rule file checker.";
 const path = "/tools/prometheus-alert-rule-builder";
 
 export const metadata: Metadata = {

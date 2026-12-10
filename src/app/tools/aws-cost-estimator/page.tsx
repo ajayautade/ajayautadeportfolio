@@ -5,9 +5,9 @@ import AwsCostEstimator from "@/components/tools/AwsCostEstimator";
 import { regions } from "@/lib/aws-cost";
 import { site } from "@/lib/site";
 
-const title = "EC2 Pricing Calculator and EKS Cost Calculator (Monthly)";
+const title = "EC2 Pricing and EKS Cost Calculator";
 const description =
-  "Free EC2 pricing calculator and EKS cost calculator: price EC2 instances or an EKS cluster per month, line by line, with NAT gateways, load balancers, public IPv4 and gp3 EBS disks, from AWS's published on-demand prices, with Savings Plans rates to compare.";
+  "Free EC2 pricing and EKS cost calculator: monthly cost line by line, with NAT gateways, load balancers, IPv4 and EBS, from AWS prices, plus Savings Plans.";
 const path = "/tools/aws-cost-estimator";
 
 export const metadata: Metadata = {

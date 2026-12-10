@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Dockerfile Checker: Size, Security and Caching";
 const description =
-  "Free Dockerfile checker: paste a Dockerfile to find unpinned base images, root users, single-stage builds, leaked secrets, cache-busting COPY order, pipes without pipefail, broken stage references and shell-form CMD, with how to fix each one.";
+  "Free Dockerfile checker: find unpinned base images, root users, leaked secrets, cache-busting COPY order and missing pipefail, with the fix for each.";
 const path = "/tools/dockerfile-checker";
 
 export const metadata: Metadata = {

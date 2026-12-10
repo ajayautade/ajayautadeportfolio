@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import ManifestChecker from "@/components/tools/ManifestChecker";
 import { site } from "@/lib/site";
 
-const title = "Kubernetes Manifest Checker: Tags, Resources, Probes, Security";
+const title = "Kubernetes YAML Manifest Checker";
 const description =
-  "Free Kubernetes manifest checker: paste YAML to find latest image tags, missing requests and limits, missing probes, containers running as root, privileged settings and removed API versions, with the fix for each.";
+  "Free Kubernetes manifest checker: find latest tags, missing requests, limits and probes, root and privileged containers and removed API versions, with fixes.";
 const path = "/tools/kubernetes-manifest-checker";
 
 export const metadata: Metadata = {
