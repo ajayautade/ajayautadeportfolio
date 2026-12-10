@@ -10,7 +10,8 @@
     "indexnow": "node scripts/indexnow.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "audit:mobile": "node scripts/mobile-audit.mjs"
+    "audit:mobile": "node scripts/mobile-audit.mjs",
+    "iam-actions": "node scripts/iam-actions.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",

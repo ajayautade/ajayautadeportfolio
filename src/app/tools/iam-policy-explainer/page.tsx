@@ -2,12 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import IamPolicyExplainer from "@/components/tools/IamPolicyExplainer";
+import type { Faq } from "@/lib/faq";
 import { site } from "@/lib/site";
 
 const title = "IAM and S3 Bucket Policy Explainer, in Plain English";
 const description =
-  "Free IAM policy explainer: paste an IAM, S3 bucket or trust policy and read each statement in plain English, with warnings for public access, wildcards and ARNs that match nothing.";
+  "Free IAM policy explainer: paste an IAM, S3 bucket or trust policy to read each statement in plain English, see every action a wildcard grants, catch misspelt actions and spot privilege-escalation paths.";
 const path = "/tools/iam-policy-explainer";
+
+const faqs: Faq[] = [
+  {
+    q: "Which actions does a wildcard like s3:Put* include?",
+    a: "Every action of that service whose name matches, ignoring case: * stands for any run of characters and ? for one. The explainer lists them from the AWS Service Authorization Reference, grouped by access level, and says when a wildcard includes permissions-management actions such as s3:PutBucketPolicy.",
+  },
+  {
+    q: "What does Allow with NotAction grant?",
+    a: "Every action that is not listed, in every service, including actions AWS adds later. The explainer counts how many actions that is today.",
+  },
+  {
+    q: "What is IAM privilege escalation?",
+    a: "Using a permission to gain more permissions than the policy grants directly, for example by attaching AdministratorAccess to yourself with iam:AttachUserPolicy, or by passing a privileged role to a Lambda function you create and invoke. The explainer checks for well-known paths documented by Rhino Security Labs and pathfinding.cloud.",
+  },
+  {
+    q: "Does a privilege-escalation warning mean the policy is exploitable?",
+    a: "Not always. The check reads one document: a permissions boundary, an SCP, another Deny or the target role's trust policy can still close the path. It reports a path only when the needed actions are allowed on a broad resource, so a warning is worth fixing or explaining.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -20,8 +40,9 @@ export default function IamPolicyPage() {
   return (
     <ToolShell
       slug="iam-policy-explainer"
-      lead="Paste an IAM, S3 bucket or trust policy to read what each statement allows or denies, and what looks risky."
+      lead="Paste an IAM, S3 bucket or trust policy to read what each statement allows or denies, every action its wildcards grant, and what looks risky."
       description={description}
+      faqs={faqs}
       notesHeading="Reading a policy, briefly"
       notes={[
         {
@@ -60,6 +81,32 @@ export default function IamPolicyPage() {
               It explains one document. It does not evaluate it against your other policies, permission boundaries,
               session policies, SCPs or block public access settings, which can all change the outcome. For that, use
               the IAM policy simulator or IAM Access Analyzer.
+            </>
+          ),
+        },
+        {
+          title: "Where the action list comes from",
+          body: (
+            <>
+              Wildcards are expanded against the{" "}
+              <a href="https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html" target="_blank" rel="noopener noreferrer">
+                AWS Service Authorization Reference
+              </a>
+              , which gives each action an access level: List, Read, Write, Tagging or Permissions management. The list
+              loads after the page, and its date is shown with the result; an action AWS added since then is reported as
+              not in the list.
+            </>
+          ),
+        },
+        {
+          title: "Privilege-escalation paths",
+          body: (
+            <>
+              The escalation check follows the methods published by{" "}
+              <a href="https://rhinosecuritylabs.com/aws/aws-privilege-escalation-methods-mitigation/" target="_blank" rel="noopener noreferrer">Rhino Security Labs</a>{" "}
+              and the paths catalogued on <a href="https://pathfinding.cloud/paths/" target="_blank" rel="noopener noreferrer">pathfinding.cloud</a>, such as{" "}
+              <code>iam:PassRole</code> with <code>lambda:CreateFunction</code> and <code>lambda:InvokeFunction</code>. The
+              usual fix is to name the roles in <code>Resource</code> and add an <code>iam:PassedToService</code> condition.
             </>
           ),
         },
