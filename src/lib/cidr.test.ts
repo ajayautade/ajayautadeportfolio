@@ -374,6 +374,37 @@ describe("planVpc", () => {
     expect(tf).toContain('Name = "prod-${each.key}"');
     expect(tf).toContain("# Unallocated, kept for growth: 10.0.144.0/20, 10.0.160.0/19, 10.0.192.0/18");
     expect(tf).not.toContain("aws_route_table");
+    expect(tf).not.toContain("ipv6");
+  });
+
+  it("leaves IPv6 off unless asked", () => {
+    const result = plan();
+    expect(result.ipv6).toBe(false);
+    expect(result.subnets.every((s) => s.ipv6Index === null)).toBe(true);
+  });
+
+  it("numbers each subnet's IPv6 /64 within the VPC's /56 in table order", () => {
+    const result = plan({ ipv6: true, azs: 2, sizing: "custom" });
+    expect(result.ipv6).toBe(true);
+    // Table order (tier, then zone), not address order, so the indices stay stable when IPv4 sizes change.
+    expect(result.subnets.map((s) => `${s.name} ${s.ipv6Index}`)).toEqual([
+      "public-1 0",
+      "public-2 1",
+      "private-1 2",
+      "private-2 3",
+      "database-1 4",
+      "database-2 5",
+    ]);
+  });
+
+  it("generates dual-stack Terraform", () => {
+    const tf = plan({ ipv6: true }).terraform;
+    expect(tf).toContain("assign_generated_ipv6_cidr_block = true");
+    expect(tf).toMatch(/"public-1"\s+= \{ cidr = "10\.0\.0\.0\/20", az = 0, tier = "public", ipv6 = 0 \}/);
+    expect(tf).toMatch(/"database-3"\s+= \{ cidr = "10\.0\.128\.0\/20", az = 2, tier = "database", ipv6 = 8 \}/);
+    expect(tf).toContain("ipv6_cidr_block                 = cidrsubnet(aws_vpc.main.ipv6_cidr_block, 8, each.value.ipv6)");
+    expect(tf).toContain("assign_ipv6_address_on_creation = true");
+    expect(tf).not.toContain("egress_only_internet_gateway");
   });
 });
 
@@ -459,7 +490,7 @@ describe("parseCidrList and checkOverlaps", () => {
     expect(entries[3]).toMatchObject({ input: "10.0.0.5/16", normalised: true });
     expect(entries[4]).toMatchObject({ input: "192.168.1.10", bareAddress: true, normalised: false });
     expect(invalid).toEqual([
-      { line: 6, text: "bad line", error: expect.stringContaining("No IPv4 block") },
+      { line: 6, text: "bad line", error: expect.stringContaining("No IPv4 or IPv6 block") },
       { line: 9, text: "300.1.1.1/8", error: expect.stringContaining("between 0 and 255") },
     ]);
     expect(capped).toBe(false);
@@ -484,6 +515,48 @@ describe("parseCidrList and checkOverlaps", () => {
     const report = checkOverlaps("10.0.0.0/17\n10.0.128.0/17");
     expect(report.overlaps).toEqual([]);
     expect(report.duplicates).toEqual([]);
+  });
+
+  it("reads IPv6 blocks with labels, bare addresses and mixed notation", () => {
+    const { entries, invalid } = parseCidrList(
+      [
+        "edge: 2001:db8::/32",
+        "2001:DB8:0:1::5/64 app",
+        "fe80::1, mapped ::ffff:10.0.0.0/104",
+        "lab = fd00::/8",
+        "bad 2001:db8::/129",
+      ].join("\n"),
+    );
+    expect(entries.map((e) => [e.line, e.family, e.label, e.cidr])).toEqual([
+      [1, 6, "edge", "2001:db8::/32"],
+      [2, 6, "app", "2001:db8:0:1::/64"],
+      [3, 6, "", "fe80::1/128"],
+      [3, 6, "mapped", "::ffff:10.0.0.0/104"],
+      [4, 6, "lab", "fd00::/8"],
+    ]);
+    expect(entries[1]).toMatchObject({ input: "2001:DB8:0:1::5/64", normalised: true });
+    expect(entries[2]).toMatchObject({ bareAddress: true, normalised: false });
+    expect(invalid).toEqual([{ line: 5, text: "bad 2001:db8::/129", error: expect.stringContaining("0 and 128") }]);
+  });
+
+  it("finds IPv6 overlaps and compares only within one family", () => {
+    const report = checkOverlaps(
+      [
+        "vpc-a 2001:db8:1234:1a00::/56",
+        "subnet 2001:db8:1234:1a05::/64",
+        "vpc-b 2001:db8:1234:1b00::/56",
+        "copy 2001:0db8:1234:1a00::/56",
+        "v4 10.0.0.0/8",
+        "mapped ::ffff:10.0.0.0/104",
+        "v4-inner 10.1.0.0/16",
+      ].join("\n"),
+    );
+    expect(report.duplicates.map(({ a, b }) => [a.label, b.label])).toEqual([["vpc-a", "copy"]]);
+    expect(report.overlaps.map(({ outer, inner }) => [outer.label, inner.label])).toEqual([
+      ["vpc-a", "subnet"],
+      ["copy", "subnet"],
+      ["v4", "v4-inner"],
+    ]);
   });
 
   it("stops after the item limit", () => {

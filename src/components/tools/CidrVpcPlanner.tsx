@@ -18,7 +18,7 @@ import { Examples, FieldLabel, inputClass } from "./fields";
 import ResultActions from "./ResultActions";
 import { Choice, number, thClass } from "./cidr-shared";
 
-export const VPC_SHARE_KEYS = ["vpc", "azs", "tiers", "sizing", "pp", "pv", "pd", "name"];
+export const VPC_SHARE_KEYS = ["vpc", "azs", "tiers", "sizing", "pp", "pv", "pd", "name", "v6"];
 
 const PREFIX_KEYS: Record<TierId, string> = { public: "pp", private: "pv", database: "pd" };
 const DEFAULT_PREFIXES: Record<TierId, number> = { public: 24, private: 20, database: 24 };
@@ -46,6 +46,8 @@ function readShared(initial: URLSearchParams | null) {
     sizing: get("sizing") === "custom" ? ("custom" as const) : ("auto" as const),
     prefixes,
     name: name !== null && VPC_NAME_PATTERN.test(name) ? name : "main",
+    // Links made before IPv6 was added have no v6 key, so they open IPv4-only as before.
+    ipv6: get("v6") === "1",
   };
 }
 
@@ -57,11 +59,12 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
   const [sizing, setSizing] = useState<"auto" | "custom">(start.sizing);
   const [prefixes, setPrefixes] = useState(start.prefixes);
   const [name, setName] = useState(start.name);
+  const [ipv6, setIpv6] = useState(start.ipv6);
   const used = useRef(false);
 
   const result = useMemo(
-    () => planVpc({ vpc, azs, tiers, sizing, prefixes, name }),
-    [vpc, azs, tiers, sizing, prefixes, name],
+    () => planVpc({ vpc, azs, tiers, sizing, prefixes, name, ipv6 }),
+    [vpc, azs, tiers, sizing, prefixes, name, ipv6],
   );
 
   function touch() {
@@ -81,7 +84,12 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
       ? ""
       : [
           `AWS VPC plan for ${result.vpc} across ${azs} Availability Zone${azs === 1 ? "" : "s"}:`,
-          ...result.subnets.map((s) => `- ${s.name}: ${s.cidr} (${number(s.usable)} usable)`),
+          ...result.subnets.map(
+            (s) =>
+              `- ${s.name}: ${s.cidr} (${number(s.usable)} usable)${
+                s.ipv6Index === null ? "" : `, IPv6 /64 number ${s.ipv6Index} of the VPC's /56`
+              }`,
+          ),
           `Spare for growth: ${result.spare.length > 0 ? result.spare.join(", ") : "none"}.`,
         ].join("\n");
 
@@ -171,6 +179,28 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
         </ul>
       </fieldset>
 
+      <fieldset className="mt-6">
+        <legend className="type-eyebrow text-text-secondary">IPv6</legend>
+        <label className="mt-2 flex min-h-11 items-start gap-3 py-2 text-text-primary">
+          <input
+            type="checkbox"
+            checked={ipv6}
+            onChange={(event) => {
+              touch();
+              setIpv6(event.target.checked);
+            }}
+            className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-text-primary)]"
+          />
+          <span>
+            <span className="font-medium">Add IPv6 (dual stack)</span>
+            <span className="block text-sm text-text-tertiary">
+              AWS gives the VPC a /56 from Amazon&rsquo;s pool, and the plan gives each subnet one /64 of it, the usual
+              size. You cannot choose the range, so the plan numbers the /64s instead of naming addresses.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
       <div className="mt-6">
         <span className="type-eyebrow text-text-secondary">Subnet size</span>
         <Choice
@@ -241,13 +271,19 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
           )}
 
           <div className="mt-6 border-t border-text-primary sm:overflow-x-auto">
-            <table role="table" className="stack-table w-full text-left sm:min-w-[36rem]">
+            <table
+              role="table"
+              className={`stack-table w-full text-left ${result.ipv6 ? "sm:min-w-[44rem]" : "sm:min-w-[36rem]"}`}
+            >
               <thead role="rowgroup">
                 <tr role="row" className="border-b border-border">
                   <th role="columnheader" scope="col" className={thClass}>Subnet</th>
                   <th role="columnheader" scope="col" className={thClass}>Zone</th>
                   <th role="columnheader" scope="col" className={thClass}>CIDR</th>
                   <th role="columnheader" scope="col" className={thClass}>Usable range</th>
+                  {result.ipv6 && (
+                    <th role="columnheader" scope="col" className={thClass}>IPv6 /64</th>
+                  )}
                   <th role="columnheader" scope="col" className="py-3 type-eyebrow text-text-tertiary sm:text-right">Usable IPs</th>
                 </tr>
               </thead>
@@ -268,6 +304,13 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
                         {s.firstUsable} – {s.lastUsable}
                       </span>
                     </td>
+                    {s.ipv6Index !== null && (
+                      <td role="cell" data-label="IPv6 /64" className="py-2.5 pr-4 text-text-secondary">
+                        <span className="[overflow-wrap:anywhere]">
+                          #{s.ipv6Index} (…{s.ipv6Index.toString(16).padStart(2, "0")}::/64)
+                        </span>
+                      </td>
+                    )}
                     <td role="cell" data-label="Usable IPs" className="py-2.5 text-text-primary sm:text-right">
                       <span>{number(s.usable)}</span>
                     </td>
@@ -279,8 +322,21 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-text-tertiary">
               AZ 1 is the first zone the Terraform data source returns, AZ 2 the second, and so on.
+              {result.ipv6 && (
+                <>
+                  {" "}
+                  IPv6 #N is the Nth /64 in the VPC&rsquo;s /56: its fourth group ends in N in hex, so with{" "}
+                  <span className="font-mono [overflow-wrap:anywhere]">2001:db8:1234:1a00::/56</span>, #3 is{" "}
+                  <span className="font-mono [overflow-wrap:anywhere]">2001:db8:1234:1a03::/64</span>.
+                </>
+              )}
             </p>
-            <CopyButton text={result.subnets.map((s) => `${s.name} ${s.cidr}`).join("\n")} label="Copy list" />
+            <CopyButton
+              text={result.subnets
+                .map((s) => `${s.name} ${s.cidr}${s.ipv6Index === null ? "" : ` ipv6-index=${s.ipv6Index}`}`)
+                .join("\n")}
+              label="Copy list"
+            />
           </div>
 
           <h3 className="mt-10 type-eyebrow text-text-tertiary">Spare for growth</h3>
@@ -312,6 +368,16 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
             to it for the public subnets, a NAT gateway and route for private subnets that need outbound access, and
             route table associations. Database subnets need a route table with only the VPC&rsquo;s local route.
           </p>
+          {result.ipv6 && (
+            <p className="mt-3 text-sm text-text-tertiary">
+              For IPv6, public subnets also need a <code className="font-mono text-text-secondary">::/0</code> route
+              to the internet gateway. IPv6 addresses are public, so instead of a NAT gateway, private subnets
+              that need outbound IPv6 use an egress-only internet gateway with a{" "}
+              <code className="font-mono text-text-secondary">::/0</code> route to it: instances can start
+              connections out, but the internet cannot start connections in. It is free; you pay only for data
+              transfer. Leave the database route table without either.
+            </p>
+          )}
 
           <ResultActions
             tool="cidr"
@@ -326,6 +392,7 @@ export default function CidrVpcPlanner({ initial }: { initial: URLSearchParams |
                 ? Object.fromEntries(tiers.map((t) => [PREFIX_KEYS[t], String(prefixes[t])]))
                 : {}),
               name: name.trim(),
+              ...(ipv6 ? { v6: "1" } : {}),
             })}
             topic="Cloud infrastructure on AWS"
             summary={summary}

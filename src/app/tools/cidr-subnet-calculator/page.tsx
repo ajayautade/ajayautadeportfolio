@@ -7,7 +7,7 @@ import type { Faq } from "@/lib/faq";
 
 const title = "AWS Subnet Calculator (CIDR): IP Range, Mask and Usable IPs";
 const description =
-  "Free CIDR and AWS VPC subnet calculator: get the IP range, mask and usable hosts of a block (AWS reserves 5 per subnet), split it, plan VPC subnets per AZ with Terraform, size a subnet for N hosts and check CIDRs for overlaps.";
+  "Free IPv4 and IPv6 CIDR and AWS VPC subnet calculator: get the IP range, mask and usable hosts of a block (AWS reserves 5 per subnet), split it, plan dual-stack VPC subnets per AZ with Terraform, size a subnet for N hosts and check CIDRs for overlaps.";
 const path = "/tools/cidr-subnet-calculator";
 
 export const metadata: Metadata = {
@@ -51,6 +51,18 @@ const faqs: Faq[] = [
     a: "No. AWS will not create a VPC peering connection between VPCs with matching or overlapping IPv4 blocks, and a transit gateway does not propagate routes for a VPC whose block overlaps one already attached. Paste your ranges into the Overlap check tab to find clashes before you connect them.",
   },
   {
+    q: "How many /64 subnets are in an IPv6 /56?",
+    a: "256. A /64 is 8 bits longer than a /56, and 2 to the power of 8 is 256. Each /64 holds 2^64 addresses, about 18.4 quintillion. Enter an IPv6 block such as 2001:db8:1234:1a00::/56 in the Split a block tab to list them.",
+  },
+  {
+    q: "What IPv6 block does AWS give a VPC?",
+    a: "An Amazon-provided IPv6 block is a /56 from Amazon's pool; you cannot choose the range. Each subnet takes an IPv6 block of its own from it, normally a /64, and AWS reserves the first four and the last address of each, as it does for IPv4. Tick Add IPv6 in the AWS VPC planner to number each subnet's /64 and get dual-stack Terraform.",
+  },
+  {
+    q: "Does IPv6 have a broadcast address?",
+    a: "No. IPv6 has no broadcast; multicast does that job (RFC 4291), so the calculator shows an IPv6 block's first and last address and its total size without subtracting a broadcast address.",
+  },
+  {
     q: "Which IP range should I use for a VPC?",
     a: "Use a private range: 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16. Pick a block that does not overlap any network you may connect to later, such as an office VPN or another VPC you peer with, because overlapping ranges cannot be routed to each other.",
   },
@@ -60,7 +72,7 @@ export default function CidrPage() {
   return (
     <ToolShell
       slug="cidr-subnet-calculator"
-      lead="Enter an IPv4 CIDR block, such as 10.0.0.0/16, to see its IP range, subnet mask and usable addresses, then split it into equal subnets. The other tabs plan an AWS VPC's subnets across Availability Zones with Terraform, find the smallest subnet for a number of hosts, and check a list of ranges for overlaps."
+      lead="Enter an IPv4 or IPv6 CIDR block, such as 10.0.0.0/16 or 2001:db8::/48, to see its IP range, size and address type, then split it into equal subnets. The other tabs plan an AWS VPC's subnets across Availability Zones with Terraform, with optional IPv6, find the smallest subnet for a number of hosts, and check a list of ranges for overlaps."
       description={description}
       notesHeading="Reading CIDR notation"
       faqs={faqs}
@@ -92,6 +104,19 @@ export default function CidrPage() {
               In every VPC subnet AWS keeps the first four addresses and the last one: the network address, the VPC
               router, DNS, one held for future use, and broadcast. A <code>/28</code>, the smallest subnet AWS
               allows, has 16 addresses and 11 you can use.
+            </>
+          ),
+        },
+        {
+          title: "IPv6 blocks",
+          body: (
+            <>
+              An IPv6 address has 128 bits, written as eight groups of hex. <code>::</code> stands for a run of zero
+              groups, and the calculator prints addresses in the short form RFC 5952 recommends, so{" "}
+              <code>2001:0DB8:0:0::1</code> becomes <code>2001:db8::1</code>. There is no broadcast address and no
+              mask to subtract, and subnets are sized in <code>/64</code>s rather than by host count:{" "}
+              <code>2001:db8::/32</code> is the documentation range, <code>fd00::/8</code> is unique local and{" "}
+              <code>fe80::/10</code> is link-local.
             </>
           ),
         },
