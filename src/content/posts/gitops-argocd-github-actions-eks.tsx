@@ -9,6 +9,7 @@ export const meta: PostMeta = {
   description:
     "How a push becomes a deployment without CI ever touching the cluster: GitHub Actions builds the image and commits the new tag, and Argo CD syncs EKS from Git.",
   date: "2026-11-18",
+  updated: "2026-12-10",
   tags: ["Argo CD", "GitOps", "GitHub Actions", "Kubernetes", "CI/CD"],
   readingMinutes: 7,
   service: "ci-cd-automation",
@@ -60,14 +61,14 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
-      - uses: docker/login-action@v2
+      - uses: docker/login-action@v4
         with:
           username: \${{ secrets.DOCKERHUB_USERNAME }}
           password: \${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
           push: true
@@ -169,6 +170,12 @@ export default function Article() {
 
       <H2 id="the-pipeline">The pipeline</H2>
       <CodeBlock lang="yaml" title=".github/workflows/ci.yml" code={workflow} />
+      <p>
+        The repository pins <code>actions/checkout@v3</code>, <code>docker/login-action@v2</code> and{" "}
+        <code>docker/build-push-action@v4</code>. Those versions were built for the Node 16 runtime, which GitHub
+        Actions no longer supports, so the workflow above uses the current major versions. The inputs are the
+        same.
+      </p>
       <p>
         The image tag is <code>github.sha</code>, not <code>latest</code>. That matters for GitOps: Argo CD compares
         manifests, and a manifest that always says <code>latest</code> never changes, so there would be nothing to

@@ -9,7 +9,7 @@ export const meta: PostMeta = {
   description:
     "Set up GitHub Actions OIDC for AWS with Terraform: the identity provider, a role locked to one repository and branch, a least-privilege policy, and the workflow.",
   date: "2026-11-06",
-  updated: "2026-12-09",
+  updated: "2026-12-10",
   tags: ["GitHub Actions", "AWS", "Terraform", "CI/CD", "IAM"],
   readingMinutes: 7,
   service: "ci-cd-automation",
@@ -118,10 +118,10 @@ jobs:
   push-image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Assume the AWS role
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: \${{ vars.AWS_ROLE_ARN }}
           aws-region: \${{ vars.AWS_REGION }}
@@ -131,7 +131,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
