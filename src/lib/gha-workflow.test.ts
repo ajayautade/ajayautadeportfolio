@@ -31,7 +31,7 @@ const CLEAN = yaml(
   "    runs-on: ubuntu-latest", // 12
   "    timeout-minutes: 10", // 13
   "    steps:", // 14
-  `      - uses: actions/checkout@${SHA} # v4`, // 15
+  `      - uses: actions/checkout@${SHA} # v7`, // 15
   "      - uses: ./.github/actions/setup", // 16
   "      - uses: docker://alpine:3.19", // 17
   "      - name: Test", // 18
@@ -696,10 +696,33 @@ describe("checkWorkflow: outdated action versions", () => {
     ]);
   });
 
-  it("skips SHA pins, branches, unknown actions and majors newer than the table", () => {
+  it("skips SHA pins without a version comment, branches, unknown actions and majors newer than the table", () => {
     expect(
       outdated(`actions/checkout@${SHA}`, "actions/checkout@main", "some-org/some-action@v1", "actions/checkout@v9", "actions/checkout@releases/v2"),
     ).toEqual([]);
+  });
+
+  it("reads the version from the comment on a SHA pin", () => {
+    expect(
+      outdated(
+        `actions/checkout@${SHA} # v4.2.2`,
+        `actions/setup-node@${SHA} #v3`,
+        `actions/upload-artifact@${SHA} # 3.1.0`,
+        `actions/checkout@${SHA} # v7.0.1`,
+        `actions/checkout@${SHA} # pinned for the release`,
+      ),
+    ).toEqual([
+      [11, "high", "actions/upload-artifact pinned to 3.1.0 no longer works"],
+      [9, "medium", "actions/checkout pinned to v4.2.2 is built for Node 20"],
+      [10, "medium", "actions/setup-node pinned to v3 is built for Node 16"],
+    ]);
+  });
+
+  it("suggests a SHA pin to the current major for a SHA-pinned action", () => {
+    const [f] = byId(ok(steps(`      - uses: actions/checkout@${SHA} # v4.2.2`)), "outdated-action");
+    expect(f.snippet).toBe("uses: actions/checkout@<v7 commit SHA> # v7");
+    const r = ok(steps(`      - uses: actions/checkout@${SHA} # v4.2.2`));
+    expect(byId(r, "unpinned")).toEqual([]);
   });
 
   it("gives the current major in the fix snippet", () => {
