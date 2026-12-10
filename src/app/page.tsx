@@ -71,10 +71,11 @@ export default function Home() {
         {/* ── Hero: the black stage ─────────────────────────────── */}
         <section className="stage pt-24 pb-12 sm:pt-36 sm:pb-24 lg:min-h-[100dvh] lg:flex lg:items-center">
           <div className="section-container w-full">
-            <div className="grid gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center">
+            {/* minmax(0,1fr): a long word in the headline must not widen the column past a 320px screen */}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center">
               <div>
                 <p className="type-eyebrow text-text-tertiary">Cloud &amp; DevOps Engineer</p>
-                <h1 className="mt-4 sm:mt-6 type-display-xl text-text-primary text-balance">
+                <h1 className="mt-4 sm:mt-6 type-display-xl text-text-primary text-balance break-words hyphens-auto">
                   Building reliable cloud infrastructure. Automating everything in between.
                 </h1>
                 <p className="mt-5 sm:mt-7 max-w-xl type-body-lg sm:type-subhead text-text-secondary text-pretty">
