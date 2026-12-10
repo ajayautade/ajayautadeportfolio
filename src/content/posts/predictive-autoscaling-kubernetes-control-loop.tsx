@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "predictive-autoscaling-kubernetes-control-loop",
   title: "Predictive autoscaling on Kubernetes: the control loop behind the forecast",
+  seoTitle: "Predictive autoscaling on Kubernetes: the control loop",
   description:
-    "A forecast is only half of a predictive autoscaler. This is the other half from K8s PredictScale: turning a prediction into replicas, the guard rails around it, the RBAC it needs, and two bugs I'd fix.",
+    "A forecast is only half of a predictive autoscaler. The other half from K8s PredictScale: turning predictions into replicas, the guard rails, RBAC and two bugs.",
   date: "2026-11-21",
   tags: ["Kubernetes", "Autoscaling", "Python", "MLOps"],
   readingMinutes: 7,

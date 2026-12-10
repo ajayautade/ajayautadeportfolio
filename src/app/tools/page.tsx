@@ -9,9 +9,9 @@ import JsonLd from "@/components/site/JsonLd";
 import { absoluteUrl, site } from "@/lib/site";
 import { toolPath, tools, toolsByCategory } from "@/lib/tools";
 
-const title = "Free DevOps Tools: AWS, Kubernetes, Docker and CI/CD";
+const title = "Free DevOps Tools: AWS, Kubernetes and CI/CD";
 const description =
-  "Free browser-based tools for cloud and DevOps work: Docker Compose to Kubernetes and Helm chart converters, an EC2 and EKS cost calculator, S3 bucket policy and Prometheus alert generators, an error budget calculator, IAM, Dockerfile and Kubernetes checkers, and more.";
+  "Free browser-based DevOps tools: Compose to Kubernetes and Helm converters, an EC2 and EKS cost calculator, policy generators, and IAM and Kubernetes checkers.";
 
 export const metadata: Metadata = {
   title,

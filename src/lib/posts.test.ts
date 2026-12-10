@@ -63,6 +63,14 @@ describe("posts: metadata", () => {
     }
   });
 
+  it("keeps search titles and descriptions short enough not to be cut off in results", () => {
+    for (const p of posts) {
+      const searchTitle = p.seoTitle ?? p.title;
+      expect(searchTitle.length, `${p.slug} search title is ${searchTitle.length} characters`).toBeLessThanOrEqual(60);
+      expect(p.description.length, `${p.slug} description is ${p.description.length} characters`).toBeLessThanOrEqual(160);
+    }
+  });
+
   it("gives every post its own publication date", () => {
     expect(dupes(posts.map((p) => p.date))).toEqual([]);
   });

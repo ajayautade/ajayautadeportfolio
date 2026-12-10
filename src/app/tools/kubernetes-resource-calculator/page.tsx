@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import K8sResourceCalculator from "@/components/tools/K8sResourceCalculator";
 import { site } from "@/lib/site";
 
-const title = "Kubernetes Requests and Limits Calculator, with QoS Class";
+const title = "Kubernetes Requests and Limits Calculator";
 const description =
-  "Free Kubernetes resource calculator: enter CPU and memory requests, limits and replicas to get the QoS class, total reservation, pods per node and ready-to-paste YAML.";
+  "Free Kubernetes resource calculator: enter CPU and memory requests, limits and replicas to get the QoS class, total reservation, pods per node and YAML.";
 const path = "/tools/kubernetes-resource-calculator";
 
 export const metadata: Metadata = {

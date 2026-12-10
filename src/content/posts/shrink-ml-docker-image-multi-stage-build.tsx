@@ -7,7 +7,7 @@ export const meta: PostMeta = {
   slug: "shrink-ml-docker-image-multi-stage-build",
   title: "Shrinking a PyTorch Docker image with a multi-stage build",
   description:
-    "How I cut a FastAPI + Transformers image from roughly 3 GB to about 800 MB: CPU-only PyTorch wheels, a multi-stage Dockerfile, and a model baked in at build time.",
+    "How I cut a FastAPI + Transformers image from roughly 3 GB to about 800 MB: CPU-only PyTorch wheels, a multi-stage build and a model baked in at build.",
   date: "2026-11-13",
   tags: ["Docker", "PyTorch", "MLOps", "Kubernetes"],
   readingMinutes: 6,

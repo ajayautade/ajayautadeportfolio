@@ -10,7 +10,7 @@ export const meta: PostMeta = {
   slug: "production-launch-checklist",
   title: "Before your first production launch: a checklist",
   description:
-    "What to have in place before real users arrive: backups you have restored, a written rollback, separate credentials, alerts that reach a person, and a cost alarm. Based on the questions in my infrastructure checkup.",
+    "What to have before real users arrive: restored backups, a written rollback, separate credentials, alerts that reach a person and a cost alarm.",
   date: "2026-11-28",
   tags: ["Checklist", "Backups", "Monitoring", "AWS"],
   readingMinutes: 6,

@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "terraform-templates-aws-starting-points",
   title: "Six Terraform templates for AWS, and what to add before a team uses them",
+  seoTitle: "Six Terraform templates for AWS, and what to add",
   description:
-    "Standalone Terraform templates for EC2, security groups, a VPC, S3, RDS and EKS, each driven by one terraform.tfvars file, plus the five changes that make them safe for a team.",
+    "Standalone Terraform templates for EC2, security groups, a VPC, S3, RDS and EKS, each driven by one tfvars file, plus five changes that make them team-safe.",
   date: "2026-12-02",
   tags: ["Terraform", "AWS", "AWS S3"],
   readingMinutes: 7,

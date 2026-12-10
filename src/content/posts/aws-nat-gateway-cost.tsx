@@ -55,8 +55,9 @@ const INTERNET_OUT_PER_GB = 0.09;
 export const meta: PostMeta = {
   slug: "aws-nat-gateway-cost",
   title: "AWS NAT gateway pricing: what you actually pay and how to cut it",
+  seoTitle: "AWS NAT gateway pricing, and how to cut it",
   description:
-    "What an AWS NAT gateway costs per month: the hourly charge, the per-GB processing charge and the data transfer on top, priced for three regions, then the ways to cut it with VPC endpoints, IPv6 and fewer gateways.",
+    "What an AWS NAT gateway costs per month: the hourly and per-GB charges and data transfer, priced for three regions, and how to cut it with endpoints and IPv6.",
   date: "2026-12-10",
   tags: ["AWS", "Cost", "VPC"],
   readingMinutes: 10,

@@ -28,6 +28,8 @@ import { meta as node20Deprecated } from "@/content/posts/github-actions-node-20
 export interface PostMeta {
   slug: string;
   title: string;
+  /** Shorter title for search results (60 characters or fewer) when `title`, the on-page headline, is longer. */
+  seoTitle?: string;
   description: string;
   date: string /* ISO yyyy-mm-dd */;
   /** ISO date of the last meaningful revision. Set it when you change an article's content. */

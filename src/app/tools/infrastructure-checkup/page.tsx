@@ -10,9 +10,9 @@ import { posts } from "@/lib/posts";
 import { services } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
 
-const title = "Infrastructure Checkup: A Free DevOps Self-Assessment";
+const title = "Infrastructure Checkup: DevOps Self-Assessment";
 const description =
-  "Twelve yes-or-no questions about backups, releases, access, monitoring and cost. Get a score for each area and a prioritised list of gaps, each with a first step. Runs in your browser; nothing is stored.";
+  "Twelve yes-or-no questions on backups, releases, access, monitoring and cost: a score per area and a first step for each gap. Nothing is stored.";
 const path = "/tools/infrastructure-checkup";
 
 export const metadata: Metadata = {

@@ -7,8 +7,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "github-actions-oidc-not-authorized-assumerolewithwebidentity",
   title: "“Not authorized to perform sts:AssumeRoleWithWebIdentity”: fixing GitHub Actions OIDC to AWS",
+  seoTitle: "AssumeRoleWithWebIdentity not authorized: GitHub OIDC fix",
   description:
-    "Why GitHub Actions fails with \"Not authorized to perform sts:AssumeRoleWithWebIdentity\", including GitHub's 2026 change to the subject claim, how to see the token's real claims, and a trust policy that works.",
+    "Why GitHub Actions fails with \"Not authorized to perform sts:AssumeRoleWithWebIdentity\", GitHub's 2026 subject claim change, and a trust policy that works.",
   date: "2026-12-09",
   tags: ["GitHub Actions", "AWS", "IAM", "CI/CD", "Security"],
   readingMinutes: 9,

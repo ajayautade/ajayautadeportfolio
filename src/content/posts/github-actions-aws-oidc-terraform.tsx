@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "github-actions-aws-oidc-terraform",
   title: "GitHub Actions to AWS without long-lived keys: OIDC with Terraform",
+  seoTitle: "GitHub Actions to AWS with OIDC and Terraform",
   description:
-    "Set up GitHub Actions OIDC for AWS with Terraform: the identity provider, a role locked to one repository and branch, a least-privilege policy, and the workflow.",
+    "Set up GitHub Actions OIDC for AWS with Terraform: the identity provider, a role locked to one repository and branch, a least-privilege policy and the workflow.",
   date: "2026-11-06",
   updated: "2026-12-10",
   tags: ["GitHub Actions", "AWS", "Terraform", "CI/CD", "IAM"],

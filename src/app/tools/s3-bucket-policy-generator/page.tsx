@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import S3PolicyGenerator from "@/components/tools/S3PolicyGenerator";
 import { site } from "@/lib/site";
 
-const title = "S3 Bucket Policy Generator and CORS Configuration Builder";
+const title = "S3 Bucket Policy Generator and CORS Builder";
 const description =
-  "Free S3 bucket policy generator: CloudFront origin access control, HTTPS only, VPC endpoint, IP allowlist, organization-only access, cross-account access, SSE-KMS with a specific key and public read, plus S3 CORS. JSON, Terraform or AWS CLI.";
+  "Free S3 bucket policy generator: CloudFront OAC, HTTPS only, VPC endpoint, IP allowlist, cross-account, KMS and public read, plus CORS. JSON, Terraform or CLI.";
 const path = "/tools/s3-bucket-policy-generator";
 
 export const metadata: Metadata = {

@@ -5,9 +5,9 @@ import ErrorBudgetCalculator from "@/components/tools/ErrorBudgetCalculator";
 import { site } from "@/lib/site";
 import { downtimeText, targetPath, UPTIME_TARGETS } from "@/lib/uptime-targets";
 
-const title = "SLA Uptime and Error Budget Calculator: Downtime per Month";
+const title = "Uptime and Error Budget Calculator (SLA)";
 const description =
-  "Free SLA uptime calculator and error budget calculator: see how much downtime 99.9%, 99.95% or 99.99% allows per day, week, month and year, turn downtime back into uptime, see how much budget your incidents have used, the burn-rate alert thresholds for your SLO, and the combined availability of services that depend on each other.";
+  "Free SLA uptime and error budget calculator: downtime allowed by 99.9%, 99.95% or 99.99% per day, month and year, budget used and burn-rate alert thresholds.";
 const path = "/tools/uptime-error-budget-calculator";
 
 export const metadata: Metadata = {

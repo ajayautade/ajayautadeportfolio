@@ -16,8 +16,9 @@ const review = priceItems.find((item) => item.id === "infrastructure-review");
 export const meta: PostMeta = {
   slug: "freelance-devops-engineer-cost",
   title: "What hiring a freelance DevOps engineer costs, and what you get",
+  seoTitle: "What a freelance DevOps engineer costs",
   description:
-    "How a fixed-scope DevOps project works from first call to handover: what it costs, what a written scope should contain, what you should own at the end, and the red flags to watch for when hiring anyone.",
+    "How a fixed-scope DevOps project works from first call to handover: the cost, what a scope contains, what you own at the end, and red flags when hiring.",
   date: "2026-11-27",
   tags: ["Hiring", "Cost", "AWS"],
   readingMinutes: 6,

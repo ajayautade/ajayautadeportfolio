@@ -6,6 +6,7 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "prometheus-grafana-docker-compose-alerts",
   title: "Prometheus and Grafana with Docker Compose, and the alerts that could never fire",
+  seoTitle: "Prometheus and Grafana with Docker Compose, with alerts",
   description:
     "A five-container monitoring stack for an nginx app: Prometheus, Grafana, Alertmanager and two exporters. Plus how to check that an alert rule can actually fire.",
   date: "2026-11-16",

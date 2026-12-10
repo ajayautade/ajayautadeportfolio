@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "terraform-remote-state-s3-locking",
   title: "Terraform remote state on S3 with locking, and no DynamoDB table",
+  seoTitle: "Terraform state on S3 with locking, no DynamoDB",
   description:
-    "Move Terraform state off your laptop into an encrypted, versioned S3 bucket with native state locking, a least-privilege IAM policy and one state file per environment.",
+    "Move Terraform state into an encrypted, versioned S3 bucket with native state locking, a least-privilege IAM policy and one state file per environment.",
   date: "2026-12-01",
   tags: ["Terraform", "AWS S3", "IAM"],
   readingMinutes: 7,

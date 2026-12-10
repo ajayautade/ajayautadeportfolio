@@ -5,9 +5,9 @@ import IamPolicyExplainer from "@/components/tools/IamPolicyExplainer";
 import type { Faq } from "@/lib/faq";
 import { site } from "@/lib/site";
 
-const title = "IAM and S3 Bucket Policy Explainer, in Plain English";
+const title = "IAM Policy Explainer, in Plain English";
 const description =
-  "Free IAM policy explainer: paste an IAM, S3 bucket or trust policy to read each statement in plain English, see every action a wildcard grants, catch misspelt actions and spot privilege-escalation paths.";
+  "Free IAM policy explainer: read IAM, S3 bucket and trust policies in plain English, expand wildcards, catch misspelt actions and spot privilege escalation.";
 const path = "/tools/iam-policy-explainer";
 
 const faqs: Faq[] = [

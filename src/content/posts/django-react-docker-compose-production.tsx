@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "django-react-docker-compose-production",
   title: "Django and React behind Nginx with Docker Compose: what to change before production",
+  seoTitle: "Django and React with Docker Compose in production",
   description:
-    "A Django API with a React front end, Gunicorn, MySQL and Nginx in Docker Compose, and the changes that take it from a working practice setup to one you can put on the internet.",
+    "A Django API and React front end with Gunicorn, MySQL and Nginx in Docker Compose, and the changes that make it ready for the internet.",
   date: "2026-12-06",
   tags: ["Docker", "Nginx", "Python"],
   readingMinutes: 8,

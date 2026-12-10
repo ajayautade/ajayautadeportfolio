@@ -6,8 +6,9 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "ecs-fargate-github-actions-terraform",
   title: "Deploying to ECS Fargate from GitHub Actions, and keeping Terraform out of the way",
+  seoTitle: "ECS Fargate deploys from GitHub Actions and Terraform",
   description:
-    "A FastAPI service on ECS Fargate behind an ALB: Terraform builds the platform, GitHub Actions ships each commit. How the pieces fit, and the three settings that cause drift, downtime and stuck deploys.",
+    "A FastAPI service on ECS Fargate behind an ALB: Terraform builds the platform, GitHub Actions ships each commit, and three settings that cause stuck deploys.",
   date: "2026-11-23",
   tags: ["AWS", "ECS", "Terraform", "GitHub Actions", "CI/CD"],
   readingMinutes: 7,

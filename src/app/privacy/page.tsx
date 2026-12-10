@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Privacy Policy";
 const description =
-  "What personal information ajayautade.com collects through the contact form, analytics and payments, why, who processes it, and how to have it corrected or deleted.";
+  "What personal data ajayautade.com collects through the contact form, analytics and payments, why, who processes it, and how to have it corrected or deleted.";
 
 export const metadata: Metadata = {
   title,

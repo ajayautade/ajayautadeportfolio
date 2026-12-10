@@ -6,8 +6,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "helm-chart-dev-prod-values",
   title: "One Helm chart, two environments: dev and prod values, and the lines I'd change",
+  seoTitle: "One Helm chart for dev and prod: values files",
   description:
-    "How MoviesMonkey's Helm chart uses one values.yaml with dev and prod overrides, what that layout gets right, and five lines that cause trouble: a latest tag, replicas next to an HPA, and an ingress rewrite.",
+    "How MoviesMonkey's Helm chart uses one values.yaml with dev and prod overrides, and five lines that cause trouble, from a latest tag to replicas next to an HPA.",
   date: "2026-11-22",
   tags: ["Kubernetes", "Helm", "CI/CD", "Docker"],
   readingMinutes: 6,

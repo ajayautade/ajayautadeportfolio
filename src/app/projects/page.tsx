@@ -11,7 +11,7 @@ import { projects } from "@/lib/projects";
 
 const title = "DevOps & Cloud Projects and Case Studies";
 const description =
-  "Eleven infrastructure projects with architecture diagrams and source code: MLOps on AWS EKS, GitOps with Argo CD, CI/CD with GitHub Actions, and backup automation.";
+  "Eleven infrastructure projects with architecture diagrams and source code: MLOps on AWS EKS, GitOps with Argo CD, CI/CD with GitHub Actions, backup automation.";
 
 export const metadata: Metadata = {
   title,

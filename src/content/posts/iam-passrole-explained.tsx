@@ -9,8 +9,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "iam-passrole-explained",
   title: "iam:PassRole explained: the AccessDenied error, the fix, and why it is a privilege-escalation risk",
+  seoTitle: "iam:PassRole explained: the error, the fix, the risk",
   description:
-    "What iam:PassRole is, how to fix \"is not authorized to perform: iam:PassRole on resource\", how to scope it with iam:PassedToService, and why PassRole plus Lambda, EC2, ECS or CloudFormation access can lead to admin.",
+    "What iam:PassRole is, how to fix \"not authorized to perform: iam:PassRole\", how to scope it with iam:PassedToService, and why it can lead to admin.",
   date: "2026-12-10",
   tags: ["AWS", "IAM", "Security"],
   readingMinutes: 10,

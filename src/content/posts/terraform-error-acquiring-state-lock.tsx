@@ -8,8 +8,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "terraform-error-acquiring-state-lock",
   title: "Terraform “Error acquiring the state lock”: what it means and how to fix it safely",
+  seoTitle: "Terraform “Error acquiring the state lock”: the fix",
   description:
-    "Why Terraform says \"Error acquiring the state lock\", how to read the Lock Info block, what the error looks like on S3, DynamoDB, azurerm, GCS and local state, and when terraform force-unlock is safe.",
+    "Why Terraform says \"Error acquiring the state lock\", how to read the Lock Info, the error on S3, DynamoDB, azurerm and GCS, and when force-unlock is safe.",
   date: "2026-12-10",
   tags: ["Terraform", "AWS S3", "CI/CD"],
   readingMinutes: 8,

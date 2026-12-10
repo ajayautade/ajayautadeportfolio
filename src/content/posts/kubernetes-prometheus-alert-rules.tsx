@@ -7,8 +7,9 @@ import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blo
 export const meta: PostMeta = {
   slug: "kubernetes-prometheus-alert-rules",
   title: "Prometheus alert rules every Kubernetes cluster needs (copy and paste)",
+  seoTitle: "Prometheus alert rules for Kubernetes (copy-paste)",
   description:
-    "Fourteen Prometheus alert rules for Kubernetes, ready to copy: CrashLoopBackOff, OOMKilled, pods not ready, missing replicas, failed Jobs, node NotReady, volumes filling up, CPU throttling and a Watchdog, with what each one means.",
+    "Fourteen copy-and-paste Prometheus alert rules for Kubernetes: CrashLoopBackOff, OOMKilled, pods not ready, node NotReady, full volumes, throttling and more.",
   date: "2026-12-07",
   tags: ["Kubernetes", "Prometheus", "Monitoring"],
   readingMinutes: 10,

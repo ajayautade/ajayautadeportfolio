@@ -7,7 +7,7 @@ export const meta: PostMeta = {
   slug: "aws-3-tier-architecture-terraform",
   title: "A 3-tier AWS architecture in Terraform, tier by tier",
   description:
-    "How I laid out a 3-tier AWS network in Terraform: six subnets across two zones, security groups that reference each other, an Auto Scaling group and S3 remote state.",
+    "How I laid out a 3-tier AWS network in Terraform: six subnets in two zones, linked security groups, an Auto Scaling group and S3 remote state.",
   date: "2026-11-15",
   tags: ["AWS", "Terraform", "VPC", "Security Groups"],
   readingMinutes: 7,

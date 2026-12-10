@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Cron Expression Explainer, with Next Run Times";
 const description =
-  "Free cron explainer for standard cron, AWS EventBridge, Quartz and Spring: read an expression in plain English, field by field, convert it between formats, and see the next five run times in any time zone, daylight saving included.";
+  "Free cron explainer for cron, AWS EventBridge, Quartz and Spring: plain English, field by field, format conversion and next run times in any time zone.";
 const path = "/tools/cron-expression-explainer";
 
 export const metadata: Metadata = {

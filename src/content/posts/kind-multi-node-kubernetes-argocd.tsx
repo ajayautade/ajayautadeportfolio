@@ -6,6 +6,7 @@ import { A, Callout, H2, Prose, type Heading } from "@/components/blog/Prose";
 export const meta: PostMeta = {
   slug: "kind-multi-node-kubernetes-argocd",
   title: "A three-node Kubernetes cluster on one machine with kind, Argo CD and Prometheus",
+  seoTitle: "Multi-node Kubernetes on one machine with kind",
   description:
     "Set up a multi-node Kubernetes cluster with kind on a single EC2 instance or laptop, deploy a five-service app, then add Argo CD and the kube-prometheus-stack.",
   date: "2026-11-17",
