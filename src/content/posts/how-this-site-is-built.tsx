@@ -9,6 +9,7 @@ export const meta: PostMeta = {
   description:
     "The CI pipeline, security headers, tests and privacy choices behind this site, with the files they live in, so you can check each one from the page source and response headers.",
   date: "2026-11-30",
+  updated: "2026-12-10",
   tags: ["CI/CD", "GitHub Actions", "Security"],
   readingMinutes: 7,
   service: "ci-cd-automation",
@@ -53,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # setup-node, pinned the same way
