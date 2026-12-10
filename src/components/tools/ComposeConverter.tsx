@@ -118,7 +118,7 @@ const EXPOSURES: { value: Exposure; label: string }[] = [
   { value: "NodePort", label: "NodePort" },
 ];
 
-const SHARE_KEYS = ["compose", "ns", "expose"];
+const SHARE_KEYS = ["compose", "ns", "expose", "sts"];
 
 function NoteList({ notes }: { notes: Note[] }) {
   return (
@@ -140,9 +140,13 @@ export default function ComposeConverter() {
   const [input, setInput] = useState(EXAMPLES[0].text);
   const [namespace, setNamespace] = useState("");
   const [exposure, setExposure] = useState<Exposure>("ClusterIP");
+  const [statefulSets, setStatefulSets] = useState(true);
   const used = useRef(false);
 
-  const result = useMemo(() => convertCompose(input, { namespace, exposure }), [input, namespace, exposure]);
+  const result = useMemo(
+    () => convertCompose(input, { namespace, exposure, statefulSets }),
+    [input, namespace, exposure, statefulSets],
+  );
 
   function touch() {
     if (!used.current) {
@@ -159,10 +163,14 @@ export default function ComposeConverter() {
     if (ns !== null) setNamespace(ns);
     const exp = EXPOSURES.find((e) => e.value === params.get("expose"));
     if (exp) setExposure(exp.value);
+    const sts = params.get("sts");
+    if (sts === "0" || sts === "1") setStatefulSets(sts === "1");
   });
 
   const count = (kind: string) => ("error" in result ? 0 : result.resources.filter((r) => r.kind === kind).length);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  // Claims a StatefulSet creates from its volumeClaimTemplates, one per named volume.
+  const claimTemplates = "error" in result ? 0 : result.claimTemplates;
 
   const summary =
     "error" in result
@@ -239,6 +247,25 @@ export default function ComposeConverter() {
             </select>
           </div>
         </div>
+
+        <label className="flex min-h-11 items-start gap-2 text-sm text-text-primary">
+          <input
+            type="checkbox"
+            checked={statefulSets}
+            onChange={(event) => {
+              touch();
+              setStatefulSets(event.target.checked);
+            }}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-text-primary)]"
+          />
+          <span>
+            Use StatefulSets for databases
+            <span className="block text-text-tertiary">
+              A database image with a named volume gets a StatefulSet, a headless Service and a volumeClaimTemplate.
+              Off: a Deployment and a separate claim.
+            </span>
+          </span>
+        </label>
       </div>
 
       <section aria-labelledby="compose-result" aria-live="polite" className="min-w-0 self-start">
@@ -255,8 +282,10 @@ export default function ComposeConverter() {
               {plural(result.resources.length, "object", "objects")} from {plural(result.services.length, "service", "services")}
             </p>
             <p className="mt-2 font-mono text-sm text-text-tertiary">
-              {plural(count("Deployment"), "Deployment", "Deployments")} · {plural(count("Service"), "Service", "Services")} ·{" "}
-              {plural(count("PersistentVolumeClaim"), "claim", "claims")} · {plural(count("Secret"), "Secret", "Secrets")}
+              {plural(count("Deployment"), "Deployment", "Deployments")} ·{" "}
+              {count("StatefulSet") > 0 && <>{plural(count("StatefulSet"), "StatefulSet", "StatefulSets")} · </>}
+              {plural(count("Service"), "Service", "Services")} ·{" "}
+              {plural(count("PersistentVolumeClaim") + claimTemplates, "claim", "claims")} · {plural(count("Secret"), "Secret", "Secrets")}
             </p>
 
             <CodeBlock code={result.yaml} lang="yaml" title="kubernetes.yaml" download="kubernetes.yaml" />
@@ -282,7 +311,7 @@ export default function ComposeConverter() {
             <ResultActions
               tool="compose-k8s"
               title="Docker Compose to Kubernetes"
-              params={() => ({ compose: toBase64Url(input), ...(namespace ? { ns: namespace } : {}), expose: exposure })}
+              params={() => ({ compose: toBase64Url(input), ...(namespace ? { ns: namespace } : {}), expose: exposure, sts: statefulSets ? "1" : "0" })}
               topic="Docker & Kubernetes"
               summary={summary}
             />
