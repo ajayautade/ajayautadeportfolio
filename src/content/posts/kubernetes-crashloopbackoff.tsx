@@ -11,7 +11,7 @@ export const meta: PostMeta = {
   seoTitle: "Kubernetes CrashLoopBackOff: how to find the cause",
   description:
     "What CrashLoopBackOff means, the kubectl commands that find the cause, what exit codes 1, 126, 127, 137 and 143 mean, and the usual fixes.",
-  date: "2026-12-10",
+  date: "2026-12-11",
   tags: ["Kubernetes", "Docker", "Monitoring"],
   readingMinutes: 11,
   service: "docker-kubernetes",
