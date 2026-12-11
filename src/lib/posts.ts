@@ -24,6 +24,7 @@ import { meta as oidcNotAuthorized } from "@/content/posts/github-actions-oidc-n
 import { meta as tfReplacement } from "@/content/posts/terraform-plan-forces-replacement";
 import { meta as k8sAlerts } from "@/content/posts/kubernetes-prometheus-alert-rules";
 import { meta as node20Deprecated } from "@/content/posts/github-actions-node-20-deprecated";
+import { meta as crashLoop } from "@/content/posts/kubernetes-crashloopbackoff";
 
 export interface PostMeta {
   slug: string;
@@ -57,6 +58,7 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  crashLoop,
   node20Deprecated,
   oidcNotAuthorized,
   tfReplacement,

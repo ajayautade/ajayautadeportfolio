@@ -25,9 +25,11 @@ import OidcNotAuthorized, { headings as oidcNotAuthorizedHeadings } from "./gith
 import TfReplacement, { headings as tfReplacementHeadings } from "./terraform-plan-forces-replacement";
 import K8sAlerts, { headings as k8sAlertsHeadings } from "./kubernetes-prometheus-alert-rules";
 import Node20Deprecated, { headings as node20DeprecatedHeadings } from "./github-actions-node-20-deprecated";
+import CrashLoop, { headings as crashLoopHeadings } from "./kubernetes-crashloopbackoff";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "kubernetes-crashloopbackoff": { Body: CrashLoop, headings: crashLoopHeadings },
   "github-actions-node-20-deprecated": { Body: Node20Deprecated, headings: node20DeprecatedHeadings },
   "github-actions-oidc-not-authorized-assumerolewithwebidentity": { Body: OidcNotAuthorized, headings: oidcNotAuthorizedHeadings },
   "terraform-plan-forces-replacement": { Body: TfReplacement, headings: tfReplacementHeadings },
