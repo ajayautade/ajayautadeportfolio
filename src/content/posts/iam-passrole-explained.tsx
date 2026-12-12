@@ -12,7 +12,7 @@ export const meta: PostMeta = {
   seoTitle: "iam:PassRole explained: the error, the fix, the risk",
   description:
     "What iam:PassRole is, how to fix \"not authorized to perform: iam:PassRole\", how to scope it with iam:PassedToService, and why it can lead to admin.",
-  date: "2026-12-10",
+  date: "2026-12-12",
   tags: ["AWS", "IAM", "Security"],
   readingMinutes: 10,
   service: "aws-cloud-infrastructure",
