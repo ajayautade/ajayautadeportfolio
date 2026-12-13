@@ -30,7 +30,7 @@ function Arrow({ direction }: { direction: "right" | "down" }) {
 
 /**
  * Architecture diagram as stacked lanes. Each lane reads left to right
- * and lanes read top to bottom. Nodes wrap on narrow screens, so the
+ * and lanes read top to bottom. Nodes stack on narrow screens, so the
  * diagram never needs horizontal scrolling.
  *
  * Exposed to assistive tech as one image, named by the full text
@@ -51,15 +51,15 @@ export default function FlowDiagram({ diagram, id }: { diagram: ProjectDiagram; 
               )}
               <div className="grid gap-3 border-l-2 border-text-primary pl-4 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-6">
                 <p className="type-eyebrow text-text-tertiary sm:pt-2.5">{lane.title}</p>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   {lane.nodes.map((node, nodeIndex) => (
-                    <div key={node.label} className="flex items-center gap-2">
+                    <div key={node.label} className="flex min-w-0 flex-col gap-2 max-sm:[&>svg]:ml-3 max-sm:[&>svg]:rotate-90 sm:flex-row sm:items-center">
                       {nodeIndex > 0 && <Arrow direction="right" />}
                       <div className="flex min-h-10 items-center gap-2.5 rounded-sm border border-border-strong bg-bg px-3 py-1.5">
                         {node.accent && (
                           <span className="h-2 w-2 shrink-0" style={{ backgroundColor: ACCENT[node.accent] }} />
                         )}
-                        <span className="leading-tight">
+                        <span className="min-w-0 wrap-anywhere leading-tight">
                           <span className="block text-sm font-medium text-text-primary">{node.label}</span>
                           {node.note && (
                             <span className="block font-mono text-xs text-text-tertiary">{node.note}</span>

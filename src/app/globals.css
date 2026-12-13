@@ -631,3 +631,82 @@ button,
     animation: none;
   }
 }
+
+/* Diagram cues remain visible with motion disabled. */
+.pipeline-tour[data-step="0"] .push-point {
+  fill: #c9b2ff;
+}
+.pipeline-tour[data-step="1"] .check-mark,
+.pipeline-tour[data-step="2"] .metrics-line {
+  stroke-width: 3;
+}
+.project-preview[open] summary,
+.project-preview summary:focus-visible {
+  color: var(--color-primary);
+}
+.project-preview[open] summary > span {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes commit-pulse {
+    45% { transform: scale(1.7); }
+  }
+  @keyframes draw-stroke {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes deploy-pod {
+    from { opacity: .25; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes flow-pulse {
+    from { stroke-dashoffset: 18; opacity: 0; }
+    20%, 80% { opacity: 1; }
+    to { stroke-dashoffset: -100; opacity: 0; }
+  }
+  @keyframes art-arrival {
+    from { transform: translateY(12px); opacity: .5; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .pipeline-tour[data-step="0"] .push-point {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: commit-pulse .8s ease-in-out 2;
+  }
+  .pipeline-tour[data-step="1"] .check-mark,
+  .pipeline-tour[data-step="2"] .metrics-line {
+    stroke-dasharray: 1;
+    animation: draw-stroke .45s ease-out backwards;
+  }
+  .pipeline-tour[data-step="2"] .metrics-line {
+    animation-duration: .85s;
+    animation-delay: .35s;
+  }
+  .pipeline-tour[data-step="2"] .pod {
+    animation: deploy-pod .42s ease-out backwards;
+  }
+  .section-art {
+    animation: art-arrival .65s ease-out;
+  }
+  .project-preview[open] .flow-pulse {
+    stroke-dasharray: 18 100;
+    animation: flow-pulse .85s ease-in-out 2;
+  }
+  .project-preview[open] > p {
+    animation: art-arrival .24s ease-out;
+  }
+  .project-preview .station-icon {
+    transition: transform .25s ease-out;
+  }
+  .project-preview[open] .station-icon,
+  .project-preview summary:focus-visible .station-icon {
+    transform: translateY(-2px);
+  }
+  @media (hover: hover) {
+    .project-preview summary:hover .station-icon {
+      transform: translateY(-2px);
+    }
+  }
+}

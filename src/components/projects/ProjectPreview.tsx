@@ -1,9 +1,9 @@
 import {
-  Archive, ChartSpline, Database, FileCode2, Globe, Router, Server, Terminal,
+  Archive, ChevronDown, ChartSpline, Database, FileCode2, Globe, Router, Server, Terminal,
   Activity, Boxes, Box, Cloud, Container, Film, GitBranch, Monitor,
   Network, Package, RefreshCw, Workflow, type LucideIcon,
 } from "lucide-react";
-import type { DiagramAccent } from "@/lib/projects";
+import type { DiagramAccent, Project } from "@/lib/projects";
 
 function Station({ x, y, icon: Icon, label, accent }: {
   x: number;
@@ -18,7 +18,7 @@ function Station({ x, y, icon: Icon, label, accent }: {
       <path d="M0 12 26 0v6L0 18Z" opacity=".3" />
       <path d="M-26 0 0-12 26 0 0 12Z" fill="var(--color-bg)" stroke="currentColor" />
       <path d="M-26 0 0-12 26 0 0 12Z" fill="currentColor" opacity=".15" />
-      <Icon x={-13} y={-26} size={26} strokeWidth={1.7} fill="var(--color-bg)" />
+      <Icon className="station-icon" x={-13} y={-26} size={26} strokeWidth={1.7} fill="var(--color-bg)" />
       <text y="35" fill="var(--color-text)">{label}</text>
     </g>
   );
@@ -28,6 +28,7 @@ function Arrow({ path, x, y }: { path: string; x: number; y: number }) {
   return (
     <g stroke="var(--color-text-secondary)" fill="none" strokeWidth="1.4">
       <path d={path} />
+      <path className="flow-pulse" d={path} pathLength="100" stroke="var(--art-magenta)" strokeWidth="2.5" opacity="0" />
       <path transform={`translate(${x} ${y})`} d="M-5-4 0 0-5 4" />
     </g>
   );
@@ -45,7 +46,27 @@ const flows: Record<string, [Step, Step, Step]> = {
   "chat-app": [["React", Monitor], ["Node.js", Server], ["MongoDB", Database]],
 };
 
-export default function ProjectPreview({ slug }: { slug: string }) {
+export default function ProjectPreview({ project }: { project: Project }) {
+  const preview = renderDiagram(project.slug);
+  if (!preview) return null;
+
+  return (
+    <details className="project-preview group mt-6 max-w-md">
+      <summary className="block cursor-pointer list-none touch-manipulation [&::-webkit-details-marker]:hidden">
+        {preview}
+        <span className="flex min-h-12 items-center gap-2 text-sm font-medium text-text-primary">
+          How it works<span className="sr-only"> for {project.title}</span>
+          <ChevronDown aria-hidden="true" size={16} className="motion-safe:transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <p className="border-l-2 border-primary pl-4 text-sm leading-relaxed text-text-secondary">
+        {project.diagram.description}
+      </p>
+    </details>
+  );
+}
+
+function renderDiagram(slug: string) {
   switch (slug) {
     case "mlops-sentiment-analyzer":
       return (
@@ -111,7 +132,7 @@ function Preview({ children, height = 120 }: { children: React.ReactNode; height
     <svg
       role="img"
       viewBox={`0 0 320 ${height}`}
-      className="mt-6 w-full max-w-md font-mono"
+      className="w-full font-mono"
       textAnchor="middle"
       fontSize="13"
       fill="var(--color-text)"

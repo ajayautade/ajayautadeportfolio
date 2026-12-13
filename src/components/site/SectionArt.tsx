@@ -19,7 +19,7 @@ export default function SectionArt({ section }: { section: Section }) {
     <svg
       aria-hidden="true"
       viewBox="0 0 400 300"
-      className="hidden w-full max-w-md self-center justify-self-end lg:block"
+      className="section-art hidden w-full max-w-md self-center justify-self-end lg:block"
       style={{ color: colors[section] }}
       fill="none" strokeWidth="1.5"
     >
