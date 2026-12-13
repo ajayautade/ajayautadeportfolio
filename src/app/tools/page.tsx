@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import SectionArt from "@/components/site/SectionArt";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import JsonLd from "@/components/site/JsonLd";
@@ -27,6 +28,7 @@ export default function ToolsPage() {
       <SiteHeader />
       <main id="main">
         <PageHero
+          aside={<SectionArt section="tools" />}
           eyebrow="Free tools"
           title="Small tools for everyday infrastructure work."
           lead="The calculations I kept doing by hand or in a scratch file. Each one runs in your browser, with no sign-up and nothing sent anywhere."

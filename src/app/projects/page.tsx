@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import ProjectPreview from "@/components/projects/ProjectPreview";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import SectionArt from "@/components/site/SectionArt";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
@@ -26,6 +28,7 @@ export default function ProjectsPage() {
       <SiteHeader />
       <main id="main">
         <PageHero
+          aside={<SectionArt section="projects" />}
           eyebrow="Projects"
           title="Things I've built, and how they work."
           lead="Each project is a working repository. The write-ups cover the problem, the architecture, the decisions behind it and what went wrong along the way."
@@ -37,7 +40,7 @@ export default function ProjectsPage() {
             <ol className="border-t border-text-primary">
               {projects.map((project, i) => (
                 <li key={project.slug} className="border-b border-border">
-                  <article className="grid gap-x-10 gap-y-4 py-10 sm:py-12 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)]">
+                  <article className="grid gap-x-10 gap-y-4 py-10 sm:py-12 lg:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)]">
                     <p className="font-mono text-sm text-text-tertiary lg:pt-2">
                       {String(i + 1).padStart(2, "0")}
                     </p>
@@ -51,6 +54,7 @@ export default function ProjectsPage() {
                           {project.title}
                         </Link>
                       </h2>
+                      <ProjectPreview slug={project.slug} />
                     </div>
                     <div>
                       <p className="type-body-lg text-text-secondary text-pretty">{project.summary}</p>

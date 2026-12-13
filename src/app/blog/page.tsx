@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import SectionArt from "@/components/site/SectionArt";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import NewsletterSignup from "@/components/site/NewsletterSignup";
@@ -54,6 +55,7 @@ export default function BlogIndexPage() {
       <SiteHeader />
       <main id="main">
         <PageHero
+          aside={<SectionArt section="blog" />}
           eyebrow="Engineering journal"
           title="Notes from building and running infrastructure."
           lead="Write-ups of problems I worked through on my own projects: what broke, what I changed, and the commands and configuration that did it."

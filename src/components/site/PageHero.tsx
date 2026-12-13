@@ -16,9 +16,13 @@ interface PageHeroProps {
  * instead of breaking at whatever letter reaches the edge.
  */
 function softBreaks(title: string): React.ReactNode {
-  const parts = title.split(/(?<=[a-z])(?=[A-Z])/);
-  if (parts.length === 1) return title;
-  return parts.flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]));
+  // Keep short names like DevOps intact even when text balancing is active.
+  return title.split(/(\s+)/).map((word, i) => {
+    if (word.length < 11) return word;
+    return word.split(/(?<=[a-z])(?=[A-Z])/).flatMap((part, j) =>
+      j === 0 ? [part] : [<wbr key={`${i}-${j}`} />, part]
+    );
+  });
 }
 
 /**

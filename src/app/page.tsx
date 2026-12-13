@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
+import ServiceIcon from "@/components/site/ServiceIcon";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import ProjectPreview from "@/components/projects/ProjectPreview";
@@ -70,18 +71,17 @@ export default function Home() {
       <SiteHeader />
       <main id="main">
         {/* ── Hero: the black stage ─────────────────────────────── */}
-        <section className="stage pt-24 pb-12 sm:pt-36 sm:pb-24 lg:min-h-[100dvh] lg:flex lg:items-center">
+        <section className="stage pt-24 pb-12 sm:pt-36 sm:pb-24 lg:min-h-[90dvh] lg:flex lg:items-center">
           <div className="section-container w-full">
             {/* minmax(0,1fr): a long word in the headline must not widen the column past a 320px screen */}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center">
               <div>
                 <p className="type-eyebrow text-text-tertiary">Cloud &amp; DevOps Engineer</p>
-                <h1 className="mt-4 sm:mt-6 type-display-xl text-text-primary text-balance break-words hyphens-auto">
-                  Building reliable cloud infrastructure. Automating everything in between.
+                <h1 className="mt-4 sm:mt-6 type-display-xl text-text-primary text-balance break-words leading-[1.02]">
+                  Reliable cloud infrastructure. <span className="text-[#c9b2ff]">Automated delivery.</span>
                 </h1>
                 <p className="mt-5 sm:mt-7 max-w-xl type-body-lg sm:type-subhead text-text-secondary text-pretty">
-                  I help businesses build, deploy, automate, and scale reliable infrastructure using
-                  modern cloud-native technologies.
+                  I help teams deploy on AWS, run Kubernetes, and automate releases with Terraform and CI/CD.
                 </p>
                 <div className="mt-7 sm:mt-9 flex flex-col sm:flex-row gap-3">
                   <BookCallButton source="home-hero" label="Book a free 30-minute call" />
@@ -95,7 +95,7 @@ export default function Home() {
                 </p>
                 <Availability className="mt-3" />
               </div>
-              <PipelineArtCompact className="w-full max-w-sm lg:hidden" />
+              <PipelineArtCompact className="mx-auto w-full max-w-sm lg:hidden" />
               <PipelineArt className="hidden w-full lg:block" />
             </div>
           </div>
@@ -160,9 +160,12 @@ export default function Home() {
                 <li key={service.id} className="border-b border-border">
                   <Link
                     href={`/services/${service.id}`}
-                    className="group grid gap-x-8 gap-y-2 py-7 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.2fr)_2rem] sm:items-baseline"
+                    className="group grid gap-x-8 gap-y-2 py-7 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.2fr)_2rem] sm:items-center"
                   >
-                    <span className="font-mono text-sm text-text-tertiary">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="flex items-center gap-3 font-mono text-sm text-text-tertiary">
+                      <ServiceIcon id={service.id} />
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
                     <h3 className="type-headline text-text-primary group-hover:text-primary transition-colors">
                       {service.title}
                     </h3>
@@ -212,9 +215,9 @@ export default function Home() {
               Projects with the pipeline, the cluster and the mistakes included
             </h2>
 
-            <div className="mt-14 space-y-16">
+            <div className="mt-14 divide-y divide-border border-y border-border">
               {featured.map((project, i) => (
-                <article key={project.slug} className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+                <article key={project.slug} className="grid items-center gap-6 py-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
                   <div>
                     <p className="font-mono text-sm text-text-tertiary">
                       {String(i + 1).padStart(2, "0")} / {String(featured.length).padStart(2, "0")}
