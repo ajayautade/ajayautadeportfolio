@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpenCheck, FileText, GitPullRequest, MessagesSquare } from "lucide-react";
+import ServiceIcon from "@/components/site/ServiceIcon";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import SectionArt from "@/components/site/SectionArt";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import Testimonials from "@/components/site/Testimonials";
@@ -48,6 +50,7 @@ export default function ServicesPage() {
       <SiteHeader />
       <main id="main">
         <PageHero
+          aside={<SectionArt section="services" />}
           eyebrow="Services"
           title="Cloud and DevOps work, scoped and written down."
           lead="Six kinds of work I take on for startups and small teams. Each has its own page covering the problems it is for, how I go about it, what you have at the end, and what it costs."
@@ -81,7 +84,8 @@ export default function ServicesPage() {
                     className="grid scroll-mt-24 gap-x-16 gap-y-8 border-b border-border py-12 sm:py-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]"
                   >
                     <div>
-                      <p className="font-mono text-sm text-text-tertiary">
+                      <p className="flex items-center gap-4 font-mono text-sm text-text-tertiary">
+                        <ServiceIcon id={service.id} />
                         {String(i + 1).padStart(2, "0")} / {String(services.length).padStart(2, "0")}
                       </p>
                       <h3 className="mt-3 type-display-md text-text-primary text-balance">

@@ -10,9 +10,9 @@ const AMBER = "#e07a2c";
 
 const label = {
   fontFamily: "var(--font-mono)",
-  fontSize: 13,
+  fontSize: 15,
   letterSpacing: "0.06em",
-  fill: "#89868a",
+  fill: "#b9b5bf",
 } as const;
 
 export default function PipelineArt({ className = "" }: { className?: string }) {
@@ -35,6 +35,7 @@ export default function PipelineArt({ className = "" }: { className?: string }) 
         {[70, 150, 230].map((x) => (
           <circle key={x} cx={x} cy="60" r="5" fill="#000" stroke="#57545a" />
         ))}
+        <circle cx="310" cy="60" r="17" fill="#ad80ff" opacity=".35" />
         <circle cx="310" cy="60" r="8" fill="#fff" />
         <path d="M310 68 V112" />
 
@@ -47,9 +48,9 @@ export default function PipelineArt({ className = "" }: { className?: string }) 
         <path d="M280 188 V224" />
 
         {/* image layers */}
-        <path d="M200 262 l80 -30 l80 30 l-80 30 z" fill="#000" />
-        <path d="M200 280 l80 30 l80 -30" stroke="#89868a" />
-        <path d="M200 298 l80 30 l80 -30" stroke="#57545a" />
+        <path d="M200 262 l80 -30 l80 30 l-80 30 z" fill="#311750" stroke="#c9b2ff" />
+        <path d="M200 280 l80 30 l80 -30" stroke="#b282ff" strokeWidth="3" />
+        <path d="M200 298 l80 30 l80 -30" stroke="#7540ad" strokeWidth="3" />
         <path d="M360 262 H452 V352" strokeDasharray="4 5" />
 
         {/* cluster */}
@@ -103,7 +104,7 @@ export default function PipelineArt({ className = "" }: { className?: string }) 
  */
 export function PipelineArtCompact({ className = "" }: { className?: string }) {
   const pods = [VIOLET, null, MAGENTA, null, OLIVE, null, AMBER, VIOLET, null, MAGENTA] as const;
-  const text = { fontFamily: "var(--font-mono)", fontSize: 13, letterSpacing: "0.04em", fill: "#cfcdd0" } as const;
+  const text = { fontFamily: "var(--font-mono)", fontSize: 15, letterSpacing: "0.04em", fill: "#cfcdd0" } as const;
   return (
     <svg
       viewBox="0 0 300 168"

@@ -1,4 +1,5 @@
 import {
+  Archive, ChartSpline, Database, FileCode2, Globe, Router, Server, Terminal,
   Activity, Boxes, Box, Cloud, Container, Film, GitBranch, Monitor,
   Network, Package, RefreshCw, Workflow, type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,18 @@ function Arrow({ path, x, y }: { path: string; x: number; y: number }) {
     </g>
   );
 }
+
+type Step = [label: string, icon: LucideIcon];
+const flows: Record<string, [Step, Step, Step]> = {
+  "notes-app-django": [["Browser", Globe], ["Nginx", Router], ["Django", Server]],
+  "gitops-argocd-deployment": [["GitHub", GitBranch], ["Argo CD", RefreshCw], ["EKS", Boxes]],
+  "s3-database-backup-automation": [["SQL dump", Database], ["tar.gz", Archive], ["S3", Cloud]],
+  "aws-3tier-architecture": [["AWS ALB", Router], ["Flask", Server], ["MySQL", Database]],
+  "k8s-predictscale": [["Metrics", Activity], ["Forecast", ChartSpline], ["Scale", Boxes]],
+  "terraform-templates": [["Edit", FileCode2], ["Init + plan", Terminal], ["Apply", Cloud]],
+  "kind-voting-app": [["Git", GitBranch], ["Argo CD", RefreshCw], ["kind", Boxes]],
+  "chat-app": [["React", Monitor], ["Node.js", Server], ["MongoDB", Database]],
+};
 
 export default function ProjectPreview({ slug }: { slug: string }) {
   switch (slug) {
@@ -75,8 +88,21 @@ export default function ProjectPreview({ slug }: { slug: string }) {
           <Station x={262} y={105} icon={Cloud} label="ECS Fargate" accent="magenta" />
         </Preview>
       );
-    default:
-      return null;
+    default: {
+      const steps = flows[slug];
+      if (!steps) return null;
+      const accents = ["violet", "magenta", "olive"] as const;
+      return (
+        <Preview height={84}>
+          <title>{steps.map(([label]) => label).join(" → ")}</title>
+          {steps.map(([label, icon], i) => (
+            <Station key={label} x={46 + i * 114} y={36} icon={icon} label={label} accent={accents[i]} />
+          ))}
+          <Arrow path="M76 36h54" x={130} y={36} />
+          <Arrow path="M190 36h54" x={244} y={36} />
+        </Preview>
+      );
+    }
   }
 }
 
