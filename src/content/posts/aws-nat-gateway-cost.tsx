@@ -58,7 +58,7 @@ export const meta: PostMeta = {
   seoTitle: "AWS NAT gateway pricing, and how to cut it",
   description:
     "What an AWS NAT gateway costs per month: the hourly and per-GB charges and data transfer, priced for three regions, and how to cut it with endpoints and IPv6.",
-  date: "2026-12-10",
+  date: "2026-12-13",
   tags: ["AWS", "Cost", "VPC"],
   readingMinutes: 10,
   service: "cloud-optimization-reliability",
