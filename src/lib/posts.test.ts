@@ -20,6 +20,13 @@ describe("posts: metadata", () => {
     expect(posts.length).toBeGreaterThan(0);
   });
 
+  it("provides a distinct cover for each article", () => {
+    const covers = posts.map(({ slug }) =>
+      readFileSync(path.join(process.cwd(), "public", "blog", `${slug}.svg`), "utf8")
+    );
+    expect(new Set(covers).size).toBe(posts.length);
+  });
+
   it("has unique, URL-safe slugs", () => {
     const slugs = posts.map((p) => p.slug);
     expect(dupes(slugs)).toEqual([]);
