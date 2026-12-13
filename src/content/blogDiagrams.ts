@@ -1,0 +1,313 @@
+import {
+  Activity, ArrowRightLeft, Bell, Box, Boxes, Cable, ChartSpline,
+  ClipboardList, Clock, Cloud, Container, Database, FileCode2, FileDiff,
+  FileKey, Files, Fingerprint, FolderInput, FolderOpen, Gauge, GitBranch,
+  Globe, History, KeyRound, Laptop, Layers, ListChecks, LockKeyhole,
+  MessagesSquare, Network, Package, Receipt, RefreshCw, ScrollText, Search,
+  Server, Settings, ShieldCheck, Target, TestTube, TriangleAlert, Undo2,
+  User, Users, Workflow,
+  type LucideIcon,
+} from "lucide-react";
+
+type Node = [label: string, headingId: string, explanation: string];
+
+export interface BlogDiagram {
+  title: string;
+  kind: "flow" | "branch" | "parts";
+  icons: [LucideIcon, LucideIcon, LucideIcon];
+  nodes: [Node, Node, Node];
+}
+
+// Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
+export const blogDiagrams: Record<string, BlogDiagram> = {
+  "aws-3-tier-architecture-terraform": {
+    title: "Follow a request through the three tiers",
+    kind: "flow",
+    icons: [Network, Server, Database],
+    nodes: [
+      ["Load balancer", "the-layout", "The public load balancer receives the request and sends it to a healthy application server."],
+      ["EC2 app", "scaling", "The app runs on private EC2 instances. The scaling group can add instances as demand grows."],
+      ["MySQL", "chained-security-groups", "Only the app tier needs to reach the database. The security group allows connections from that tier."],
+    ],
+  },
+  "aws-nat-gateway-cost": {
+    title: "What adds to the NAT bill?",
+    kind: "parts",
+    icons: [Clock, Database, ArrowRightLeft],
+    nodes: [
+      ["Gateway hours", "two-charges", "An idle gateway still costs money. Count how many gateways stay provisioned and for how long."],
+      ["Data processed", "worked-example", "The gateway also charges for traffic it processes. The example shows what changes when S3 traffic takes another route."],
+      ["Data transfer", "data-transfer", "Check where the bytes travel. Internet and cross-zone transfer can add charges beyond NAT processing."],
+    ],
+  },
+  "django-react-docker-compose-production": {
+    title: "Where does a notes request go?",
+    kind: "flow",
+    icons: [Globe, Server, Database],
+    nodes: [
+      ["Nginx", "one-door", "The browser reaches one public entry point. Nginx forwards the request to the app inside Compose."],
+      ["Django", "static-files", "Django handles API requests. WhiteNoise serves the files that make up the React interface."],
+      ["MySQL", "startup-order", "Saving a note needs a working database. The app waits for MySQL to become healthy before starting."],
+    ],
+  },
+  "do-you-need-kubernetes-small-team": {
+    title: "Does your team need a cluster?",
+    kind: "branch",
+    icons: [Users, Box, Boxes],
+    nodes: [
+      ["Team needs", "checklist", "Which deployment problem would a cluster solve, and who would maintain it? Compare the two paths below."],
+      ["A few services", "alternatives", "One or two services can often run on a single VM with Compose or a managed container service."],
+      ["Shared platform", "signals", "Several teams deploying independently may benefit from shared rollout rules and scheduling. Check whether the benefit covers the upkeep."],
+    ],
+  },
+  "ecs-fargate-github-actions-terraform": {
+    title: "From infrastructure to a running task",
+    kind: "flow",
+    icons: [Layers, Workflow, Boxes],
+    nodes: [
+      ["Terraform", "the-split", "Terraform sets up the network, registry and ECS service. These resources outlive a single release."],
+      ["GitHub Actions", "the-pipeline", "A push builds an image tagged with the commit ID, so the release can be traced back to its source."],
+      ["Fargate", "deploy-step", "The workflow registers a new task definition and updates the service. Fargate runs the new containers."],
+    ],
+  },
+  "ecs-or-eks-small-team": {
+    title: "Which AWS container service fits?",
+    kind: "branch",
+    icons: [ListChecks, Box, Boxes],
+    nodes: [
+      ["Requirements", "the-difference", "Start with the tools your workload depends on. Do you need the Kubernetes API or simply a place to run containers?"],
+      ["ECS", "when-ecs", "For an AWS-only team, ECS on Fargate can run containers without requiring Kubernetes upgrades."],
+      ["EKS", "when-eks", "If your deployments depend on Kubernetes operators or tooling, EKS keeps that interface. Budget time for upgrades."],
+    ],
+  },
+  "eks-cluster-cost-per-month": {
+    title: "What keeps the cluster bill running?",
+    kind: "parts",
+    icons: [Network, Server, Cable],
+    nodes: [
+      ["Control plane", "extended-support", "The cluster has an hourly charge even with no worker nodes. The Kubernetes support window affects that rate."],
+      ["Worker nodes", "the-bill", "The example pays for two EC2 instances. Compare their running hours and sizes with the workload they serve."],
+      ["Networking", "what-stands-out", "The load balancer and NAT gateway have their own costs. A quiet app can still have a substantial networking bill."],
+    ],
+  },
+  "freelance-devops-engineer-cost": {
+    title: "From first conversation to handover",
+    kind: "flow",
+    icons: [ClipboardList, Receipt, KeyRound],
+    nodes: [
+      ["Choose scope", "the-scope", "Describe the problem and agree on the deliverables. Write down how you will know the work is complete."],
+      ["Agree on price", "how-it-works", "For a fixed project, confirm the total and the payment milestones before work starts."],
+      ["Take ownership", "what-you-own", "At handover, check that your team has the repositories, account access and notes needed to run the system."],
+    ],
+  },
+  "github-actions-aws-oidc-terraform": {
+    title: "How a workflow gets temporary access",
+    kind: "flow",
+    icons: [Fingerprint, ShieldCheck, Container],
+    nodes: [
+      ["GitHub token", "how-oidc-works", "GitHub issues a signed token describing the workflow run, including where it came from."],
+      ["Role trust", "terraform-role", "AWS checks the token against the role’s trust policy. The example limits access to the intended repository and branch."],
+      ["ECR push", "terraform-policy", "The workflow uses temporary credentials. The role policy limits which repository can receive the image."],
+    ],
+  },
+  "github-actions-node-20-deprecated": {
+    title: "Trace the warning to an action",
+    kind: "flow",
+    icons: [TriangleAlert, Search, TestTube],
+    nodes: [
+      ["Read warning", "the-warning", "An action can use a different Node runtime from the app it builds. Identify which one the warning names."],
+      ["Find the action", "find-affected", "Match the action name and version to a workflow step. Check reusable workflows too."],
+      ["Test upgrade", "breaking-changes", "Review the new version’s requirements and run the workflow on a test change before merging."],
+    ],
+  },
+  "github-actions-oidc-not-authorized-assumerolewithwebidentity": {
+    title: "Why did the role reject this run?",
+    kind: "branch",
+    icons: [Fingerprint, GitBranch, Target],
+    nodes: [
+      ["Token claims", "see-the-claims", "Compare the claims for this workflow run with the conditions in the role’s trust policy."],
+      ["Subject", "environments-and-prs", "The subject identifies the run context. A deployment environment or pull request can produce a different subject from a branch push."],
+      ["Audience", "audience", "The audience identifies the intended recipient. Check that the provider and trust policy expect the audience in this token."],
+    ],
+  },
+  "github-actions-vs-jenkins-small-team": {
+    title: "Who will operate your CI?",
+    kind: "branch",
+    icons: [Users, Workflow, Server],
+    nodes: [
+      ["Team capacity", "how-to-decide", "Compare the work of keeping runners available with the limits and costs of hosted builds."],
+      ["GitHub Actions", "github-actions-cost", "Hosted runners suit a team already using GitHub. Estimate the compute needed by your typical build schedule."],
+      ["Jenkins", "when-jenkins", "Existing internal build infrastructure can make Jenkins a good fit when someone owns upgrades, plugins and backups."],
+    ],
+  },
+  "gitops-argocd-github-actions-eks": {
+    title: "How a commit reaches the cluster",
+    kind: "flow",
+    icons: [Container, GitBranch, RefreshCw],
+    nodes: [
+      ["Build image", "the-pipeline", "GitHub Actions builds a container image and gives it a tag derived from the commit."],
+      ["Update Git", "avoiding-the-loop", "The workflow writes the tag into the deployment manifest. Avoid starting another image build for that edit."],
+      ["Argo CD sync", "the-application", "Argo CD reads the manifest and brings the cluster into line with Git. CI can stay outside the cluster."],
+    ],
+  },
+  "helm-chart-dev-prod-values": {
+    title: "One chart, two environments",
+    kind: "branch",
+    icons: [Files, Laptop, Cloud],
+    nodes: [
+      ["Shared chart", "the-layout", "The chart and its default values describe what the environments have in common."],
+      ["Development", "what-changes", "The development override keeps the example small with one replica and autoscaling disabled."],
+      ["Production", "replicas-and-hpa", "Production enables autoscaling. Let the autoscaler control replica count so a Helm upgrade does not reset it."],
+    ],
+  },
+  "how-this-site-is-built": {
+    title: "How a page gets ready for readers",
+    kind: "flow",
+    icons: [FileCode2, ListChecks, Globe],
+    nodes: [
+      ["Source", "the-stack", "Next.js turns the page components and article content into pages that can be served ahead of a visit."],
+      ["Checks", "ci", "The workflow checks types, runs tests and builds the site before inspecting the layouts at phone widths."],
+      ["Reader", "check-it", "Open the page and inspect what the browser receives. The article gives ways to verify the result yourself."],
+    ],
+  },
+  "iam-passrole-explained": {
+    title: "Two checks when assigning a role",
+    kind: "branch",
+    icons: [KeyRound, User, Server],
+    nodes: [
+      ["Assign a role", "what-it-is", "When you give a Lambda function an execution role, two different permissions matter. Both checks need to pass."],
+      ["Caller", "the-fix", "The person or workflow configuring the function needs permission to pass that particular role to the service."],
+      ["Service", "trust-policy", "The role must also trust the service that will assume it. A caller’s permission alone cannot establish that trust."],
+    ],
+  },
+  "kind-multi-node-kubernetes-argocd": {
+    title: "From a local cluster to a voting app",
+    kind: "flow",
+    icons: [Boxes, RefreshCw, Globe],
+    nodes: [
+      ["kind cluster", "the-cluster", "Docker runs three containers that act as Kubernetes nodes. One manages the cluster and two run workloads."],
+      ["Argo CD", "argo-cd", "Argo CD watches the manifests in Git and deploys the voting app into the cluster."],
+      ["Browser", "reaching-services", "The nodes run inside containers. Port forwarding gives the browser a local route to the app."],
+    ],
+  },
+  "kubernetes-crashloopbackoff": {
+    title: "Find the reason a container keeps exiting",
+    kind: "flow",
+    icons: [History, ScrollText, Search],
+    nodes: [
+      ["Last state", "diagnosis-order", "Look at the previous termination reason and exit code. The restart delay tells you how often it failed, not why."],
+      ["Previous logs", "exit-codes", "Read the previous container’s final messages alongside its exit code. A new attempt may have an empty log."],
+      ["Check cause", "common-causes", "Use the evidence to narrow the search to memory limits, startup configuration, probes or the application itself."],
+    ],
+  },
+  "kubernetes-prometheus-alert-rules": {
+    title: "From a failing pod to a notification",
+    kind: "flow",
+    icons: [Boxes, ListChecks, Bell],
+    nodes: [
+      ["Workload", "workloads", "A pod keeps restarting or a deployment falls short of its requested replicas. Metrics record the symptoms."],
+      ["Rule", "loading-the-rules", "Prometheus evaluates a query. A rule can require the problem to persist before it fires."],
+      ["Route", "routing", "Alertmanager uses labels to group alerts and send them to the people who can act on them."],
+    ],
+  },
+  "mysql-backup-to-s3-bash-cron": {
+    title: "Can you recover yesterday’s data?",
+    kind: "flow",
+    icons: [Database, Cloud, History],
+    nodes: [
+      ["Dump", "cron", "A scheduled job exports the database and compresses the result. A failed export should stop the job."],
+      ["Store", "retention", "The archive goes to S3. A retention policy determines how far back you can recover."],
+      ["Restore", "test-the-restore", "Load a backup into a separate test database and check the data. A successful upload alone cannot prove recovery works."],
+    ],
+  },
+  "predictive-autoscaling-kubernetes-control-loop": {
+    title: "One pass through the scaling loop",
+    kind: "flow",
+    icons: [Activity, ChartSpline, Gauge],
+    nodes: [
+      ["Observe", "the-loop", "The controller reads recent workload metrics to estimate what demand will look like next."],
+      ["Forecast", "prediction-to-replicas", "The predicted peak becomes a proposed replica count, bounded by the cluster’s configured minimum and maximum."],
+      ["Decide", "safety-guard", "Confidence and cooldown checks can leave the replica count unchanged. The next pass starts with fresh measurements."],
+    ],
+  },
+  "production-launch-checklist": {
+    title: "Three rehearsals before launch",
+    kind: "parts",
+    icons: [History, Undo2, Bell],
+    nodes: [
+      ["Restore", "backups", "Recover a backup in a separate environment. Check the recovered data and how long the process took."],
+      ["Roll back", "releases", "Practise returning to the last working release using the written instructions."],
+      ["Get alerted", "monitoring", "Trigger a test notification and confirm it reaches the person responsible for the service."],
+    ],
+  },
+  "prometheus-grafana-docker-compose-alerts": {
+    title: "Trace an alert that never fires",
+    kind: "flow",
+    icons: [Server, Activity, Bell],
+    nodes: [
+      ["Exporter", "stub-status", "Check what Nginx actually exposes. The exporter in this setup lacks per-status counts and request duration buckets."],
+      ["Prometheus", "check-your-rules", "Run the rule query directly. An empty result can mean the metric is missing even during a real incident."],
+      ["Alertmanager", "alertmanager", "Once a rule fires, check the route and receiver that should deliver the notification."],
+    ],
+  },
+  "shrink-ml-docker-image-multi-stage-build": {
+    title: "Where the image shed weight",
+    kind: "flow",
+    icons: [Package, Box, Gauge],
+    nodes: [
+      ["Dependencies", "cpu-only-pytorch", "The service runs inference on CPUs. A CPU-only PyTorch build removes GPU libraries the container never uses."],
+      ["Runtime image", "multi-stage-build", "Install dependencies in a build stage and copy the virtual environment into the smaller runtime image."],
+      ["Measure", "measure-it", "Compare the built images. In this example the size fell from roughly 3 GB to 800 MB."],
+    ],
+  },
+  "socketio-chat-app-nginx-docker-kubernetes": {
+    title: "Follow a chat message",
+    kind: "flow",
+    icons: [Globe, Network, MessagesSquare],
+    nodes: [
+      ["Browser", "three-parts", "The React interface opens a connection to the chat service so messages can arrive without a refresh."],
+      ["Nginx", "websockets", "The proxy forwards the upgrade request so the browser and server can establish a WebSocket connection."],
+      ["Socket.IO", "scaling", "The server delivers messages to connected clients. With several replicas, clients can be connected to different servers."],
+    ],
+  },
+  "terraform-error-acquiring-state-lock": {
+    title: "Is another run still writing state?",
+    kind: "branch",
+    icons: [LockKeyhole, Clock, Search],
+    nodes: [
+      ["Lock owner", "lock-info", "Read the owner and creation time in the lock information. Match them to a terminal session or CI job."],
+      ["Run active", "lock-timeout", "Let the current writer finish. A lock timeout gives the next run time to wait."],
+      ["Run stopped", "is-it-running", "Confirm the process has exited and no writer remains before treating the lock as stale. Age alone is insufficient."],
+    ],
+  },
+  "terraform-plan-forces-replacement": {
+    title: "Why is Terraform replacing this resource?",
+    kind: "branch",
+    icons: [FileDiff, Settings, FolderInput],
+    nodes: [
+      ["Plan diff", "reading-the-plan", "Read the resource address and the lines marked for replacement. Two common explanations are shown here."],
+      ["Changed value", "immutable-arguments", "The provider may require a new resource because the changed setting cannot be edited in place."],
+      ["New address", "renames", "A rename can make an existing object look unrelated to its configuration. Check whether a move explains the change."],
+    ],
+  },
+  "terraform-remote-state-s3-locking": {
+    title: "How a team shares Terraform state",
+    kind: "flow",
+    icons: [Database, FileKey, LockKeyhole],
+    nodes: [
+      ["S3 bucket", "the-bucket", "A private, versioned bucket stores the state and keeps earlier versions available for recovery."],
+      ["Backend key", "the-backend", "The backend configuration points each working copy to the state object for its environment."],
+      ["Write lock", "locking", "A lock file coordinates writers. While one run holds the lock, another must wait or stop."],
+    ],
+  },
+  "terraform-templates-aws-starting-points": {
+    title: "Turn a template into a reviewed change",
+    kind: "flow",
+    icons: [FolderOpen, Settings, Users],
+    nodes: [
+      ["Choose", "the-six", "Pick the folder for the resource you need. Each example can run independently."],
+      ["Configure", "one-folder", "Edit the variables for that folder and inspect the plan to see which resources Terraform would create."],
+      ["Share", "for-a-team", "Before handing the configuration to a team, pin versions, commit the dependency lock file and agree on shared state."],
+    ],
+  },
+};

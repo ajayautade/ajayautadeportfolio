@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { blogDiagrams } from "@/content/blogDiagrams";
 import { postBodies } from "@/content/posts";
 import { getPost, isIndexableTag, lastModified, posts, relatedPosts, tagSlug, tags, getTag } from "./posts";
 import { services } from "./services";
@@ -177,6 +178,20 @@ describe("post FAQs", () => {
         for (const figure of faq.a.match(/\$[\d,]+(?:\.\d+)?|\d+(?:\.\d+)?%/g) ?? []) {
           expect(body, `${post.slug}: ${figure} in "${faq.q}"`).toContain(figure);
         }
+      }
+    }
+  });
+});
+
+describe("interactive article diagrams", () => {
+  it("covers the published posts and links each node to a real section", () => {
+    expect(Object.keys(blogDiagrams).sort()).toEqual(posts.map(p => p.slug).sort());
+    for (const [slug, diagram] of Object.entries(blogDiagrams)) {
+      const ids = postBodies[slug].headings.map(h => h.id);
+      expect(new Set(diagram.nodes.map(([, id]) => id)).size, slug).toBe(3);
+      for (const [label, id, text] of diagram.nodes) {
+        expect(ids, slug).toContain(id);
+        expect(label.trim() && text.trim(), slug).toBeTruthy();
       }
     }
   });

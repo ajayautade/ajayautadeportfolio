@@ -11,6 +11,7 @@ import BookCallButton from "@/components/site/BookCallButton";
 import NewsletterSignup from "@/components/site/NewsletterSignup";
 import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
+import ArticleDiagram from "@/components/blog/ArticleDiagram";
 import PostRow from "@/components/blog/PostRow";
 import { TocDisclosure, TocRail } from "@/components/blog/TableOfContents";
 import { formatPostDate } from "@/components/blog/date";
@@ -152,6 +153,7 @@ export default async function BlogPostPage({ params }: Params) {
                   </section>
                 )}
                 <TocDisclosure headings={headings} />
+                <ArticleDiagram slug={post.slug} />
                 <Body />
                 {post.faqs && <FaqSection faqs={post.faqs} className="mt-16 max-w-[68ch]" />}
                 <aside aria-labelledby="service-cta-heading" className="mt-16 max-w-[68ch] border-t-2 border-text-primary pt-6">
