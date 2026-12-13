@@ -11,7 +11,7 @@ export const meta: PostMeta = {
   seoTitle: "Terraform “Error acquiring the state lock”: the fix",
   description:
     "Why Terraform says \"Error acquiring the state lock\", how to read the Lock Info, the error on S3, DynamoDB, azurerm and GCS, and when force-unlock is safe.",
-  date: "2026-12-10",
+  date: "2026-12-13",
   tags: ["Terraform", "AWS S3", "CI/CD"],
   readingMinutes: 8,
   service: "infrastructure-as-code",
