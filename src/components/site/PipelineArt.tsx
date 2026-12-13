@@ -36,15 +36,15 @@ export default function PipelineArt({ className = "" }: { className?: string }) 
           <circle key={x} cx={x} cy="60" r="5" fill="#000" stroke="#57545a" />
         ))}
         <circle cx="310" cy="60" r="17" fill="#ad80ff" opacity=".35" />
-        <circle cx="310" cy="60" r="8" fill="#fff" />
+        <circle className="push-point" cx="310" cy="60" r="8" fill="#fff" />
         <path d="M310 68 V112" />
 
         {/* CI checks */}
         <rect x="40" y="112" width="480" height="76" rx="4" />
         <path d="M200 112 V188 M360 112 V188" stroke="#57545a" />
-        <path d="M66 152 l8 8 l16 -18" stroke={OLIVE} strokeWidth="2" />
-        <path d="M226 152 l8 8 l16 -18" stroke={OLIVE} strokeWidth="2" />
-        <path d="M386 152 l8 8 l16 -18" stroke={OLIVE} strokeWidth="2" />
+        <path className="check-mark" pathLength="1" style={{ animationDelay: "0ms" }} d="M66 152 l8 8 l16 -18" stroke={OLIVE} strokeWidth="2" />
+        <path className="check-mark" pathLength="1" style={{ animationDelay: "140ms" }} d="M226 152 l8 8 l16 -18" stroke={OLIVE} strokeWidth="2" />
+        <path className="check-mark" pathLength="1" style={{ animationDelay: "280ms" }} d="M386 152 l8 8 l16 -18" stroke={OLIVE} strokeWidth="2" />
         <path d="M280 188 V224" />
 
         {/* image layers */}
@@ -60,13 +60,13 @@ export default function PipelineArt({ className = "" }: { className?: string }) 
         {/* metrics */}
         <rect x="400" y="352" width="120" height="144" rx="4" />
         <path d="M400 380 H520" stroke="#57545a" />
-        <path d="M414 470 l16 -22 l14 12 l18 -38 l14 20 l16 -30 l14 14" stroke={MAGENTA} strokeWidth="2" />
+        <path className="metrics-line" pathLength="1" d="M414 470 l16 -22 l14 12 l18 -38 l14 20 l16 -30 l14 14" stroke={MAGENTA} strokeWidth="2" />
       </g>
 
       {/* pods */}
       {pods.map(([col, row, colour]) => (
         <rect
-          key={`${col}-${row}`}
+          key={`${col}-${row}`} className="pod" style={{ animationDelay: `${(row * 4 + col) * 55}ms` }}
           x={60 + col * 78}
           y={394 + row * 32}
           width="62"
@@ -117,19 +117,19 @@ export function PipelineArtCompact({ className = "" }: { className?: string }) {
         {[40, 90, 140].map((x) => (
           <circle key={x} cx={x} cy="22" r="4" fill="#000" stroke="#57545a" />
         ))}
-        <circle cx="190" cy="22" r="6" fill="#fff" />
+        <circle className="push-point" cx="190" cy="22" r="6" fill="#fff" />
         <path d="M190 28 V46" />
         <rect x="0.75" y="46" width="298.5" height="44" rx="4" />
         <path d="M100 46 V90 M200 46 V90" stroke="#57545a" />
-        {[14, 114, 214].map((x) => (
-          <path key={x} d={`M${x} 68 l6 6 l12 -14`} stroke={OLIVE} strokeWidth="2" />
+        {[14, 114, 214].map((x, i) => (
+          <path className="check-mark" pathLength="1" style={{ animationDelay: `${i * 140}ms` }} key={x} d={`M${x} 68 l6 6 l12 -14`} stroke={OLIVE} strokeWidth="2" />
         ))}
         <path d="M150 90 V108" />
         <rect x="0.75" y="108" width="298.5" height="59" rx="4" />
       </g>
       {pods.map((colour, i) => (
         <rect
-          key={i}
+          key={i} className="pod" style={{ animationDelay: `${i * 55}ms` }}
           x={12 + (i % 5) * 57}
           y={118 + Math.floor(i / 5) * 22}
           width="48"

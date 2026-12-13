@@ -48,13 +48,13 @@ export default function ProjectsPage() {
                       <p className="type-eyebrow text-text-tertiary">{project.kind}</p>
                       <h2 className="mt-3 type-display-md text-text-primary text-balance">
                         <Link
-                          href={`/projects/${project.slug}`}
+                          prefetch={false} href={`/projects/${project.slug}`}
                           className="block py-2 underline decoration-transparent decoration-2 underline-offset-4 transition-colors hover:decoration-primary"
                         >
                           {project.title}
                         </Link>
                       </h2>
-                      <ProjectPreview slug={project.slug} />
+                      <ProjectPreview project={project} />
                     </div>
                     <div>
                       <p className="type-body-lg text-text-secondary text-pretty">{project.summary}</p>
@@ -66,7 +66,7 @@ export default function ProjectsPage() {
                         ))}
                       </ul>
                       <Link
-                        href={`/projects/${project.slug}`}
+                        prefetch={false} href={`/projects/${project.slug}`}
                         aria-label={`Read the case study: ${project.title}`}
                         className="mt-6 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
                       >

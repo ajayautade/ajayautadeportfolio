@@ -5,6 +5,7 @@ import ServiceIcon from "@/components/site/ServiceIcon";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import ProjectPreview from "@/components/projects/ProjectPreview";
+import PipelineTour from "@/components/site/PipelineTour";
 import PipelineArt, { PipelineArtCompact } from "@/components/site/PipelineArt";
 import ContactForm from "@/components/site/ContactForm";
 import BookCallButton from "@/components/site/BookCallButton";
@@ -71,7 +72,7 @@ export default function Home() {
       <SiteHeader />
       <main id="main">
         {/* ── Hero: the black stage ─────────────────────────────── */}
-        <section className="stage pt-24 pb-12 sm:pt-36 sm:pb-24 lg:min-h-[90dvh] lg:flex lg:items-center">
+        <section className="stage pt-24 pb-12 sm:pt-36 sm:pb-24 lg:min-h-[90svh] lg:flex lg:items-center">
           <div className="section-container w-full">
             {/* minmax(0,1fr): a long word in the headline must not widen the column past a 320px screen */}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center">
@@ -95,8 +96,10 @@ export default function Home() {
                 </p>
                 <Availability className="mt-3" />
               </div>
-              <PipelineArtCompact className="mx-auto w-full max-w-sm lg:hidden" />
-              <PipelineArt className="hidden w-full lg:block" />
+              <PipelineTour>
+                <PipelineArtCompact className="w-full lg:hidden" />
+                <PipelineArt className="hidden w-full lg:block" />
+              </PipelineTour>
             </div>
           </div>
         </section>
@@ -223,7 +226,7 @@ export default function Home() {
                       {String(i + 1).padStart(2, "0")} / {String(featured.length).padStart(2, "0")}
                     </p>
                     <h3 className="mt-3 type-display-md text-text-primary">
-                      <Link href={`/projects/${project.slug}`} className="block py-2 hover:text-primary transition-colors">
+                      <Link prefetch={false} href={`/projects/${project.slug}`} className="block py-2 hover:text-primary transition-colors">
                         {project.title}
                       </Link>
                     </h3>
@@ -234,14 +237,14 @@ export default function Home() {
                         </li>
                       ))}
                     </ul>
-                    <ProjectPreview slug={project.slug} />
+                    <ProjectPreview project={project} />
                   </div>
                   <div>
                     <p className="type-eyebrow text-text-tertiary">The problem</p>
                     <p className="mt-3 type-body-lg text-text-secondary text-pretty">{project.problem}</p>
                     <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
                       <Link
-                        href={`/projects/${project.slug}`}
+                        prefetch={false} href={`/projects/${project.slug}`}
                         className="tap inline-flex items-center gap-1.5 font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
                       >
                         Read the case study
