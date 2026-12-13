@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import ProjectPreview from "@/components/projects/ProjectPreview";
 import PipelineArt, { PipelineArtCompact } from "@/components/site/PipelineArt";
 import ContactForm from "@/components/site/ContactForm";
 import BookCallButton from "@/components/site/BookCallButton";
@@ -230,6 +231,7 @@ export default function Home() {
                         </li>
                       ))}
                     </ul>
+                    <ProjectPreview slug={project.slug} />
                   </div>
                   <div>
                     <p className="type-eyebrow text-text-tertiary">The problem</p>
