@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BookOpenCheck, FileText, GitPullRequest, MessagesSquare } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
@@ -10,6 +10,9 @@ import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl } from "@/lib/site";
 import { formatInr, priceForService } from "@/lib/pricing";
 import { faqs, process, services } from "@/lib/services";
+
+const processIcons = [MessagesSquare, FileText, GitPullRequest, BookOpenCheck];
+const processColors = ["violet", "magenta", "amber", "olive"];
 
 export const metadata: Metadata = {
   title: "Freelance DevOps Services: AWS, CI/CD, Kubernetes",
@@ -124,14 +127,33 @@ export default function ServicesPage() {
             <h2 id="process-heading" className="type-display-md text-text-primary">
               How working together goes
             </h2>
-            <ol className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {process.map((step, i) => (
-                <li key={step.title} className="border-t border-text-primary pt-5">
-                  <p className="font-mono text-sm text-text-tertiary">{String(i + 1).padStart(2, "0")}</p>
-                  <h3 className="mt-2 type-card-title text-text-primary">{step.title}</h3>
-                  <p className="mt-3 text-text-secondary">{step.text}</p>
-                </li>
-              ))}
+            <ol className="mt-12 grid gap-10 lg:grid-cols-4">
+              {process.map((step, i) => {
+                const Icon = processIcons[i];
+                return (
+                  <li key={step.title} className="relative pl-16 lg:pl-0">
+                    <div aria-hidden="true" className="absolute left-0 top-0 lg:relative lg:mb-5">
+                      <div
+                        className="grid size-12 place-items-center border bg-bg"
+                        style={{ color: `var(--art-${processColors[i]})` }}
+                      >
+                        <Icon size={25} strokeWidth={1.6} />
+                      </div>
+                    </div>
+                    {i < process.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-6 left-6 top-16 border-l border-text-secondary lg:bottom-auto lg:left-16 lg:top-6 lg:-right-6 lg:border-l-0 lg:border-t"
+                      >
+                        <span className="absolute -left-[4.5px] bottom-0 size-2 rotate-45 border-b border-r border-text-secondary lg:left-auto lg:right-0 lg:-top-[4.5px] lg:-rotate-45" />
+                      </span>
+                    )}
+                    <p className="font-mono text-sm text-text-tertiary">{String(i + 1).padStart(2, "0")}</p>
+                    <h3 className="mt-2 type-card-title text-text-primary">{step.title}</h3>
+                    <p className="mt-3 text-text-secondary">{step.text}</p>
+                  </li>
+                );
+              })}
             </ol>
             <p className="mt-10">
               <Link
