@@ -12,6 +12,7 @@ import NewsletterSignup from "@/components/site/NewsletterSignup";
 import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import ArticleDiagram from "@/components/blog/ArticleDiagram";
+import PostCover from "@/components/blog/PostCover";
 import PostRow from "@/components/blog/PostRow";
 import { TocDisclosure, TocRail } from "@/components/blog/TableOfContents";
 import { formatPostDate } from "@/components/blog/date";
@@ -96,6 +97,8 @@ export default async function BlogPostPage({ params }: Params) {
       <main id="main">
         <article>
           <PageHero
+            aside={<PostCover slug={post.slug} eager className="max-w-xl self-center justify-self-center" />}
+            compactTitle
             title={post.title}
             lead={post.description}
             crumbs={[

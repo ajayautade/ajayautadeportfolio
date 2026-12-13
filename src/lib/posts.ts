@@ -1,3 +1,5 @@
+import { tagSlug } from "./tag-slug";
+export { tagSlug };
 import type { Faq } from "@/lib/faq";
 import { meta as shrinkMlImage } from "@/content/posts/shrink-ml-docker-image-multi-stage-build";
 import { meta as oidcTerraform } from "@/content/posts/github-actions-aws-oidc-terraform";
@@ -96,13 +98,6 @@ export const getPost = (slug: string): PostMeta | undefined => posts.find((post)
 
 /** The date search engines should treat as "last changed". */
 export const lastModified = (post: PostMeta) => post.updated ?? post.date;
-
-/** "CI/CD" → "ci-cd", "AWS S3" → "aws-s3". Used in /blog/tag/[tag] URLs. */
-export const tagSlug = (tag: string) =>
-  tag
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 
 export interface TagInfo {
   name: string;
