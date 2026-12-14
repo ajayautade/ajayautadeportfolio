@@ -2,15 +2,52 @@
 // checked against aws.amazon.com/eks/pricing, /eks/eks-anywhere/pricing and /free on 2026-12-07. Review before publishing.
 import type { PostMeta } from "@/lib/posts";
 import { A, Callout, DataTable, H2, Prose, type Heading } from "@/components/blog/Prose";
+import { compareSavingsPlans, estimate, formatUsd, presets, PRICES_AS_OF, type CostInput } from "@/lib/aws-cost";
+
+// Three common cluster sizes in N. Virginia, priced from the same AWS Price List data as the calculator, so the
+// table follows each price refresh. The small one is the setup priced line by line below.
+const sizes: { name: string; setup: string; input: CostInput }[] = [
+  {
+    name: "Small",
+    setup: "2 × t3.medium, 1 NAT gateway, 1 load balancer in 2 zones",
+    input: presets.eks,
+  },
+  {
+    name: "Medium",
+    setup: "3 × m7g.large (Graviton), a NAT gateway in each of 3 zones, 1 load balancer",
+    input: { ...presets.eks, instanceType: "m7g.large", count: 3, volumeGB: 30, natGateways: 3, lbZones: 3 },
+  },
+  {
+    name: "Larger",
+    setup: "6 × m7i.xlarge, a NAT gateway in each of 3 zones, 1 load balancer",
+    input: { ...presets.eks, instanceType: "m7i.xlarge", count: 6, volumeGB: 50, natGateways: 3, lbZones: 3 },
+  },
+];
+const pricesAsOf = new Date(`${PRICES_AS_OF}T00:00:00Z`).toLocaleDateString("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const sizeRows = sizes.map((size) => {
+  const plans = compareSavingsPlans(size.input);
+  const compute1y = plans.find((p) => p.plan === "c1");
+  return {
+    ...size,
+    total: estimate(size.input).total,
+    withPlan: compute1y?.total,
+  };
+});
 
 export const meta: PostMeta = {
   slug: "eks-cluster-cost-per-month",
   title: "Amazon EKS pricing explained: what a small cluster costs per month",
-  seoTitle: "Amazon EKS pricing: what a small cluster costs",
+  seoTitle: "Amazon EKS Pricing 2026: Cluster, Auto Mode, Fargate",
   description:
-    "Amazon EKS pricing: control plane, Auto Mode, Fargate and Hybrid Nodes, then a small cluster priced line by line for N. Virginia and Mumbai, and how to cut it.",
+    "EKS pricing in 2026: $73.00 a month per cluster, plus Auto Mode, Fargate, Hybrid Nodes and EKS Anywhere, three cluster sizes priced, and how to cut the bill.",
   date: "2026-11-20",
-  updated: "2026-12-10",
+  updated: "2026-12-14",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],
   readingMinutes: 11,
   service: "cloud-optimization-reliability",
@@ -52,12 +89,14 @@ export const headings: Heading[] = [
   { id: "the-setup", title: "The setup being priced" },
   { id: "the-bill", title: "The bill, line by line" },
   { id: "what-stands-out", title: "What stands out" },
+  { id: "by-size", title: "What bigger clusters cost" },
   { id: "not-included", title: "What is not in the table" },
   { id: "extended-support", title: "The charge that catches people out" },
   { id: "fargate-and-auto-mode", title: "Fargate and Auto Mode" },
   { id: "eks-anywhere", title: "EKS Anywhere pricing" },
   { id: "why-expensive", title: "Why EKS feels expensive" },
   { id: "cutting-it", title: "Ways to cut it" },
+  { id: "eks-vs-ecs", title: "EKS or ECS: the cost difference" },
   { id: "do-you-need-eks", title: "Do you need EKS yet?" },
 ];
 
@@ -169,6 +208,31 @@ export default function Article() {
         That is the shape of a small cluster: a fixed platform cost of about $133 a month in N. Virginia before
         the first pod is scheduled. It is the same whether you run two nodes or twenty, which is why EKS looks
         expensive for a single small service and reasonable for a fleet.
+      </p>
+
+      <H2 id="by-size">What bigger clusters cost</H2>
+      <p>
+        The same fixed costs apply at every size; what changes is the nodes. These three setups are priced in N.
+        Virginia, on-demand, before traffic, from the AWS Price List as of {pricesAsOf}. The medium and larger
+        ones use a NAT gateway in each zone, as you would in production, so losing one zone does not cut the others
+        off from the internet.
+      </p>
+      <DataTable
+        caption="Monthly cost of three EKS cluster sizes in us-east-1, before data transfer"
+        head={["Size", "Setup", "On-demand / month", "With a 1-year Compute Savings Plan"]}
+        rows={sizeRows.map((row) => [
+          <strong key="n">{row.name}</strong>,
+          row.setup,
+          formatUsd(row.total),
+          row.withPlan === undefined ? "Not published" : formatUsd(row.withPlan),
+        ])}
+      />
+      <p>
+        A Savings Plan is a commitment to an hourly spend for one or three years, and it only discounts the
+        instances: the cluster fee, NAT gateways, load balancer, disks and IPv4 addresses stay at their usual
+        prices. The last column assumes the commitment exactly covers the nodes, all month, with no upfront
+        payment. To change the instance type, count or region, open the{" "}
+        <A href="/tools/aws-cost-estimator">EKS cost calculator</A>, which also compares 3-year plans.
       </p>
 
       <H2 id="not-included">What is not in the table</H2>
@@ -288,6 +352,15 @@ export default function Article() {
           nodes.
         </li>
       </ul>
+
+      <H2 id="eks-vs-ecs">EKS or ECS: the cost difference</H2>
+      <p>
+        Amazon ECS has no control plane fee: with the EC2 and Fargate launch types you pay only for the instances
+        or Fargate capacity your tasks run on, plus the same NAT gateways, load balancers and data transfer. For the small cluster above, that removes
+        $73.00 of the $197.16. What you give up is Kubernetes itself: its API, Helm charts and the tools built on
+        it. I compare the two in more depth, including operations and skills, in{" "}
+        <A href="/blog/ecs-or-eks-small-team">ECS or EKS for a small team</A>.
+      </p>
 
       <H2 id="do-you-need-eks">Do you need EKS yet?</H2>
       <p>
