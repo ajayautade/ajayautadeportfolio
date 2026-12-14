@@ -17,27 +17,45 @@ interface BlogSearchProps {
 
 /** Search box and article list for /blog. Without a query it shows every article, newest first. */
 export default function BlogSearch({ posts, headings, suggestions }: BlogSearchProps) {
-  const [query, setQuery] = useState("");
-  const [grid, setGrid] = useState(true);
-  const [sort, setSort] = useState("default");
+  const [{ query, grid, sort }, setOptions] = useState({ query: "", grid: true, sort: "default" });
   const input = useRef<HTMLInputElement>(null);
 
-  // Read ?q= after mount, so the server-rendered list (all articles) matches the first client render.
+  // Restore shared links and browser history without overwriting the URL during hydration.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("q");
-    if (q) {
-      const id = requestAnimationFrame(() => setQuery(q));
-      return () => cancelAnimationFrame(id);
+    function restore() {
+      const params = new URLSearchParams(window.location.search);
+      const order = params.get("sort");
+      setOptions({
+        query: params.get("q") ?? "",
+        grid: params.get("view") !== "list",
+        sort: order === "short" || order === "oldest" || order === "newest" ? order : "default",
+      });
     }
+    const frame = requestAnimationFrame(restore);
+    window.addEventListener("popstate", restore);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", restore);
+    };
   }, []);
 
-  // Keep the query in the URL, so a search can be shared or survive a reload, without adding history entries.
-  useEffect(() => {
+  function update(options: { query?: string; grid?: boolean; sort?: string }) {
+    const next = { query, grid, sort, ...options };
+    setOptions(next);
     const url = new URL(window.location.href);
-    if (query.trim()) url.searchParams.set("q", query.trim());
-    else url.searchParams.delete("q");
+    const params = url.searchParams;
+    if (next.query.trim()) params.set("q", next.query.trim());
+    else params.delete("q");
+    if (next.grid) params.delete("view");
+    else params.set("view", "list");
+    if (next.sort === "default") params.delete("sort");
+    else params.set("sort", next.sort);
     window.history.replaceState(null, "", url);
-  }, [query]);
+  }
+
+  function setQuery(query: string) {
+    update({ query });
+  }
 
   // "/" focuses the search box, as on many developer sites.
   useEffect(() => {
@@ -136,7 +154,7 @@ export default function BlogSearch({ posts, headings, suggestions }: BlogSearchP
             <select
               aria-label="Sort articles"
               value={sort === "newest" && matches === null ? "default" : sort}
-              onChange={event => setSort(event.target.value)}
+              onChange={event => update({ sort: event.target.value })}
               className="min-h-11 max-w-full cursor-pointer border border-border-strong bg-bg px-2 text-base text-text-primary"
             >
               <option value="default">{matches === null ? "Newest first" : "Best match"}</option>
@@ -151,7 +169,7 @@ export default function BlogSearch({ posts, headings, suggestions }: BlogSearchP
                   type="button"
                   aria-label={i === 0 ? "Grid view" : "List view"}
                   aria-pressed={grid === (i === 0)}
-                  onClick={() => setGrid(i === 0)}
+                  onClick={() => update({ grid: i === 0 })}
                   className="grid size-11 cursor-pointer place-items-center text-text-secondary hover:bg-surface aria-pressed:bg-text-primary aria-pressed:text-bg motion-safe:transition-colors"
                 >
                   <Icon aria-hidden="true" size={18} />
