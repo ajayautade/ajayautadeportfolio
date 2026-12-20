@@ -24,7 +24,8 @@ export type TrackEvent =
   | "whatsapp_click"
   | "code_copied"
   | "code_downloaded"
-  | "estimate_completed";
+  | "estimate_completed"
+  | "article_shared";
 
 export function trackEvent(name: TrackEvent, props?: Record<string, string | number | boolean>) {
   try {
