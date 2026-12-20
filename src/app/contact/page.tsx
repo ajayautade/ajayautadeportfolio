@@ -14,7 +14,7 @@ import WorkingHours from "@/components/site/WorkingHours";
 import { absoluteUrl, addressLines, site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Contact",
+  title: "Contact: Hire a Cloud & DevOps Engineer",
   description:
     "Contact Ajay Autade about AWS infrastructure, CI/CD pipelines, Docker and Kubernetes, Terraform, monitoring, or a DevOps engineering role.",
   alternates: { canonical: "/contact" },
