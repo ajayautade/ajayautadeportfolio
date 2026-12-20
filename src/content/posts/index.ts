@@ -29,9 +29,15 @@ import TfLockError, { headings as tfLockErrorHeadings } from "./terraform-error-
 import NatCost, { headings as natCostHeadings } from "./aws-nat-gateway-cost";
 import PassRole, { headings as passRoleHeadings } from "./iam-passrole-explained";
 import CrashLoop, { headings as crashLoopHeadings } from "./kubernetes-crashloopbackoff";
+import ImagePull, { headings as imagePullHeadings } from "./kubernetes-imagepullbackoff";
+import PinActions, { headings as pinActionsHeadings } from "./github-actions-pin-commit-sha";
+import Probes, { headings as probesHeadings } from "./kubernetes-liveness-readiness-startup-probes";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "kubernetes-imagepullbackoff": { Body: ImagePull, headings: imagePullHeadings },
+  "github-actions-pin-commit-sha": { Body: PinActions, headings: pinActionsHeadings },
+  "kubernetes-liveness-readiness-startup-probes": { Body: Probes, headings: probesHeadings },
   "terraform-error-acquiring-state-lock": { Body: TfLockError, headings: tfLockErrorHeadings },
   "aws-nat-gateway-cost": { Body: NatCost, headings: natCostHeadings },
   "iam-passrole-explained": { Body: PassRole, headings: passRoleHeadings },
