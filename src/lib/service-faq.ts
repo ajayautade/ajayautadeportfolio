@@ -1,6 +1,6 @@
 import type { Faq } from "./faq";
 import { legal } from "./legal";
-import { formatUsd, priceForService } from "./pricing";
+import { formatRupees, formatUsd, priceForService } from "./pricing";
 import type { Service } from "./services";
 import { site } from "./site";
 
@@ -18,7 +18,7 @@ export function serviceFaqs(service: Service): Faq[] {
     {
       q: `How much does ${service.title} work cost?`,
       a: price
-        ? `${price.from ? "It starts from" : "It costs"} ${formatUsd(price.amount)} (USD) for this scope. ${price.covers} I send a written scope with the final price before you pay anything, and it does not change after you accept it.`
+        ? `${price.from ? "It starts from" : "It costs"} ${formatUsd(price.amount)} (USD)${price.amountInr !== undefined ? `, or ${formatRupees(price.amountInr)} for clients in India,` : ""} for this scope. ${price.covers} I send a written scope with the final price before you pay anything, and it does not change after you accept it.`
         : "It is quoted after a free 30-minute intro call. I send a written scope with the final price before you pay anything, and it does not change after you accept it.",
     },
     {
