@@ -189,14 +189,14 @@ export default async function BlogPostPage({ params }: Params) {
 
         {(newer || older) && (
           <nav aria-label="Previous and next articles" className="border-t border-border">
-            <div className="section-container grid gap-px sm:grid-cols-2">
+            <div className="section-container grid grid-cols-1 gap-px sm:grid-cols-2">
               {older ? (
-                <Link href={`/blog/${older.slug}`} prefetch={false} className="group block py-8 sm:pr-8">
+                <Link href={`/blog/${older.slug}`} prefetch={false} className="group block min-w-0 py-8 sm:pr-8">
                   <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     Previous article
                   </span>
-                  <span className="mt-2 block type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
+                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
                     {older.title}
                   </span>
                 </Link>
@@ -207,13 +207,13 @@ export default async function BlogPostPage({ params }: Params) {
                 <Link
                   href={`/blog/${newer.slug}`}
                   prefetch={false}
-                  className="group block border-t border-border py-8 sm:border-t-0 sm:pl-8 sm:text-right"
+                  className="group block min-w-0 border-t border-border py-8 sm:border-t-0 sm:pl-8 sm:text-right"
                 >
                   <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
                     Next article
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <span className="mt-2 block type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
+                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
                     {newer.title}
                   </span>
                 </Link>
