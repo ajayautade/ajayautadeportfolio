@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildEstimate, MAX_NOTE, NEED_ITEM_IDS, NEED_OPTIONS, PRICE_CAVEAT } from "@/lib/estimate";
-import { formatUsd, priceItems, supportPlan } from "@/lib/pricing";
+import { formatUsd, priceItems, supportPlan, supportPriceLabel } from "@/lib/pricing";
 import { MAX_CONTACT_SUMMARY } from "@/lib/share";
 
 const price = (id: string) => priceItems.find((item) => item.id === id)!;
@@ -75,7 +75,7 @@ describe("summary", () => {
       services: "2-3",
     });
     expect(summary).toContain(`- ${price("aws-foundation").title} (from ${formatUsd(price("aws-foundation").amount)})`);
-    expect(summary).toContain(`- ${supportPlan.title} (quote)`);
+    expect(summary).toContain(`- ${supportPlan.title} (${supportPriceLabel().toLowerCase()})`);
     expect(summary).toContain("Where we are today: Running on AWS");
     expect(summary).toContain("Services or apps: 2 to 3");
     expect(summary).toContain(
