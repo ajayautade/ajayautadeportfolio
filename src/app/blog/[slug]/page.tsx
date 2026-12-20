@@ -22,6 +22,7 @@ import { postBodies } from "@/content/posts";
 import { adjacentPosts, getPost, lastModified, posts, relatedPosts, tagSlug } from "@/lib/posts";
 import { getProject } from "@/lib/projects";
 import { services } from "@/lib/services";
+import { formatUsd, priceForService } from "@/lib/pricing";
 import { absoluteUrl, site } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -68,6 +69,7 @@ export default async function BlogPostPage({ params }: Params) {
   const related = relatedPosts(post);
   const { newer, older } = adjacentPosts(post);
   const service = services.find((s) => s.id === post.service);
+  const servicePrice = service ? priceForService(service.id) : undefined;
   if (!service) throw new Error(`Post ${post.slug} names an unknown service: ${post.service}`);
   const project = post.project ? getProject(post.project) : undefined;
 
@@ -170,6 +172,13 @@ export default async function BlogPostPage({ params }: Params) {
                     {service.title}
                   </h2>
                   <p className="mt-3 text-text-secondary text-pretty">{post.cta}</p>
+                  {servicePrice && (
+                    <p className="mt-3 text-text-secondary text-pretty">
+                      {servicePrice.from ? "Projects like this start from" : "This costs"}{" "}
+                      <span className="font-mono text-text-primary">{formatUsd(servicePrice.amount)}</span>. The final price is in a
+                      written scope you agree to before paying anything.
+                    </p>
+                  )}
                   <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                     <Link href={`/services/${service.id}`} className="btn-primary">
                       How I work on this
