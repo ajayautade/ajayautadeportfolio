@@ -4,7 +4,7 @@ import {
   FileKey, Files, Fingerprint, FolderInput, FolderOpen, Gauge, GitBranch,
   Globe, History, KeyRound, Laptop, Layers, ListChecks, LockKeyhole,
   MessagesSquare, Network, Package, Receipt, RefreshCw, ScrollText, Search,
-  Server, Settings, ShieldCheck, Target, TestTube, TriangleAlert, Undo2,
+  Server, Settings, Download, HeartPulse, Pin, ShieldCheck, Target, TestTube, TriangleAlert, Undo2,
   User, Users, Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -20,6 +20,36 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "kubernetes-imagepullbackoff": {
+    title: "Follow the image from the registry to the node",
+    kind: "flow",
+    icons: [Package, KeyRound, Download],
+    nodes: [
+      ["Image name", "error-messages", "Start with the exact image string the pod asks for. A tag that was never pushed gives a not found error."],
+      ["Credentials", "common-causes", "A private registry needs a pull secret in the pod's namespace, or a node role that can read it."],
+      ["Node pull", "pull-policy", "The node pulls only when the image is not cached, so one node can fail where another succeeded."],
+    ],
+  },
+  "github-actions-pin-commit-sha": {
+    title: "From a moving tag to a reviewed update",
+    kind: "flow",
+    icons: [GitBranch, Pin, RefreshCw],
+    nodes: [
+      ["Tag", "tags-move", "A tag like v4 can be moved to new code, and your next run uses it without review."],
+      ["Commit SHA", "how-to-pin", "A full 40-character SHA always means the same code. Keep the version in a comment beside it."],
+      ["Dependabot", "dependabot", "Dependabot opens a pull request that moves the SHA and the comment to the new release."],
+    ],
+  },
+  "kubernetes-liveness-readiness-startup-probes": {
+    title: "What each probe does when it fails",
+    kind: "parts",
+    icons: [Clock, Network, HeartPulse],
+    nodes: [
+      ["Startup", "timings", "Holds the other probes back until the app has started, so a slow start is not treated as a crash."],
+      ["Readiness", "three-probes", "Takes the pod out of the Service while it cannot serve. The container keeps running."],
+      ["Liveness", "mistakes", "Restarts a stuck container. Keep it to the process itself, never its dependencies."],
+    ],
+  },
   "aws-3-tier-architecture-terraform": {
     title: "Follow a request through the three tiers",
     kind: "flow",

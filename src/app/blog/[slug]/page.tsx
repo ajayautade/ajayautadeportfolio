@@ -14,10 +14,12 @@ import JsonLd, { personRef } from "@/components/site/JsonLd";
 import ArticleDiagram from "@/components/blog/ArticleDiagram";
 import PostCover from "@/components/blog/PostCover";
 import PostRow from "@/components/blog/PostRow";
+import ReadingProgress from "@/components/blog/ReadingProgress";
+import ShareArticle from "@/components/blog/ShareArticle";
 import { TocDisclosure, TocRail } from "@/components/blog/TableOfContents";
 import { formatPostDate } from "@/components/blog/date";
 import { postBodies } from "@/content/posts";
-import { getPost, lastModified, posts, relatedPosts, tagSlug } from "@/lib/posts";
+import { adjacentPosts, getPost, lastModified, posts, relatedPosts, tagSlug } from "@/lib/posts";
 import { getProject } from "@/lib/projects";
 import { services } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
@@ -64,6 +66,7 @@ export default async function BlogPostPage({ params }: Params) {
   const path = `/blog/${post.slug}`;
 
   const related = relatedPosts(post);
+  const { newer, older } = adjacentPosts(post);
   const service = services.find((s) => s.id === post.service);
   if (!service) throw new Error(`Post ${post.slug} names an unknown service: ${post.service}`);
   const project = post.project ? getProject(post.project) : undefined;
@@ -94,8 +97,9 @@ export default async function BlogPostPage({ params }: Params) {
   return (
     <>
       <SiteHeader />
+      <ReadingProgress targetId="article" />
       <main id="main">
-        <article>
+        <article id="article">
           <PageHero
             aside={<PostCover slug={post.slug} eager className="max-w-xl self-center justify-self-center" />}
             compactTitle
@@ -159,6 +163,7 @@ export default async function BlogPostPage({ params }: Params) {
                 <ArticleDiagram slug={post.slug} />
                 <Body />
                 {post.faqs && <FaqSection faqs={post.faqs} className="mt-16 max-w-[68ch]" />}
+                <ShareArticle url={absoluteUrl(path)} title={post.title} slug={post.slug} className="mt-16 max-w-[68ch]" />
                 <aside aria-labelledby="service-cta-heading" className="mt-16 max-w-[68ch] border-t-2 border-text-primary pt-6">
                   <p className="type-eyebrow text-text-tertiary">I do this as a service</p>
                   <h2 id="service-cta-heading" className="mt-3 type-headline text-text-primary text-balance">
@@ -181,6 +186,41 @@ export default async function BlogPostPage({ params }: Params) {
             </div>
           </div>
         </article>
+
+        {(newer || older) && (
+          <nav aria-label="Previous and next articles" className="border-t border-border">
+            <div className="section-container grid grid-cols-1 gap-px sm:grid-cols-2">
+              {older ? (
+                <Link href={`/blog/${older.slug}`} prefetch={false} className="group block min-w-0 py-8 sm:pr-8">
+                  <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Previous article
+                  </span>
+                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
+                    {older.title}
+                  </span>
+                </Link>
+              ) : (
+                <span className="hidden sm:block" />
+              )}
+              {newer && (
+                <Link
+                  href={`/blog/${newer.slug}`}
+                  prefetch={false}
+                  className="group block min-w-0 border-t border-border py-8 sm:border-t-0 sm:pl-8 sm:text-right"
+                >
+                  <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
+                    Next article
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
+                    {newer.title}
+                  </span>
+                </Link>
+              )}
+            </div>
+          </nav>
+        )}
 
         <section aria-labelledby="related-heading" className="border-t border-border py-16 sm:py-20">
           <div className="section-container">

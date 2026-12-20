@@ -30,6 +30,9 @@ import { meta as tfLockError } from "@/content/posts/terraform-error-acquiring-s
 import { meta as natCost } from "@/content/posts/aws-nat-gateway-cost";
 import { meta as passRole } from "@/content/posts/iam-passrole-explained";
 import { meta as crashLoop } from "@/content/posts/kubernetes-crashloopbackoff";
+import { meta as imagePull } from "@/content/posts/kubernetes-imagepullbackoff";
+import { meta as pinActions } from "@/content/posts/github-actions-pin-commit-sha";
+import { meta as probes } from "@/content/posts/kubernetes-liveness-readiness-startup-probes";
 
 export interface PostMeta {
   slug: string;
@@ -63,6 +66,9 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  imagePull,
+  pinActions,
+  probes,
   tfLockError,
   natCost,
   passRole,
@@ -132,4 +138,14 @@ export function relatedPosts(post: PostMeta, limit = 3): PostMeta[] {
     .sort((a, b) => b.score - a.score || b.other.date.localeCompare(a.other.date))
     .slice(0, limit)
     .map(({ other }) => other);
+}
+
+/**
+ * The articles published just before and just after this one, for "previous / next" links.
+ * `posts` is newest first, so the newer article sits one place earlier in the list.
+ */
+export function adjacentPosts(post: PostMeta): { newer?: PostMeta; older?: PostMeta } {
+  const i = posts.findIndex((other) => other.slug === post.slug);
+  if (i === -1) return {};
+  return { newer: posts[i - 1], older: posts[i + 1] };
 }

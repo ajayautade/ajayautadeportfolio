@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { blogDiagrams } from "@/content/blogDiagrams";
 import { postBodies } from "@/content/posts";
-import { getPost, isIndexableTag, lastModified, posts, relatedPosts, tagSlug, tags, getTag } from "./posts";
+import { adjacentPosts, getPost, isIndexableTag, lastModified, posts, relatedPosts, tagSlug, tags, getTag } from "./posts";
 import { services } from "./services";
 import { projects } from "./projects";
 
@@ -160,6 +160,21 @@ describe("helpers", () => {
       (o.project === withProject.project ? 3 : 0) + (o.service === withProject.service ? 2 : 0) + o.tags.filter((t) => withProject.tags.includes(t)).length;
     const best = Math.max(...posts.filter((o) => o !== withProject).map(score));
     expect(score(first)).toBe(best);
+  });
+});
+
+describe("adjacentPosts", () => {
+  it("links each article to its neighbours by date, with none past either end", () => {
+    expect(adjacentPosts(posts[0]).newer).toBeUndefined();
+    expect(adjacentPosts(posts[posts.length - 1]).older).toBeUndefined();
+    for (let i = 1; i < posts.length; i++) {
+      expect(adjacentPosts(posts[i]).newer).toBe(posts[i - 1]);
+      expect(adjacentPosts(posts[i - 1]).older).toBe(posts[i]);
+    }
+  });
+
+  it("returns nothing for an article that is not published", () => {
+    expect(adjacentPosts({ ...posts[0], slug: "no-such-post" })).toEqual({});
   });
 });
 
