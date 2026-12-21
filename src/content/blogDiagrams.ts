@@ -5,7 +5,7 @@ import {
   Globe, History, KeyRound, Laptop, Layers, ListChecks, LockKeyhole,
   MessagesSquare, Network, Package, Receipt, RefreshCw, ScrollText, Search,
   Server, Settings, Download, HeartPulse, Pin, ShieldCheck, Target, TestTube, TriangleAlert, Undo2,
-  User, Users, Workflow,
+  User, Users, Workflow, Hourglass, Scale, Import, FileCode, HardDrive, Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,6 +20,36 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "kubernetes-pod-pending-failedscheduling": {
+    title: "Why the scheduler cannot place the pod",
+    kind: "branch",
+    icons: [Hourglass, Scale, Server],
+    nodes: [
+      ["Read the event", "read-the-event", "FailedScheduling lists every node and the rule that ruled it out."],
+      ["Requests", "common-causes", "The scheduler counts requested CPU and memory, not what the nodes actually use."],
+      ["No pod at all", "no-pod-at-all", "If the pod was never created, a quota or webhook refused it. The ReplicaSet says why."],
+    ],
+  },
+  "terraform-import-existing-aws-resources": {
+    title: "From a console resource to a clean plan",
+    kind: "flow",
+    icons: [Import, FileCode, ListChecks],
+    nodes: [
+      ["Import block", "import-blocks", "Name the address in your code and the ID AWS knows the resource by."],
+      ["Generated code", "clean-up", "Let Terraform draft the resource, then remove defaults and hard-coded IDs."],
+      ["No changes", "a-safe-order", "Apply only when the plan shows imports and nothing to add, change or destroy."],
+    ],
+  },
+  "aws-idle-resources-cost": {
+    title: "Where an idle account keeps spending",
+    kind: "parts",
+    icons: [HardDrive, Globe, Trash2],
+    nodes: [
+      ["Storage", "the-usual-suspects", "Unattached volumes, old snapshots and logs that never expire bill for what they hold."],
+      ["Find it", "find-them", "A few AWS CLI commands list them, region by region."],
+      ["Remove it", "delete-safely", "Check tags and code, snapshot when unsure, then delete."],
+    ],
+  },
   "kubernetes-imagepullbackoff": {
     title: "Follow the image from the registry to the node",
     kind: "flow",
