@@ -154,7 +154,14 @@ export default function PricingPage() {
                 <h3 className="type-headline text-text-primary">{supportPlan.title}</h3>
                 <p className="text-text-secondary text-pretty">{supportPlan.covers}</p>
                 <div className="lg:text-right">
-                  <p className="font-mono text-xl text-text-primary">Quote</p>
+                  <p className="font-mono text-xl text-text-primary">
+                    <span className="mr-2 font-sans text-sm text-text-tertiary">from</span>
+                    {formatInr(supportPlan.amount)}
+                    <span className="ml-1 font-sans text-sm text-text-tertiary">a month</span>
+                  </p>
+                  <span className="mt-1 block font-mono text-sm text-text-tertiary">
+                    {formatRupees(supportPlan.amountInr)} a month in India
+                  </span>
                   <TrackedLink
                     href={contactHref("Pricing or a quote", supportPlan.title)}
                     event="pricing_click"
@@ -270,7 +277,8 @@ export default function PricingPage() {
           "@type": "OfferCatalog",
           name: "Cloud and DevOps services by Ajay Autade",
           url: absoluteUrl("/pricing"),
-          itemListElement: priceItems.map((item) => ({
+          itemListElement: [
+            ...priceItems.map((item) => ({
             "@type": "Offer",
             name: item.title,
             description: item.covers,
@@ -284,6 +292,22 @@ export default function PricingPage() {
             },
             seller: personRef,
           })),
+            {
+              "@type": "Offer",
+              name: supportPlan.title,
+              description: supportPlan.covers,
+              url: absoluteUrl(`/pricing#${supportPlan.id}`),
+              priceCurrency: currency,
+              price: supportPlan.amount,
+              priceSpecification: {
+                "@type": "UnitPriceSpecification",
+                priceCurrency: currency,
+                minPrice: supportPlan.amount,
+                unitText: "MONTH",
+              },
+              seller: personRef,
+            },
+          ],
         }}
       />
     </>

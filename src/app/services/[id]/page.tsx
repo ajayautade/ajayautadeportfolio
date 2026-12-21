@@ -8,10 +8,12 @@ import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import PostRow from "@/components/blog/PostRow";
+import FaqSection from "@/components/site/FaqSection";
 import { posts } from "@/lib/posts";
 import { currency, formatInr, formatRupees, priceForService } from "@/lib/pricing";
 import { getProject } from "@/lib/projects";
 import { getService, process, services } from "@/lib/services";
+import { serviceFaqs } from "@/lib/service-faq";
 import { absoluteUrl } from "@/lib/site";
 import { getTool, toolPath } from "@/lib/tools";
 
@@ -207,6 +209,12 @@ export default async function ServicePage({ params }: Params) {
             </div>
           </section>
         )}
+
+        <section className="border-t border-border py-16 sm:py-24">
+          <div className="section-container">
+            <FaqSection faqs={serviceFaqs(service)} className="max-w-3xl" />
+          </div>
+        </section>
 
         <section aria-labelledby="process-heading" className="border-t border-border py-16 sm:py-24">
           <div className="section-container">

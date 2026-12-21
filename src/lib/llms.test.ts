@@ -4,7 +4,7 @@ import { services } from "./services";
 import { posts } from "./posts";
 import { projects } from "./projects";
 import { tools, toolPath } from "./tools";
-import { priceItems, priceLabel, supportPlan } from "./pricing";
+import { priceItems, priceLabel, supportPlan, supportPriceLabel } from "./pricing";
 
 const ORIGIN = "https://ajayautade.com";
 const LINK_RE = /^- \[([^\]]+)\]\(([^)\s]+)\)(?:: (.+))?$/;
@@ -92,7 +92,7 @@ describe("buildLlmsFullTxt", () => {
 
   it("includes every price item with its label and the support plan", () => {
     for (const item of priceItems) expect(fullLines, item.id).toContain(`- ${item.title}: ${priceLabel(item)}. ${item.covers}`);
-    expect(fullLines).toContain(`- ${supportPlan.title}: Quote. ${supportPlan.covers}`);
+    expect(fullLines).toContain(`- ${supportPlan.title}: ${supportPriceLabel()}. ${supportPlan.covers}`);
   });
 
   it("has a section for every service, post and project, and a line for every tool", () => {
