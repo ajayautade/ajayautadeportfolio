@@ -5,7 +5,7 @@
  * someone runs today and how many services they have change the explanatory text, not the
  * numbers. A sum of starting prices is a starting point, never a quote.
  */
-import { formatUsd, priceItems, priceLabel, supportPlan, type PriceItem } from "@/lib/pricing";
+import { formatUsd, priceItems, priceLabel, supportPlan, supportPriceLabel, type PriceItem } from "@/lib/pricing";
 import { MAX_CONTACT_SUMMARY, truncate } from "@/lib/share";
 
 /** Price items a visitor can pick, by id from pricing.ts, in the order they are asked. */
@@ -132,7 +132,7 @@ export function buildEstimate(answers: EstimateAnswers): Estimate {
 
 function buildSummary(answers: EstimateAnswers, items: PriceItem[], support: boolean, startingTotal: number): string {
   const needs = items.map((item) => `- ${item.title} (${priceLabel(item).toLowerCase()})`);
-  if (support) needs.push(`- ${supportPlan.title} (quote)`);
+  if (support) needs.push(`- ${supportPlan.title} (${supportPriceLabel().toLowerCase()})`);
   if (answers.needs.includes("not-sure") || needs.length === 0) needs.push("- Not sure yet");
 
   const context: string[] = [];

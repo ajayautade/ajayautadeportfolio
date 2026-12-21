@@ -12,7 +12,7 @@ import { pricingFaqs } from "./pricing-faq";
 import { projects } from "./projects";
 import { lastModified, posts } from "./posts";
 import { tools, toolPath } from "./tools";
-import { currency, priceForService, priceItems, priceLabel, supportPlan } from "./pricing";
+import { currency, priceForService, priceItems, priceLabel, supportPlan, supportPriceLabel } from "./pricing";
 
 /** The article's answer-first summary when it has one, otherwise its description. */
 const postLine = (post: (typeof posts)[number]) => post.summary ?? post.description;
@@ -101,7 +101,7 @@ export function buildLlmsFullTxt(): string {
 
   lines.push("## Prices", "", `All amounts in ${currency}. Source: ${absoluteUrl("/pricing")}`, "");
   priceItems.forEach((item) => lines.push(`- ${item.title}: ${priceLabel(item)}. ${item.covers}`));
-  lines.push(`- ${supportPlan.title}: Quote. ${supportPlan.covers}`);
+  lines.push(`- ${supportPlan.title}: ${supportPriceLabel()}. ${supportPlan.covers}`);
   lines.push("", "## Questions about paying", "");
   pricingFaqs.forEach((faq) => lines.push(`### ${faq.q}`, "", faq.a, ""));
 

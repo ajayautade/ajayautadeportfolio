@@ -35,7 +35,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "consultation",
     title: "Working session, 60 minutes",
-    amount: 29,
+    amount: 49,
+    amountInr: 1999,
     from: false,
     covers:
       "A paid video call where we work through one problem in detail: I look at your setup with you and say what I would do first. You get a short written summary by email afterwards.",
@@ -43,7 +44,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "infrastructure-review",
     title: "Infrastructure and cost review",
-    amount: 149,
+    amount: 299,
+    amountInr: 9999,
     from: true,
     covers:
       "Read-only review of one AWS account or environment, with a written list of findings ordered by impact and effort.",
@@ -52,7 +54,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "ci-cd-pipeline",
     title: "CI/CD pipeline",
-    amount: 199,
+    amount: 399,
+    amountInr: 14999,
     from: true,
     covers:
       "Build, test, scan and deploy pipeline for one repository and one environment, in GitHub Actions or Jenkins, with a documented release flow.",
@@ -61,7 +64,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "monitoring-stack",
     title: "Monitoring stack",
-    amount: 199,
+    amount: 399,
+    amountInr: 14999,
     from: true,
     covers:
       "Prometheus and Grafana for one application: metrics scraping, one dashboard per service, and alert rules stored as code.",
@@ -70,7 +74,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "containerise-and-deploy",
     title: "Containerise and deploy to Kubernetes",
-    amount: 249,
+    amount: 499,
+    amountInr: 19999,
     from: true,
     covers:
       "Dockerfile, local Compose setup and Kubernetes manifests or a Helm chart for one service, with health probes and resource requests.",
@@ -79,7 +84,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "terraform-codebase",
     title: "Terraform codebase",
-    amount: 249,
+    amount: 499,
+    amountInr: 19999,
     from: true,
     covers:
       "Terraform modules, remote state and a plan-and-apply workflow for one environment, including importing existing resources where practical.",
@@ -88,7 +94,8 @@ export const priceItems: PriceItem[] = [
   {
     id: "aws-foundation",
     title: "AWS foundation",
-    amount: 299,
+    amount: 599,
+    amountInr: 24999,
     from: true,
     covers:
       "VPC, subnets, security groups, compute and IAM roles for one environment, defined in Terraform in a repository you own, with a diagram and README.",
@@ -97,15 +104,18 @@ export const priceItems: PriceItem[] = [
 ];
 
 /**
- * Ongoing work, priced per client. Kept out of priceItems because it has no published
- * amount: it shows as "Quote", and it is not in the price structured data (an Offer needs a price).
- * Add an amount here and move it into priceItems if a fixed monthly price is ever published.
+ * Ongoing work, billed monthly. Kept out of priceItems because its price is per month, not per project:
+ * it has its own row on the Pricing page and a monthly Offer in the price structured data.
  */
 export const supportPlan = {
   id: "monthly-support",
   title: "Monthly support",
+  /** Starting monthly price in whole US dollars. */
+  amount: 299,
+  /** Starting monthly price in whole Indian rupees for clients in India, set by the owner. */
+  amountInr: 14999,
   covers:
-    "Ongoing help after a project, or for infrastructure you already run: upgrades and patching, pipeline and alert fixes, and small changes, within a number of hours agreed each month. Priced after a call and written into a scope like any other work.",
+    "Ongoing help after a project, or for infrastructure you already run: upgrades and patching, pipeline and alert fixes, and small changes, within a number of hours agreed each month. The monthly price depends on those hours and is written into a scope like any other work.",
 } as const;
 
 /** 14999 → "₹14,999", grouped the Indian way. */
@@ -120,5 +130,8 @@ export const formatPrice = formatUsd;
 export const formatInr = formatUsd;
 
 export const priceLabel = (item: PriceItem) => `${item.from ? "From " : ""}${formatPrice(item.amount)}`;
+
+/** "From $299 a month" */
+export const supportPriceLabel = () => `From ${formatUsd(supportPlan.amount)} a month`;
 
 export const priceForService = (serviceId: string) => priceItems.find((item) => item.serviceId === serviceId);

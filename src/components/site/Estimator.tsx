@@ -203,7 +203,11 @@ export default function Estimator() {
                       On the pricing page
                     </Link>
                   </div>
-                  <p className="font-mono text-xl text-text-primary sm:text-right">Quote</p>
+                  <p className="font-mono text-xl text-text-primary sm:text-right">
+                    <span className="mr-2 font-sans text-sm text-text-tertiary">from</span>
+                    {formatUsd(supportPlan.amount)}
+                    <span className="block font-sans text-sm text-text-tertiary">a month</span>
+                  </p>
                 </li>
               )}
             </ul>
