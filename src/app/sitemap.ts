@@ -4,10 +4,11 @@ import { projects } from "@/lib/projects";
 import { isIndexableTag, lastModified, posts, tags } from "@/lib/posts";
 import { services } from "@/lib/services";
 import { toolPath, tools } from "@/lib/tools";
+import { SHEET_PATH } from "@/lib/cidr-sheet";
 import { targetPath, UPTIME_TARGETS } from "@/lib/uptime-targets";
 
 // Bump when the static pages change in a way worth re-crawling.
-const SITE_UPDATED = "2026-12-20";
+const SITE_UPDATED = "2026-12-22";
 
 /** Newest "last changed" date among the articles: the blog index changes whenever one does. */
 const BLOG_UPDATED = posts.map(lastModified).sort().at(-1) ?? SITE_UPDATED;
@@ -48,6 +49,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: absoluteUrl(toolPath(tool.slug)),
       lastModified: SITE_UPDATED,
     })),
+    { url: absoluteUrl(SHEET_PATH), lastModified: SITE_UPDATED },
     // One page per common uptime target under the error budget calculator.
     ...UPTIME_TARGETS.map((value) => ({
       url: absoluteUrl(targetPath(value)),

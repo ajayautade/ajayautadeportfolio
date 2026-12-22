@@ -5,7 +5,7 @@ import {
   Globe, History, KeyRound, Laptop, Layers, ListChecks, LockKeyhole,
   MessagesSquare, Network, Package, Receipt, RefreshCw, ScrollText, Search,
   Server, Settings, Download, HeartPulse, Pin, ShieldCheck, Target, TestTube, TriangleAlert, Undo2,
-  User, Users, Workflow, Hourglass, Scale, Import, FileCode, HardDrive, Trash2,
+  User, UserCheck, Users, Workflow, Hourglass, Scale, Import, FileCode, HardDrive, Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,6 +20,66 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "kubernetes-forbidden-rbac-error": {
+    title: "From a Forbidden message to a rule that works",
+    kind: "flow",
+    icons: [Search, UserCheck, ShieldCheck],
+    nodes: [
+      ["Message", "read-the-message", "The error names the user, verb, resource, API group and namespace. Those are the five values the rule needs."],
+      ["can-i", "confirm", "Ask the API server the same question with --as. It should say no now, and yes after the fix."],
+      ["Role and binding", "fix", "Grant that one request in that one namespace, and bind it to the user from the message."],
+    ],
+  },
+  "kubernetes-cross-az-traffic-cost": {
+    title: "Where cross-zone traffic comes from",
+    kind: "branch",
+    icons: [ArrowRightLeft, Boxes, Network],
+    nodes: [
+      ["Services", "traffic-distribution", "A Service spreads traffic over every zone by default. trafficDistribution keeps it near the caller."],
+      ["Pod placement", "spread-the-pods", "Traffic can only stay in a zone that has enough pods of the service it calls."],
+      ["Edges", "load-balancers-and-nat", "Load balancers in instance mode and a shared NAT gateway add crossings of their own."],
+    ],
+  },
+  "eks-auto-mode-pricing": {
+    title: "What an Auto Mode node costs",
+    kind: "parts",
+    icons: [Server, Receipt, Scale],
+    nodes: [
+      ["EC2 price", "discounts", "The instance is billed by EC2 as usual. Savings Plans, Reserved Instances and Spot lower this part."],
+      ["Management fee", "fee-by-instance", "A fee per instance-hour that depends on the type. No discount applies to it."],
+      ["Break-even", "break-even", "The fee pays for itself with fewer nodes, or with less time spent looking after them."],
+    ],
+  },
+  "ingress-nginx-retirement-gateway-api-migration": {
+    title: "Move traffic without a gap",
+    kind: "flow",
+    icons: [Search, ArrowRightLeft, Globe],
+    nodes: [
+      ["Take stock", "do-you-run-it", "Find the controller, then list which annotations your Ingresses really use."],
+      ["Run both", "migration-order", "The new Gateway gets its own address, so you can test it while ingress-nginx still serves users."],
+      ["Move DNS", "move-dns", "Switch one host at a time. Going back is the same DNS change in reverse."],
+    ],
+  },
+  "aws-accessdenied-not-authorized-to-perform": {
+    title: "Which policy refused the call?",
+    kind: "branch",
+    icons: [ScrollText, KeyRound, ShieldCheck],
+    nodes: [
+      ["Message ending", "read-the-message", "The last part of the error names the type of policy that refused the request."],
+      ["No Allow", "no-policy-allows", "Nothing allowed the action. Add an Allow in the policy type the message names, on the ARN it shows."],
+      ["Explicit deny", "explicit-deny", "A Deny statement matched, and it beats every Allow. Find that statement before changing anything else."],
+    ],
+  },
+  "kubernetes-oomkilled-exit-code-137": {
+    title: "What ended the container?",
+    kind: "branch",
+    icons: [Search, Gauge, Server],
+    nodes: [
+      ["Last state", "confirm-it", "Read the reason next to exit code 137. OOMKilled means memory; Error usually means a probe or an expired grace period."],
+      ["Own limit", "sizing", "The container reached its memory limit. Look for a leak, then set the limit from measured peaks."],
+      ["Full node", "limit-or-node", "The node ran out of memory and the kernel picked a victim. Look for the pod using far more than it requested."],
+    ],
+  },
   "kubernetes-pod-pending-failedscheduling": {
     title: "Why the scheduler cannot place the pod",
     kind: "branch",

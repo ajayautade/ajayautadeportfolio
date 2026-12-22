@@ -78,6 +78,15 @@ export default function CidrPage() {
       faqs={faqs}
       notes={[
         {
+          title: "Every prefix on one page",
+          body: (
+            <>
+              The <Link href="/tools/cidr-subnet-calculator/cheat-sheet">CIDR cheat sheet</Link> lists the mask, size and
+              usable addresses of every block from <code>/8</code> to <code>/32</code>.
+            </>
+          ),
+        },
+        {
           title: "What the number after the slash means",
           body: (
             <>

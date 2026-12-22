@@ -47,7 +47,7 @@ export const meta: PostMeta = {
   description:
     "EKS pricing in 2026: $73.00 a month per cluster, plus Auto Mode, Fargate, Hybrid Nodes and EKS Anywhere, three cluster sizes priced, and how to cut the bill.",
   date: "2026-11-20",
-  updated: "2026-12-14",
+  updated: "2026-12-22",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],
   readingMinutes: 11,
   service: "cloud-optimization-reliability",
@@ -246,7 +246,8 @@ export default function Article() {
           <strong>Load balancer capacity units</strong>: $0.008 per LCU-hour on top of the hourly charge.
         </li>
         <li>
-          <strong>Data transfer</strong> out to the internet and between availability zones.
+          <strong>Data transfer</strong> out to the internet and between availability zones; the second is explained in{" "}
+          <A href="/blog/kubernetes-cross-az-traffic-cost">Kubernetes cross-AZ traffic costs</A>.
         </li>
         <li>
           <strong>Logs and metrics</strong> sent to CloudWatch, and container image storage in ECR.
@@ -262,7 +263,8 @@ export default function Article() {
       <Callout title="In monthly terms">
         <p>
           The control plane goes from $73.00 to $438.00 a month. Nothing about the cluster changes except the
-          date. Upgrading Kubernetes on schedule is the cheapest cost optimisation EKS has.
+          date. Upgrading Kubernetes on schedule is the cheapest cost optimisation EKS has.{" "}
+          <A href="/tools/eks-version-support-calculator">Check when your version&rsquo;s support ends</A>.
         </p>
       </Callout>
 
@@ -278,7 +280,9 @@ export default function Article() {
         the EC2 price, billed per second with a one-minute minimum like EC2 itself. The fee depends on the instance
         type; in every example on the pricing page it is 12% of the instance&rsquo;s on-demand price. For a{" "}
         <code>t3.medium</code> in N. Virginia the Price List shows $0.00499 an hour, about $3.64 a month per node.
-        You are paying AWS to do node upgrades and scaling you would otherwise do yourself.
+        You are paying AWS to do node upgrades and scaling you would otherwise do yourself.{" "}
+        <A href="/blog/eks-auto-mode-pricing">EKS Auto Mode pricing</A> has the fee per instance type and the
+        break-even against managing nodes yourself.
       </p>
       <p>
         Fargate is also billed per second with a one-minute minimum, from when the image starts downloading until

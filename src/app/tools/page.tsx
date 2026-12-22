@@ -6,6 +6,7 @@ import SiteFooter from "@/components/site/SiteFooter";
 import SectionArt from "@/components/site/SectionArt";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
+import ToolSearch from "@/components/tools/ToolSearch";
 import JsonLd from "@/components/site/JsonLd";
 import { absoluteUrl, site } from "@/lib/site";
 import { toolPath, tools, toolsByCategory } from "@/lib/tools";
@@ -40,6 +41,7 @@ export default function ToolsPage() {
             <h2 id="tools-heading" className="type-eyebrow text-text-tertiary">
               {tools.length} tools, by topic
             </h2>
+            <ToolSearch>
             <nav aria-label="Tool topics" className="mt-5">
               <ul className="flex flex-wrap gap-2">
                 {groups.map((group) => (
@@ -82,6 +84,7 @@ export default function ToolsPage() {
                 </ul>
               </section>
             ))}
+            </ToolSearch>
           </div>
         </section>
 

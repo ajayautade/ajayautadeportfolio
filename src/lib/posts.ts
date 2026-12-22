@@ -36,6 +36,12 @@ import { meta as probes } from "@/content/posts/kubernetes-liveness-readiness-st
 import { meta as podPending } from "@/content/posts/kubernetes-pod-pending-failedscheduling";
 import { meta as tfImport } from "@/content/posts/terraform-import-existing-aws-resources";
 import { meta as idleCost } from "@/content/posts/aws-idle-resources-cost";
+import { meta as oomKilled } from "@/content/posts/kubernetes-oomkilled-exit-code-137";
+import { meta as accessDenied } from "@/content/posts/aws-accessdenied-not-authorized-to-perform";
+import { meta as ingressRetired } from "@/content/posts/ingress-nginx-retirement-gateway-api-migration";
+import { meta as autoMode } from "@/content/posts/eks-auto-mode-pricing";
+import { meta as crossAz } from "@/content/posts/kubernetes-cross-az-traffic-cost";
+import { meta as rbacForbidden } from "@/content/posts/kubernetes-forbidden-rbac-error";
 
 export interface PostMeta {
   slug: string;
@@ -69,6 +75,12 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  rbacForbidden,
+  autoMode,
+  crossAz,
+  ingressRetired,
+  oomKilled,
+  accessDenied,
   podPending,
   tfImport,
   idleCost,

@@ -35,9 +35,21 @@ import Probes, { headings as probesHeadings } from "./kubernetes-liveness-readin
 import PodPending, { headings as podPendingHeadings } from "./kubernetes-pod-pending-failedscheduling";
 import TfImport, { headings as tfImportHeadings } from "./terraform-import-existing-aws-resources";
 import IdleCost, { headings as idleCostHeadings } from "./aws-idle-resources-cost";
+import OomKilled, { headings as oomKilledHeadings } from "./kubernetes-oomkilled-exit-code-137";
+import AccessDenied, { headings as accessDeniedHeadings } from "./aws-accessdenied-not-authorized-to-perform";
+import IngressRetired, { headings as ingressRetiredHeadings } from "./ingress-nginx-retirement-gateway-api-migration";
+import AutoMode, { headings as autoModeHeadings } from "./eks-auto-mode-pricing";
+import CrossAz, { headings as crossAzHeadings } from "./kubernetes-cross-az-traffic-cost";
+import RbacForbidden, { headings as rbacForbiddenHeadings } from "./kubernetes-forbidden-rbac-error";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "kubernetes-forbidden-rbac-error": { Body: RbacForbidden, headings: rbacForbiddenHeadings },
+  "eks-auto-mode-pricing": { Body: AutoMode, headings: autoModeHeadings },
+  "kubernetes-cross-az-traffic-cost": { Body: CrossAz, headings: crossAzHeadings },
+  "ingress-nginx-retirement-gateway-api-migration": { Body: IngressRetired, headings: ingressRetiredHeadings },
+  "kubernetes-oomkilled-exit-code-137": { Body: OomKilled, headings: oomKilledHeadings },
+  "aws-accessdenied-not-authorized-to-perform": { Body: AccessDenied, headings: accessDeniedHeadings },
   "kubernetes-pod-pending-failedscheduling": { Body: PodPending, headings: podPendingHeadings },
   "terraform-import-existing-aws-resources": { Body: TfImport, headings: tfImportHeadings },
   "aws-idle-resources-cost": { Body: IdleCost, headings: idleCostHeadings },

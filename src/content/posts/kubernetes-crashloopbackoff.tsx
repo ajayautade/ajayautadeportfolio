@@ -220,7 +220,7 @@ export default function Article() {
         <A href="https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/5593-configure-the-max-crashloopbackoff-delay">
           KEP-5593
         </A>
-        . As of Kubernetes 1.37, the latest release in December 2026, the two feature gates stand like this:
+        . As of Kubernetes 1.37 (checked on 10 December 2026), the two feature gates stand like this:
       </p>
       <DataTable
         caption="CrashLoopBackOff feature gates in Kubernetes 1.37"

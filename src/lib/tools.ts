@@ -1,3 +1,5 @@
+import type { SearchDoc } from "./post-search";
+
 /** The free tools. Each runs entirely in the browser. */
 export interface Tool {
   slug: string;
@@ -76,6 +78,13 @@ export const tools: Tool[] = [
     summary: "An EC2 pricing calculator and EKS cost calculator: price instances or a cluster per month, line by line, including NAT gateways, load balancers and public IPv4, across 12 regions and Graviton families, from AWS's published on-demand prices, with a Savings Plans comparison.",
   },
   {
+    slug: "eks-version-support-calculator",
+    category: "aws",
+    title: "EKS version support calculator",
+    short: "EKS versions",
+    summary: "Pick your Kubernetes version and number of clusters to see when EKS standard and extended support end, how many days are left, what extended support adds to the bill, and the order to upgrade the control plane and nodes.",
+  },
+  {
     slug: "github-actions-workflow-checker",
     category: "delivery",
     title: "GitHub Actions workflow checker",
@@ -111,6 +120,27 @@ export const tools: Tool[] = [
     summary: "Paste Kubernetes manifests to get a Helm chart: templates, Chart.yaml, values.yaml and dev and prod values files, with images, replicas, resources, env values, ports and hosts moved into values.",
   },
   {
+    slug: "ingress-to-gateway-api",
+    category: "kubernetes",
+    title: "Ingress to Gateway API converter",
+    short: "Ingress to Gateway",
+    summary: "Paste ingress-nginx Ingress objects to get a Gateway and HTTPRoutes: hosts, paths, TLS, redirects, rewrites, canaries and CORS, with a list of the annotations that have no direct equivalent and what to use instead.",
+  },
+  {
+    slug: "kubernetes-secret-decoder",
+    category: "kubernetes",
+    title: "Kubernetes Secret decoder and encoder",
+    short: "K8s Secrets",
+    summary: "Paste a Secret as YAML or JSON to decode its values and find trailing line breaks, double encoding and invalid base64, or build a Secret from keys, files or a .env file. Runs in your browser, with no share link.",
+  },
+  {
+    slug: "kubernetes-rbac-generator",
+    category: "kubernetes",
+    title: "Kubernetes RBAC generator and checker",
+    short: "K8s RBAC",
+    summary: "Build a Role and binding for a ServiceAccount, user or group from presets, single rules or a pasted Forbidden error, with kubectl auth can-i commands to test it. Or paste RBAC YAML to read what it allows and find risky or useless rules.",
+  },
+  {
     slug: "prometheus-alert-rule-builder",
     category: "reliability",
     title: "Prometheus alert rule builder and checker",
@@ -140,11 +170,37 @@ export const getTool = (slug: string) => tools.find((tool) => tool.slug === slug
 export const toolsByCategory = () =>
   toolCategories.map((category) => ({ ...category, tools: tools.filter((tool) => tool.category === category.id) })).filter((group) => group.tools.length > 0);
 
+/** The tools as documents for the search box on /tools (see searchPosts in post-search.ts). */
+export const toolSearchDocs = (): SearchDoc[] =>
+  tools.map((tool) => ({
+    slug: tool.slug,
+    title: tool.title,
+    description: tool.summary,
+    tags: [tool.short, toolCategories.find((c) => c.id === tool.category)?.title ?? ""],
+    headings: [],
+  }));
+
 /**
  * "Next step" links shown under each tool: where someone who just used it usually goes next.
  * Each text says what the other tool does for them, in one line.
  */
 export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
+  "kubernetes-rbac-generator": [
+    { slug: "kubernetes-manifest-checker", text: "Check the workload that uses this ServiceAccount for probes, limits and root containers." },
+    { slug: "kubernetes-secret-decoder", text: "Decode the Secrets this role can read, or build a new one." },
+  ],
+  "kubernetes-secret-decoder": [
+    { slug: "kubernetes-rbac-generator", text: "Limit who can read the Secret, by name if possible." },
+    { slug: "kubernetes-manifest-checker", text: "Find passwords written straight into env values instead of a Secret." },
+  ],
+  "eks-version-support-calculator": [
+    { slug: "kubernetes-manifest-checker", text: "Find API versions the next Kubernetes version no longer serves." },
+    { slug: "aws-cost-estimator", text: "Price the whole cluster: nodes, NAT gateways and load balancers." },
+  ],
+  "ingress-to-gateway-api": [
+    { slug: "kubernetes-manifest-checker", text: "Check the Deployments behind these routes for missing probes and limits." },
+    { slug: "kubernetes-yaml-to-helm-chart", text: "Package the manifests as a Helm chart with dev and prod values." },
+  ],
   "docker-compose-to-kubernetes": [
     { slug: "kubernetes-yaml-to-helm-chart", text: "Package these manifests as a Helm chart with dev and prod values." },
     { slug: "kubernetes-manifest-checker", text: "Check them for missing probes, limits and root containers." },
@@ -208,4 +264,31 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
     { slug: "uptime-error-budget-calculator", text: "Set an availability target and see how much downtime it allows." },
     { slug: "prometheus-alert-rule-builder", text: "Build the alert rules for the monitoring gaps it found." },
   ],
+};
+
+/**
+ * Articles that go with each tool, by post slug, shown under the tool as "Guides". Best match first.
+ * Checked against the published posts in tools.test.ts.
+ */
+export const toolGuides: Record<string, string[]> = {
+  "kubernetes-rbac-generator": ["kubernetes-forbidden-rbac-error"],
+  "kubernetes-secret-decoder": ["kubernetes-forbidden-rbac-error", "kubernetes-imagepullbackoff"],
+  "eks-version-support-calculator": ["eks-cluster-cost-per-month", "eks-auto-mode-pricing"],
+  "ingress-to-gateway-api": ["ingress-nginx-retirement-gateway-api-migration"],
+  "docker-compose-to-kubernetes": ["do-you-need-kubernetes-small-team", "socketio-chat-app-nginx-docker-kubernetes"],
+  "kubernetes-yaml-to-helm-chart": ["helm-chart-dev-prod-values", "gitops-argocd-github-actions-eks"],
+  "kubernetes-manifest-checker": ["kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff"],
+  "kubernetes-resource-calculator": ["kubernetes-oomkilled-exit-code-137", "kubernetes-pod-pending-failedscheduling", "eks-cluster-cost-per-month"],
+  "dockerfile-checker": ["shrink-ml-docker-image-multi-stage-build", "django-react-docker-compose-production"],
+  "prometheus-alert-rule-builder": ["kubernetes-prometheus-alert-rules", "prometheus-grafana-docker-compose-alerts"],
+  "uptime-error-budget-calculator": ["kubernetes-prometheus-alert-rules", "production-launch-checklist"],
+  "s3-bucket-policy-generator": ["terraform-remote-state-s3-locking", "mysql-backup-to-s3-bash-cron"],
+  "iam-policy-explainer": ["aws-accessdenied-not-authorized-to-perform", "iam-passrole-explained", "github-actions-oidc-not-authorized-assumerolewithwebidentity"],
+  "github-oidc-trust-policy": ["github-actions-aws-oidc-terraform", "github-actions-oidc-not-authorized-assumerolewithwebidentity"],
+  "github-actions-workflow-checker": ["github-actions-node-20-deprecated", "github-actions-pin-commit-sha"],
+  "cron-expression-explainer": ["mysql-backup-to-s3-bash-cron"],
+  "terraform-plan-explainer": ["terraform-plan-forces-replacement", "terraform-import-existing-aws-resources", "terraform-error-acquiring-state-lock"],
+  "aws-cost-estimator": ["eks-cluster-cost-per-month", "eks-auto-mode-pricing", "aws-nat-gateway-cost", "kubernetes-cross-az-traffic-cost"],
+  "cidr-subnet-calculator": ["aws-3-tier-architecture-terraform", "aws-nat-gateway-cost"],
+  "infrastructure-checkup": ["production-launch-checklist", "freelance-devops-engineer-cost"],
 };

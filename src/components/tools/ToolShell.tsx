@@ -8,7 +8,8 @@ import NewsletterSignup from "@/components/site/NewsletterSignup";
 import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl } from "@/lib/site";
-import { getTool, toolNextSteps, toolPath, tools } from "@/lib/tools";
+import { getPost } from "@/lib/posts";
+import { getTool, toolGuides, toolNextSteps, toolPath, tools } from "@/lib/tools";
 import type { Faq } from "@/lib/faq";
 
 interface ToolShellProps {
@@ -33,6 +34,7 @@ export default function ToolShell({ slug, lead, description, children, notes, no
     const next = getTool(step.slug);
     return next ? [{ ...step, title: next.title }] : [];
   });
+  const guides = (toolGuides[slug] ?? []).flatMap((post) => getPost(post) ?? []);
 
   return (
     <>
@@ -100,6 +102,28 @@ export default function ToolShell({ slug, lead, description, children, notes, no
             </dl>
           </div>
         </section>
+
+        {guides.length > 0 && (
+          <section aria-labelledby="guides-heading" className="pt-16 sm:pt-24">
+            <div className="section-container">
+              <h2 id="guides-heading" className="type-display-md text-text-primary text-balance">
+                Guides on this topic
+              </h2>
+              <ul className="mt-6 border-t border-text-primary">
+                {guides.map((guide) => (
+                  <li key={guide.slug} className="border-b border-border">
+                    <Link href={`/blog/${guide.slug}`} className="group grid gap-x-10 gap-y-1 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                      <span className="min-w-0 break-words type-card-title text-text-primary transition-colors group-hover:text-primary">
+                        {guide.title}
+                      </span>
+                      <span className="text-text-secondary">{guide.description}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
 
         {faqs.length > 0 && (
           <div className="section-container max-w-4xl pt-16 sm:pt-24">

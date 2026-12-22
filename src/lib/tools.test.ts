@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { getTool, toolCategories, toolNextSteps, tools, toolsByCategory } from "./tools";
+import { getPost } from "./posts";
+import { searchPosts } from "./post-search";
+import { getTool, toolCategories, toolGuides, toolNextSteps, tools, toolsByCategory, toolSearchDocs } from "./tools";
 import { services } from "./services";
 
 describe("tools", () => {
@@ -38,5 +40,32 @@ describe("tool next steps", () => {
         expect(target, slug).not.toBe(slug);
       }
     }
+  });
+});
+
+describe("tool guides", () => {
+  it("gives every tool at least one guide, each a published article listed once", () => {
+    for (const tool of tools) expect(toolGuides[tool.slug]?.length, tool.slug).toBeGreaterThan(0);
+    for (const [slug, guides] of Object.entries(toolGuides)) {
+      expect(getTool(slug), slug).toBeDefined();
+      expect(new Set(guides).size, slug).toBe(guides.length);
+      for (const guide of guides) expect(getPost(guide), `${slug} → ${guide}`).toBeDefined();
+    }
+  });
+});
+
+describe("tool search", () => {
+  const find = (query: string) => searchPosts(toolSearchDocs(), query);
+
+  it("shows everything without a query, and nothing for a miss", () => {
+    expect(find("  ")).toBeNull();
+    expect(find("zzzz")).toEqual([]);
+  });
+
+  it("finds tools by name, topic and summary words", () => {
+    expect(find("cron")?.[0]).toBe("cron-expression-explainer");
+    expect(find("subnet")?.[0]).toBe("cidr-subnet-calculator");
+    expect(find("helm")?.[0]).toBe("kubernetes-yaml-to-helm-chart");
+    expect(find("eks cost")).toContain("aws-cost-estimator");
   });
 });
