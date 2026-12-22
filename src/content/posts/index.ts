@@ -32,9 +32,15 @@ import CrashLoop, { headings as crashLoopHeadings } from "./kubernetes-crashloop
 import ImagePull, { headings as imagePullHeadings } from "./kubernetes-imagepullbackoff";
 import PinActions, { headings as pinActionsHeadings } from "./github-actions-pin-commit-sha";
 import Probes, { headings as probesHeadings } from "./kubernetes-liveness-readiness-startup-probes";
+import PodPending, { headings as podPendingHeadings } from "./kubernetes-pod-pending-failedscheduling";
+import TfImport, { headings as tfImportHeadings } from "./terraform-import-existing-aws-resources";
+import IdleCost, { headings as idleCostHeadings } from "./aws-idle-resources-cost";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "kubernetes-pod-pending-failedscheduling": { Body: PodPending, headings: podPendingHeadings },
+  "terraform-import-existing-aws-resources": { Body: TfImport, headings: tfImportHeadings },
+  "aws-idle-resources-cost": { Body: IdleCost, headings: idleCostHeadings },
   "kubernetes-imagepullbackoff": { Body: ImagePull, headings: imagePullHeadings },
   "github-actions-pin-commit-sha": { Body: PinActions, headings: pinActionsHeadings },
   "kubernetes-liveness-readiness-startup-probes": { Body: Probes, headings: probesHeadings },

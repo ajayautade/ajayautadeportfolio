@@ -33,6 +33,9 @@ import { meta as crashLoop } from "@/content/posts/kubernetes-crashloopbackoff";
 import { meta as imagePull } from "@/content/posts/kubernetes-imagepullbackoff";
 import { meta as pinActions } from "@/content/posts/github-actions-pin-commit-sha";
 import { meta as probes } from "@/content/posts/kubernetes-liveness-readiness-startup-probes";
+import { meta as podPending } from "@/content/posts/kubernetes-pod-pending-failedscheduling";
+import { meta as tfImport } from "@/content/posts/terraform-import-existing-aws-resources";
+import { meta as idleCost } from "@/content/posts/aws-idle-resources-cost";
 
 export interface PostMeta {
   slug: string;
@@ -66,6 +69,9 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  podPending,
+  tfImport,
+  idleCost,
   imagePull,
   pinActions,
   probes,
