@@ -10,13 +10,13 @@ export const meta: PostMeta = {
   description:
     "The CI pipeline, security headers, tests and privacy choices behind this site, with the files they live in, so you can check each one yourself.",
   date: "2026-11-30",
-  updated: "2026-12-10",
+  updated: "2026-12-23",
   tags: ["CI/CD", "GitHub Actions", "Security"],
   readingMinutes: 7,
   service: "ci-cd-automation",
   cta: "Does your own pipeline only build, with nothing checking what it ships? I can go through it and add the checks that fit your project.",
   summary:
-    "This site is a Next.js app whose pages are built ahead of time and served with a strict set of security headers. Every pull request and push to main runs lint, a type check, unit tests, a production build and a phone-layout check of every sitemap page. Tool inputs stay in your browser.",
+    "This site is a Next.js app whose pages are built ahead of time and served with a strict set of security headers. Every pull request and push to main runs lint, a type check, unit tests, a production build and a phone-layout check of every sitemap page. What you paste into the tools stays in your browser.",
 };
 
 export const headings: Heading[] = [
@@ -224,7 +224,9 @@ export default function Article() {
       <H2 id="privacy">Privacy choices</H2>
       <p>
         The tools do their work in your browser. People paste account IDs, IAM policies and Dockerfiles into them,
-        and the tool code makes no network request to get a result. When you share a tool result, <code>src/lib/share.ts</code> puts the inputs in the URL
+        and the tool code makes no network request to get a result. The one exception is the{" "}
+        <A href="/tools/github-repository-checkup">GitHub repository checkup</A>: your browser asks GitHub for the public
+        files it checks, and neither the repository&apos;s name nor its files pass through this site. When you share a tool result, <code>src/lib/share.ts</code> puts the inputs in the URL
         hash (the part after <code>#</code>), never in the query string. Browsers do not send the hash to the server,
         so it does not reach the host or the analytics either. When a shared link is opened,{" "}
         <code>src/components/tools/ResultActions.tsx</code> reads the hash once, fills in the tool, and removes the

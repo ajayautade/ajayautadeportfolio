@@ -32,7 +32,7 @@ export default function ToolsPage() {
           aside={<SectionArt section="tools" />}
           eyebrow="Free tools"
           title="Small tools for everyday infrastructure work."
-          lead="The calculations I kept doing by hand or in a scratch file. Each one runs in your browser, with no sign-up and nothing sent anywhere."
+          lead="The calculations I kept doing by hand or in a scratch file. Each one runs in your browser, with no sign-up, and what you paste is not stored or sent anywhere. Only the repository checkup goes online: it asks GitHub for the public files you point it at."
           crumbs={[{ name: "Tools", path: "/tools" }]}
         />
 

@@ -1,6 +1,6 @@
 import type { SearchDoc } from "./post-search";
 
-/** The free tools. Each runs entirely in the browser. */
+/** The free tools. Each runs entirely in the browser; only the repository checkup makes a request, to GitHub. */
 export interface Tool {
   slug: string;
   title: string;
@@ -21,6 +21,13 @@ export const toolCategories: { id: ToolCategoryId; title: string; blurb: string 
 ];
 
 export const tools: Tool[] = [
+  {
+    slug: "github-repository-checkup",
+    category: "delivery",
+    title: "GitHub repository checkup",
+    short: "Repository checkup",
+    summary: "Paste a link to a public GitHub repository to check its Dockerfiles, GitHub Actions workflows and Kubernetes manifests in one go. You get a score, the problems in each file with the line and the fix, a report link to share and a badge for your README.",
+  },
   {
     slug: "infrastructure-checkup",
     category: "reliability",
@@ -210,6 +217,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
     { slug: "kubernetes-resource-calculator", text: "Work out requests and limits, and how many pods fit on a node." },
   ],
   "kubernetes-manifest-checker": [
+    { slug: "github-repository-checkup", text: "Check every manifest in a public repository at once, with its Dockerfiles and workflows." },
     { slug: "kubernetes-yaml-to-helm-chart", text: "Turn the fixed manifests into a Helm chart." },
     { slug: "kubernetes-resource-calculator", text: "Pick requests and limits for the containers it flagged." },
   ],
@@ -217,7 +225,12 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
     { slug: "aws-cost-estimator", text: "Price the nodes you need on EC2 or EKS, per month." },
     { slug: "kubernetes-manifest-checker", text: "Check the rest of the manifest once the resources are set." },
   ],
+  "github-repository-checkup": [
+    { slug: "github-actions-workflow-checker", text: "Edit one workflow and see the findings change as you type." },
+    { slug: "infrastructure-checkup", text: "Cover what a repository does not show: backups, access, monitoring and cost." },
+  ],
   "dockerfile-checker": [
+    { slug: "github-repository-checkup", text: "Check every Dockerfile, workflow and manifest in a public repository at once." },
     { slug: "docker-compose-to-kubernetes", text: "Move the Compose setup that runs this image to Kubernetes." },
     { slug: "github-actions-workflow-checker", text: "Check the workflow that builds and pushes the image." },
   ],
@@ -242,6 +255,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
     { slug: "github-actions-workflow-checker", text: "Check the workflow that assumes the role." },
   ],
   "github-actions-workflow-checker": [
+    { slug: "github-repository-checkup", text: "Check every workflow in a public repository at once, with its Dockerfiles and manifests." },
     { slug: "github-oidc-trust-policy", text: "Replace long-lived AWS keys in the workflow with OIDC." },
     { slug: "cron-expression-explainer", text: "Check when a scheduled workflow will actually run." },
   ],
@@ -271,6 +285,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
  * Checked against the published posts in tools.test.ts.
  */
 export const toolGuides: Record<string, string[]> = {
+  "github-repository-checkup": ["github-actions-pin-commit-sha", "shrink-ml-docker-image-multi-stage-build", "kubernetes-liveness-readiness-startup-probes"],
   "kubernetes-rbac-generator": ["kubernetes-forbidden-rbac-error"],
   "kubernetes-secret-decoder": ["kubernetes-forbidden-rbac-error", "kubernetes-imagepullbackoff"],
   "eks-version-support-calculator": ["eks-cluster-cost-per-month", "eks-auto-mode-pricing"],
