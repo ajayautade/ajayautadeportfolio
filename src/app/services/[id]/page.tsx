@@ -6,6 +6,7 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
+import MobileCtaBar from "@/components/site/MobileCtaBar";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import PostRow from "@/components/blog/PostRow";
 import FaqSection from "@/components/site/FaqSection";
@@ -14,6 +15,7 @@ import { currency, formatInr, formatRupees, priceForService } from "@/lib/pricin
 import { getProject } from "@/lib/projects";
 import { getService, process, services } from "@/lib/services";
 import { serviceFaqs } from "@/lib/service-faq";
+import { hirePath, hireRoleForService } from "@/lib/hire";
 import { absoluteUrl } from "@/lib/site";
 import { getTool, toolPath } from "@/lib/tools";
 
@@ -62,6 +64,7 @@ export default async function ServicePage({ params }: Params) {
 
   const path = `/services/${service.id}`;
   const price = priceForService(service.id);
+  const role = hireRoleForService(service.id);
   const project = service.relatedProject ? getProject(service.relatedProject.slug) : undefined;
   const articles = posts.filter((post) => post.tags.some((tag) => service.postTags.includes(tag))).slice(0, 3);
   const others = services.filter((other) => other.id !== service.id);
@@ -80,7 +83,7 @@ export default async function ServicePage({ params }: Params) {
       <main id="main">
         <PageHero
           eyebrow="Service"
-          title={service.title}
+          title={service.heading}
           lead={service.intro}
           crumbs={[
             { name: "Services", path: "/services" },
@@ -231,6 +234,16 @@ export default async function ServicePage({ params }: Params) {
               ))}
             </ol>
 
+            {role && (
+              <p className="mt-12 text-text-secondary">
+                Need more than this one service? See what it is like to{" "}
+                <Link href={hirePath(role.id)} className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                  {role.heading.charAt(0).toLowerCase() + role.heading.slice(1)}
+                </Link>
+                .
+              </p>
+            )}
+
             <nav aria-labelledby="other-services-heading" className="mt-16">
               <h2 id="other-services-heading" className="type-eyebrow text-text-tertiary">
                 Other services
@@ -250,6 +263,7 @@ export default async function ServicePage({ params }: Params) {
 
         <CtaBand secondary={{ label: "See pricing", href: "/pricing" }} />
       </main>
+      <MobileCtaBar source={`service-${service.id}`} />
       <SiteFooter />
       <JsonLd
         data={{

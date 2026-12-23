@@ -5,6 +5,7 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
 import CtaBand from "@/components/site/CtaBand";
+import MobileCtaBar from "@/components/site/MobileCtaBar";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
 import Availability from "@/components/site/Availability";
@@ -270,6 +271,7 @@ export default function PricingPage() {
           secondary={{ label: "Try the infrastructure checkup", href: "/tools/infrastructure-checkup" }}
         />
       </main>
+      <MobileCtaBar source="pricing" />
       <SiteFooter />
       <JsonLd
         data={{

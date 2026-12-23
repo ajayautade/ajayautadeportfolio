@@ -12,5 +12,5 @@ export function generateStaticParams() {
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const service = getService(id);
-  return ogImage({ eyebrow: "Service", title: service?.title ?? "Services", detail: service?.summary });
+  return ogImage({ eyebrow: "Service", title: service?.heading ?? "Services", detail: service?.summary });
 }

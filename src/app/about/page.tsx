@@ -9,11 +9,12 @@ import CtaBand from "@/components/site/CtaBand";
 import JsonLd, { personLd } from "@/components/site/JsonLd";
 import { absoluteUrl, site } from "@/lib/site";
 import { skillCategories, certifications } from "@/lib/data";
+import { principles } from "@/lib/principles";
 
 export const metadata: Metadata = {
-  title: "About",
+  title: { absolute: "Ajay Autade: Cloud, DevOps & Platform Engineer in India" },
   description:
-    "About Ajay Autade: a Cloud & DevOps Engineer from Maharashtra, India, working with AWS, Kubernetes, Terraform and CI/CD. Background, skills and how I work.",
+    "Ajay Autade is a cloud, DevOps and platform engineer from Maharashtra, India, working with AWS, Kubernetes, Terraform and CI/CD. Skills, projects, how I work.",
   alternates: { canonical: "/about" },
   openGraph: { title: "About Ajay Autade", url: "/about", type: "profile" },
 };
@@ -72,7 +73,7 @@ export default function AboutPage() {
         <PageHero
           eyebrow="About"
           title="An engineer who likes the part nobody sees."
-          lead={`I'm ${site.name}, a ${site.role} based in ${site.locality}, India. I build and automate the infrastructure applications run on.`}
+          lead={`I'm ${site.name}, a ${site.role} based in ${site.locality}, India. I build and automate the infrastructure applications run on, from a single pipeline to a shared platform.`}
           crumbs={[{ name: "About", path: "/about" }]}
           aside={
             <div className="panel p-2 max-w-sm lg:ml-auto">
@@ -116,9 +117,15 @@ export default function AboutPage() {
                 repeated and thrown away.
               </p>
               <p>
-                I&rsquo;m open to Cloud and DevOps engineering roles, and I take on freelance
-                projects for startups and small teams that need this work done but do not have a
-                dedicated person for it yet.
+                I&rsquo;m open to{" "}
+                <Link href="/hire#role" className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                  cloud, DevOps and platform engineering roles
+                </Link>
+                , and I take on{" "}
+                <Link href="/hire" className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                  freelance projects
+                </Link>{" "}
+                for startups and small teams that need this work done but do not have a dedicated person for it yet.
               </p>
             </div>
           </div>
@@ -130,7 +137,11 @@ export default function AboutPage() {
               What I&rsquo;ve built
             </h2>
             <p className="mt-4 max-w-2xl text-text-secondary">
-              Four areas of practice, each with a public project behind it.
+              Four areas of practice, each with a public project behind it. You can also{" "}
+              <Link href="/deep-dives" className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                replay one of the pipelines
+              </Link>
+              .
             </p>
             <ol className="mt-12 grid gap-x-12 gap-y-10 md:grid-cols-2">
               {journey.map((step, i) => (
@@ -211,25 +222,19 @@ export default function AboutPage() {
 
         <section aria-labelledby="how-heading" className="stage py-16 sm:py-28">
           <div className="section-container">
-            <h2 id="how-heading" className="type-display-md text-text-primary">
+            <h2 id="how-heading" className="scroll-mt-24 type-display-md text-text-primary">
               How I work
             </h2>
             <blockquote className="mt-8 max-w-4xl type-display-md font-bold text-text-primary text-balance">
               Infrastructure as code, GitOps-driven deployments, monitoring from day one.
             </blockquote>
-            <div className="mt-10 grid gap-8 md:grid-cols-3 max-w-5xl">
-              <p className="text-text-secondary">
-                <strong className="block text-text-primary mb-2">Reproducible.</strong>
-                If it cannot be rebuilt from the repository, it is not finished.
-              </p>
-              <p className="text-text-secondary">
-                <strong className="block text-text-primary mb-2">Disposable.</strong>
-                Servers are replaced, not repaired. Nothing important lives only on one machine.
-              </p>
-              <p className="text-text-secondary">
-                <strong className="block text-text-primary mb-2">Observable.</strong>
-                A service without metrics is a service I cannot vouch for.
-              </p>
+            <div className="mt-12 grid gap-x-16 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
+              {principles.map((principle) => (
+                <div key={principle.title} className="border-t border-border pt-5">
+                  <h3 className="type-card-title text-text-primary">{principle.title}</h3>
+                  <p className="mt-3 text-text-secondary">{principle.text}</p>
+                </div>
+              ))}
             </div>
             <ul className="mt-12 flex flex-wrap gap-x-8 gap-y-3 text-lg font-medium">
               <li>

@@ -31,9 +31,12 @@ export const personLd = {
   knowsAbout: [
     "Amazon Web Services",
     "DevOps",
+    "Platform engineering",
+    "GitOps",
     "Kubernetes",
     "Docker",
     "Terraform",
+    "Helm",
     "CI/CD",
     "GitHub Actions",
     "Jenkins",

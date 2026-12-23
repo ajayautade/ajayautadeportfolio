@@ -89,7 +89,11 @@ export default function ProjectsPage() {
               >
                 GitHub
               </a>
-              .
+              . You can also{" "}
+              <Link href="/deep-dives" className="tap font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                replay the MLOps pipeline
+              </Link>{" "}
+              step by step.
             </p>
           </div>
         </section>

@@ -8,6 +8,7 @@
  */
 import { absoluteUrl, site } from "./site";
 import { services, process, faqs } from "./services";
+import { hireFaqs, hirePath, hireRoles } from "./hire";
 import { pricingFaqs } from "./pricing-faq";
 import { projects } from "./projects";
 import { lastModified, posts } from "./posts";
@@ -48,6 +49,11 @@ function contact(): string[] {
 export function buildLlmsTxt(): string {
   const lines = [
     ...header(),
+    "",
+    "## Hire",
+    "",
+    link("Hire me", "/hire", "for a fixed-scope project or for a role; both remote"),
+    ...hireRoles.map((role) => link(role.heading, hirePath(role.id), role.summary)),
     "",
     "## Services",
     "",
@@ -98,6 +104,13 @@ export function buildLlmsFullTxt(): string {
   process.forEach((step, i) => lines.push(`${i + 1}. ${step.title}: ${step.text}`));
   lines.push("", "## Questions clients ask", "");
   faqs.forEach((faq) => lines.push(`### ${faq.q}`, "", faq.a, ""));
+
+  lines.push("## Who to hire for what", "");
+  hireRoles.forEach((role) => {
+    lines.push(`### ${role.heading}`, "", `Source: ${absoluteUrl(hirePath(role.id))}`, "", role.lead, "");
+    role.faqs.forEach((faq) => lines.push(`**${faq.q}** ${faq.a}`, ""));
+  });
+  hireFaqs.forEach((faq) => lines.push(`**${faq.q}** ${faq.a}`, ""));
 
   lines.push("## Prices", "", `All amounts in ${currency}. Source: ${absoluteUrl("/pricing")}`, "");
   priceItems.forEach((item) => lines.push(`- ${item.title}: ${priceLabel(item)}. ${item.covers}`));

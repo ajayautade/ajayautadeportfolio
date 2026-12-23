@@ -88,6 +88,9 @@ export default function TerminalModal({ isOpen, onClose }: TerminalModalProps) {
               </Link>{" "}
               <Link href="/pricing" className="text-primary underline">
                 /pricing
+              </Link>{" "}
+              <Link href="/hire" className="text-primary underline">
+                /hire
               </Link>
             </p>
           </div>

@@ -3,13 +3,12 @@ import Link from "next/link";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
+import CtaBand from "@/components/site/CtaBand";
 import PipelineSimulator from "@/components/PipelineSimulator";
-import TechnicalQASection from "@/components/TechnicalQASection";
-import { technicalQuestions } from "@/lib/technicalQuestionsData";
 
-const title = "CI/CD Pipeline Simulator and DevOps Q&A";
+const title = "CI/CD Pipeline Simulator: Push to Deploy";
 const description =
-  "A scripted walkthrough of a GitOps pipeline, from lint to Argo CD deploy, plus written answers to common DevOps, Kubernetes and cloud interview questions.";
+  "Replay a GitOps pipeline step by step in your browser: lint and tests, image build, security scan, then an Argo CD deploy to EKS. Scripted, nothing to install.";
 
 export const metadata: Metadata = {
   title,
@@ -29,25 +28,26 @@ export default function DeepDivesPage() {
       <SiteHeader />
       <main id="main">
         <PageHero
-          crumbs={[{ name: "Deep dives", path: "/deep-dives" }]}
-          eyebrow="Deep dives"
-          title="A pipeline you can replay, and questions I've thought through"
-          lead="Two things on this page: a scripted simulation of the pipeline behind one of my projects, and how I'd answer the questions DevOps interviews tend to ask."
+          crumbs={[{ name: "Pipeline simulator", path: "/deep-dives" }]}
+          eyebrow="Pipeline simulator"
+          title="What happens after a git push"
+          lead="A scripted replay of the pipeline behind one of my projects, from the first check to the deploy on Kubernetes. It shows the order of the steps; nothing real is deployed."
         >
           <div className="flex flex-col sm:flex-row gap-3">
             <a href="#pipeline" className="btn-primary">
-              Pipeline simulator
+              Go to the simulator
             </a>
-            <a href="#screening" className="btn-outline">
-              Interview answers ({technicalQuestions.length})
-            </a>
-            <Link href="/tools/infrastructure-checkup" className="btn-ghost">
-              Infrastructure checkup
+            <Link href="/projects/mlops-sentiment-analyzer" className="btn-outline">
+              Read about the project
             </Link>
           </div>
         </PageHero>
         <PipelineSimulator />
-        <TechnicalQASection />
+        <CtaBand
+          title="Want a pipeline like this for your team?"
+          text="Tell me how you release today. I'll reply with what I would automate first."
+          secondary={{ label: "CI/CD pipeline setup", href: "/services/ci-cd-automation" }}
+        />
       </main>
       <SiteFooter />
     </>

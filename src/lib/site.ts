@@ -91,7 +91,7 @@ export const mainNav = [
   { label: "Projects", href: "/projects" },
   { label: "Blog", href: "/blog" },
   { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
+  { label: "Hire me", href: "/hire" },
 ] as const;
 
 export const footerNav = [
@@ -107,11 +107,14 @@ export const footerNav = [
     ],
   },
   {
-    title: "About",
+    title: "Hire me",
     links: [
+      { label: "Project or role", href: "/hire" },
+      { label: "DevOps engineer", href: "/hire/devops-engineer" },
+      { label: "Cloud engineer", href: "/hire/cloud-engineer" },
+      { label: "Platform engineer", href: "/hire/platform-engineer" },
+      { label: "DevOps engineer in India", href: "/hire/devops-engineer-india" },
       { label: "About me", href: "/about" },
-      { label: "Certifications", href: "/certifications" },
-      { label: "Deep dives", href: "/deep-dives" },
       { label: "Contact", href: "/contact" },
     ],
   },

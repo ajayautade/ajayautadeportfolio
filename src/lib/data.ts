@@ -96,60 +96,6 @@ export const skillCategories = [
   },
 ];
 
-export interface Experience {
-  company: string;
-  role: string;
-  duration: string;
-  description: string[];
-  technologies: string[];
-}
-
-export const experiences: Experience[] = [
-  {
-    company: "Invictus Web Solutions Pvt. Ltd.",
-    role: "DevOps Engineering Intern",
-    duration: "June 2025 – Dec 2025",
-    description: [
-      "Automated AWS infrastructure provisioning (EC2, S3, VPC, IAM) using Terraform, cutting manual setup time from hours to minutes",
-      "Containerized 4+ applications with Docker and deployed them on Kubernetes clusters, ensuring scalability and zero-downtime deployments",
-      "Designed and deployed end-to-end CI/CD pipelines using Jenkins and GitHub Actions, reducing release time by 60% across 4+ applications",
-    ],
-    technologies: [
-      "Docker",
-      "Kubernetes",
-      "Terraform",
-      "Jenkins",
-      "GitHub Actions",
-      "AWS EC2",
-      "AWS S3",
-      "VPC",
-      "IAM",
-      "Linux",
-      "Git",
-    ],
-  },
-  {
-    company: "Anlage Infotech Pvt. Ltd.",
-    role: "Software Developer Intern",
-    duration: "Nov 2023 – April 2024",
-    description: [
-      "Engineered scalable RESTful APIs to facilitate seamless, secure data exchange between distributed application components, improving overall system integration",
-      "Actively participated in cross-functional code reviews, architectural planning, and pair programming sessions to uphold strict coding standards",
-      "Designed and deployed end-to-end CI/CD pipelines using Jenkins and GitHub Actions, reducing release time by 60% across 4+ applications",
-    ],
-    technologies: [
-      "Python",
-      "Flask",
-      "Docker Compose",
-      "Jenkins",
-      "GitHub Actions",
-      "Git",
-      "Linux",
-      "PostgreSQL",
-    ],
-  },
-];
-
 export interface Certification {
   name: string;
   issuer: string;

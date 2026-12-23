@@ -32,7 +32,7 @@ describe("buildLlmsTxt", () => {
 
   it("has the expected sections", () => {
     const h2 = indexLines.filter((l) => l.startsWith("## "));
-    expect(h2).toEqual(["## Services", "## Articles", "## Projects", "## Free tools", "## Contact", "## Optional"]);
+    expect(h2).toEqual(["## Hire", "## Services", "## Articles", "## Projects", "## Free tools", "## Contact", "## Optional"]);
   });
 
   it("has one link line for every service, post, project and tool", () => {

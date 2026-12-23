@@ -15,6 +15,8 @@ export interface Service {
   approach: string[];
   tools: string[];
   deliverables: string[];
+  /** Main heading of the service's own page: what someone would search for. `title` stays short for menus. */
+  heading: string;
   /** Page title and meta description for the service's own page. */
   seoTitle: string;
   seoDescription: string;
@@ -29,6 +31,7 @@ export interface Service {
 export const services: Service[] = [
   {
     id: "aws-cloud-infrastructure",
+    heading: "Freelance AWS infrastructure setup",
     freeTools: ["aws-cost-estimator", "s3-bucket-policy-generator", "cidr-subnet-calculator"],
     seoTitle: "AWS Infrastructure Setup: VPC, EC2, EKS and IAM in Terraform",
     seoDescription:
@@ -65,10 +68,11 @@ export const services: Service[] = [
   },
   {
     id: "ci-cd-automation",
+    heading: "Freelance CI/CD pipeline setup",
     freeTools: ["github-actions-workflow-checker", "github-oidc-trust-policy"],
     seoTitle: "CI/CD Pipeline Setup with GitHub Actions and Jenkins",
     seoDescription:
-      "Freelance CI/CD pipeline setup: build, test, image scanning and automated deployment with GitHub Actions, Jenkins and Argo CD, using short-lived cloud credentials.",
+      "Freelance CI/CD pipeline setup: build, test, image scanning and automated deployment with GitHub Actions, Jenkins and Argo CD, without stored cloud keys.",
     postTags: ["CI/CD", "GitHub Actions", "Jenkins", "GitOps", "Argo CD"],
     title: "DevOps & CI/CD Automation",
     summary: "Pipelines that test, build and deploy on every push, so a release stops being an event.",
@@ -101,10 +105,11 @@ export const services: Service[] = [
   },
   {
     id: "docker-kubernetes",
+    heading: "Freelance Docker and Kubernetes consultant",
     freeTools: ["docker-compose-to-kubernetes", "kubernetes-yaml-to-helm-chart", "kubernetes-resource-calculator", "aws-cost-estimator"],
     seoTitle: "Docker and Kubernetes Consulting: Containerise and Deploy",
     seoDescription:
-      "Freelance Docker and Kubernetes work: multi-stage Dockerfiles, Compose for local development, Kubernetes manifests or Helm charts, health probes and autoscaling.",
+      "Freelance Docker and Kubernetes work: small Docker images, Compose for local development, manifests or Helm charts, health probes and autoscaling.",
     postTags: ["Docker", "Kubernetes", "MLOps", "kind"],
     title: "Docker & Kubernetes",
     summary: "Containerise an application and run it on Kubernetes with health checks and autoscaling.",
@@ -138,6 +143,7 @@ export const services: Service[] = [
   },
   {
     id: "infrastructure-as-code",
+    heading: "Freelance Terraform and Ansible consultant",
     freeTools: ["terraform-plan-explainer", "iam-policy-explainer", "s3-bucket-policy-generator"],
     seoTitle: "Terraform and Ansible Consulting: Infrastructure as Code",
     seoDescription:
@@ -174,6 +180,7 @@ export const services: Service[] = [
   },
   {
     id: "monitoring-observability",
+    heading: "Prometheus and Grafana monitoring setup",
     freeTools: ["prometheus-alert-rule-builder", "uptime-error-budget-calculator"],
     seoTitle: "Prometheus and Grafana Setup: Monitoring and Alerting",
     seoDescription:
@@ -210,6 +217,7 @@ export const services: Service[] = [
   },
   {
     id: "cloud-optimization-reliability",
+    heading: "AWS cost and reliability review",
     freeTools: ["aws-cost-estimator", "uptime-error-budget-calculator"],
     seoTitle: "AWS Cost and Reliability Review, with Backups",
     seoDescription:
@@ -284,7 +292,7 @@ export const faqs = [
   },
   {
     q: "Are you available for full-time roles?",
-    a: "Yes. I'm open to Cloud and DevOps engineering roles as well as freelance projects. The contact page works for both.",
+    a: "Yes. I'm open to cloud, DevOps and platform engineering roles as well as freelance projects. The contact page works for both.",
   },
 ] as const;
 

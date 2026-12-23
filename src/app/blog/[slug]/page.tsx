@@ -181,7 +181,7 @@ export default async function BlogPostPage({ params }: Params) {
                   )}
                   <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                     <Link href={`/services/${service.id}`} className="btn-primary">
-                      How I work on this
+                      {service.heading}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                     <BookCallButton source={`post-${post.slug}`} className="btn-outline" />

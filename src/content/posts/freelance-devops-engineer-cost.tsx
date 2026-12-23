@@ -48,7 +48,9 @@ export default function Article() {
       </p>
       <p>
         This article explains how I price and run that kind of work, so you can compare it with anyone else you are
-        talking to. Most of it applies whoever you hire.
+        talking to. Most of it applies whoever you hire. If you are still deciding between a freelancer, an employee
+        and an agency, that comparison is on the page about{" "}
+        <A href="/hire/devops-engineer">hiring a freelance DevOps engineer</A>.
       </p>
 
       <H2 id="two-ways-to-pay">Hourly or fixed scope</H2>

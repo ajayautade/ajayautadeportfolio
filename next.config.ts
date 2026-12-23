@@ -46,7 +46,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/screening",
-        destination: "/deep-dives",
+        destination: "/hire",
         permanent: true,
       },
       {
