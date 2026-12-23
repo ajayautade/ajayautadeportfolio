@@ -11,6 +11,7 @@ export const meta: PostMeta = {
   description:
     "Why GitHub Actions fails with \"Not authorized to perform sts:AssumeRoleWithWebIdentity\", GitHub's 2026 subject claim change, and a trust policy that works.",
   date: "2026-12-09",
+  updated: "2026-12-23",
   tags: ["GitHub Actions", "AWS", "IAM", "CI/CD", "Security"],
   readingMinutes: 9,
   service: "ci-cd-automation",
@@ -285,6 +286,14 @@ export default function Article() {
       <H2 id="other-errors">Errors that look similar</H2>
       <p>These fail at the same step but have different causes:</p>
       <ul>
+        <li>
+          <strong>
+            <em>The web identity token provided could not be validated</em>.
+          </strong>{" "}
+          AWS rejected the token before it looked at the trust policy. The issuer, the provider or the audience is wrong,
+          and each has{" "}
+          <A href="/blog/github-actions-web-identity-token-could-not-be-validated">its own check and fix</A>.
+        </li>
         <li>
           <strong>No token at all.</strong> If the job&apos;s <code>permissions</code> do not include{" "}
           <code>id-token: write</code>, the action cannot request a token and reports that credentials could not

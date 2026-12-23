@@ -42,6 +42,11 @@ import { meta as ingressRetired } from "@/content/posts/ingress-nginx-retirement
 import { meta as autoMode } from "@/content/posts/eks-auto-mode-pricing";
 import { meta as crossAz } from "@/content/posts/kubernetes-cross-az-traffic-cost";
 import { meta as rbacForbidden } from "@/content/posts/kubernetes-forbidden-rbac-error";
+import { meta as k8sPricing } from "@/content/posts/managed-kubernetes-pricing-eks-gke-aks";
+import { meta as fargatePricing } from "@/content/posts/ecs-fargate-pricing";
+import { meta as outsourceCost } from "@/content/posts/outsourcing-devops-cost";
+import { meta as whichEngineer } from "@/content/posts/devops-vs-cloud-vs-platform-engineer-vs-sre";
+import { meta as tokenInvalid } from "@/content/posts/github-actions-web-identity-token-could-not-be-validated";
 
 export interface PostMeta {
   slug: string;
@@ -75,6 +80,11 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  k8sPricing,
+  fargatePricing,
+  outsourceCost,
+  whichEngineer,
+  tokenInvalid,
   rbacForbidden,
   autoMode,
   crossAz,

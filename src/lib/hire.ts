@@ -108,7 +108,7 @@ export const hireRoles: HireRole[] = [
     ],
     services: ["ci-cd-automation", "docker-kubernetes", "monitoring-observability"],
     tools: ["github-actions-workflow-checker", "dockerfile-checker", "infrastructure-checkup"],
-    posts: ["freelance-devops-engineer-cost", "github-actions-vs-jenkins-small-team", "production-launch-checklist"],
+    posts: ["freelance-devops-engineer-cost", "outsourcing-devops-cost", "github-actions-vs-jenkins-small-team"],
     faqs: [
       {
         q: "How much does a freelance DevOps engineer cost?",
@@ -182,7 +182,7 @@ export const hireRoles: HireRole[] = [
     ],
     services: ["aws-cloud-infrastructure", "cloud-optimization-reliability", "infrastructure-as-code"],
     tools: ["aws-cost-estimator", "iam-policy-explainer", "cidr-subnet-calculator"],
-    posts: ["aws-idle-resources-cost", "aws-nat-gateway-cost", "terraform-import-existing-aws-resources"],
+    posts: ["aws-idle-resources-cost", "ecs-fargate-pricing", "terraform-import-existing-aws-resources"],
     faqs: [
       {
         q: "Is it safe to give a freelancer access to our AWS account?",
@@ -255,7 +255,7 @@ export const hireRoles: HireRole[] = [
     ],
     services: ["docker-kubernetes", "infrastructure-as-code", "ci-cd-automation"],
     tools: ["kubernetes-yaml-to-helm-chart", "kubernetes-rbac-generator", "ingress-to-gateway-api"],
-    posts: ["gitops-argocd-github-actions-eks", "helm-chart-dev-prod-values", "do-you-need-kubernetes-small-team"],
+    posts: ["devops-vs-cloud-vs-platform-engineer-vs-sre", "gitops-argocd-github-actions-eks", "do-you-need-kubernetes-small-team"],
     faqs: [
       {
         q: "What does a platform engineer do?",

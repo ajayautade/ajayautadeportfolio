@@ -21,6 +21,7 @@ export const meta: PostMeta = {
   description:
     "Amazon ECS and EKS both run containers on AWS. How they differ in operations, cost and the skills your team needs, and when I would pick each.",
   date: "2026-11-26",
+  updated: "2026-12-23",
   tags: ["AWS", "ECS", "EKS", "Kubernetes", "Comparison"],
   readingMinutes: 6,
   service: "aws-cloud-infrastructure",
@@ -100,7 +101,8 @@ export default function Article() {
       <p>
         The compute is billed the same way on both. EC2 instances cost the same whether ECS or EKS schedules work on
         them, and Fargate is billed for the CPU and memory each task or pod requests. Load balancers, NAT gateways,
-        public IP addresses and data transfer are the same too.
+        public IP addresses and data transfer are the same too. What that adds up to for one service is in{" "}
+        <A href="/blog/ecs-fargate-pricing">ECS and Fargate pricing</A>.
       </p>
       <p>
         The difference is the control plane. According to the{" "}

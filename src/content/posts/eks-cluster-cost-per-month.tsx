@@ -47,7 +47,7 @@ export const meta: PostMeta = {
   description:
     "EKS pricing in 2026: $73.00 a month per cluster, plus Auto Mode, Fargate, Hybrid Nodes and EKS Anywhere, three cluster sizes priced, and how to cut the bill.",
   date: "2026-11-20",
-  updated: "2026-12-22",
+  updated: "2026-12-23",
   tags: ["AWS", "Kubernetes", "EKS", "Cost"],
   readingMinutes: 11,
   service: "cloud-optimization-reliability",
@@ -363,7 +363,9 @@ export default function Article() {
         or Fargate capacity your tasks run on, plus the same NAT gateways, load balancers and data transfer. For the small cluster above, that removes
         $73.00 of the $197.16. What you give up is Kubernetes itself: its API, Helm charts and the tools built on
         it. I compare the two in more depth, including operations and skills, in{" "}
-        <A href="/blog/ecs-or-eks-small-team">ECS or EKS for a small team</A>.
+        <A href="/blog/ecs-or-eks-small-team">ECS or EKS for a small team</A>, and price a whole small service in{" "}
+        <A href="/blog/ecs-fargate-pricing">ECS and Fargate pricing</A>. For the same cluster on Google Cloud and Azure,
+        see <A href="/blog/managed-kubernetes-pricing-eks-gke-aks">managed Kubernetes pricing compared</A>.
       </p>
 
       <H2 id="do-you-need-eks">Do you need EKS yet?</H2>

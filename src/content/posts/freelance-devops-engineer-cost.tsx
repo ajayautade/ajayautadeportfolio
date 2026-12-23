@@ -20,6 +20,7 @@ export const meta: PostMeta = {
   description:
     "How a fixed-scope DevOps project works from first call to handover: the cost, what a scope contains, what you own at the end, and red flags when hiring.",
   date: "2026-11-27",
+  updated: "2026-12-23",
   tags: ["Hiring", "Cost", "AWS"],
   readingMinutes: 6,
   service: "cloud-optimization-reliability",
@@ -50,7 +51,8 @@ export default function Article() {
         This article explains how I price and run that kind of work, so you can compare it with anyone else you are
         talking to. Most of it applies whoever you hire. If you are still deciding between a freelancer, an employee
         and an agency, that comparison is on the page about{" "}
-        <A href="/hire/devops-engineer">hiring a freelance DevOps engineer</A>.
+        <A href="/hire/devops-engineer">hiring a freelance DevOps engineer</A>. For what to hand over and what to keep,
+        see <A href="/blog/outsourcing-devops-cost">outsourcing DevOps</A>.
       </p>
 
       <H2 id="two-ways-to-pay">Hourly or fixed scope</H2>

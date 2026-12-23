@@ -41,9 +41,19 @@ import IngressRetired, { headings as ingressRetiredHeadings } from "./ingress-ng
 import AutoMode, { headings as autoModeHeadings } from "./eks-auto-mode-pricing";
 import CrossAz, { headings as crossAzHeadings } from "./kubernetes-cross-az-traffic-cost";
 import RbacForbidden, { headings as rbacForbiddenHeadings } from "./kubernetes-forbidden-rbac-error";
+import K8sPricing, { headings as k8sPricingHeadings } from "./managed-kubernetes-pricing-eks-gke-aks";
+import FargatePricing, { headings as fargatePricingHeadings } from "./ecs-fargate-pricing";
+import OutsourceCost, { headings as outsourceCostHeadings } from "./outsourcing-devops-cost";
+import WhichEngineer, { headings as whichEngineerHeadings } from "./devops-vs-cloud-vs-platform-engineer-vs-sre";
+import TokenInvalid, { headings as tokenInvalidHeadings } from "./github-actions-web-identity-token-could-not-be-validated";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "managed-kubernetes-pricing-eks-gke-aks": { Body: K8sPricing, headings: k8sPricingHeadings },
+  "ecs-fargate-pricing": { Body: FargatePricing, headings: fargatePricingHeadings },
+  "outsourcing-devops-cost": { Body: OutsourceCost, headings: outsourceCostHeadings },
+  "devops-vs-cloud-vs-platform-engineer-vs-sre": { Body: WhichEngineer, headings: whichEngineerHeadings },
+  "github-actions-web-identity-token-could-not-be-validated": { Body: TokenInvalid, headings: tokenInvalidHeadings },
   "kubernetes-forbidden-rbac-error": { Body: RbacForbidden, headings: rbacForbiddenHeadings },
   "eks-auto-mode-pricing": { Body: AutoMode, headings: autoModeHeadings },
   "kubernetes-cross-az-traffic-cost": { Body: CrossAz, headings: crossAzHeadings },

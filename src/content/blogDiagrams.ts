@@ -20,6 +20,56 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "managed-kubernetes-pricing-eks-gke-aks": {
+    title: "What makes up the price of a cluster",
+    kind: "parts",
+    icons: [Receipt, Server, History],
+    nodes: [
+      ["Cluster fee", "cluster-fee", "A fixed amount per cluster for the control plane. Free tiers and credits only change this part."],
+      ["Nodes", "same-cluster", "The machines your pods run on. On a working cluster this is the larger number."],
+      ["Version age", "old-versions", "A cluster left on an old version can cost six times the normal fee, depending on the provider."],
+    ],
+  },
+  "ecs-fargate-pricing": {
+    title: "Where the money goes in a small Fargate service",
+    kind: "parts",
+    icons: [Container, Network, Clock],
+    nodes: [
+      ["Tasks", "task-prices", "Billed for the vCPU and memory you ask for, per second, whether or not the task is busy."],
+      ["Around them", "whole-service", "A load balancer, public addresses and perhaps a NAT gateway. Together they can cost as much as the tasks."],
+      ["Hours", "part-time", "A stopped task costs nothing, so jobs and test environments can be cheap. The load balancer keeps running."],
+    ],
+  },
+  "outsourcing-devops-cost": {
+    title: "What crosses the line, and what stays with you",
+    kind: "flow",
+    icons: [KeyRound, Workflow, Undo2],
+    nodes: [
+      ["Keep", "keep", "Accounts, root access, decisions about risk and the final yes to production stay in your company."],
+      ["Hand over", "hand-over", "Work with a clear end: a pipeline, a backup with a restore test, an overdue upgrade."],
+      ["Be able to leave", "leaving", "Code in your repositories, resources in your accounts, and access you can remove in one step."],
+    ],
+  },
+  "devops-vs-cloud-vs-platform-engineer-vs-sre": {
+    title: "Pick the engineer from the problem",
+    kind: "branch",
+    icons: [Search, GitBranch, Users],
+    nodes: [
+      ["Your problem", "start-from-the-problem", "Describe what goes wrong in one sentence before you choose a job title."],
+      ["One product", "devops-engineer", "Slow releases point to a DevOps engineer. An unclear or expensive account points to a cloud engineer."],
+      ["Many teams", "platform-engineer", "The same deployment problem in several teams points to a platform engineer. Missed uptime targets point to an SRE."],
+    ],
+  },
+  "github-actions-web-identity-token-could-not-be-validated": {
+    title: "What AWS checks before it reads your trust policy",
+    kind: "flow",
+    icons: [Fingerprint, Search, ShieldCheck],
+    nodes: [
+      ["Token", "compare-the-two-sides", "GitHub signs a token with an issuer, an audience and a subject. Print those three claims first."],
+      ["Provider", "issuer", "AWS looks for a provider with exactly that issuer in the role's account, and for the audience on its list."],
+      ["Trust policy", "what-it-means", "Only a valid token gets this far. A mismatch here gives the other error, Not authorized."],
+    ],
+  },
   "kubernetes-forbidden-rbac-error": {
     title: "From a Forbidden message to a rule that works",
     kind: "flow",
