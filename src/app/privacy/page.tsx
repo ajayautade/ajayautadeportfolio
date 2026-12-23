@@ -96,6 +96,12 @@ export default function PrivacyPage() {
           </li>
         )}
       </ul>
+      <p>
+        One free tool, the <A href="/tools/github-repository-checkup">GitHub repository checkup</A>, makes your browser
+        ask GitHub directly for the public repository you enter. GitHub sees that request and your IP address, as it
+        does when you open github.com, and handles them under its own privacy policy. The repository&rsquo;s name and
+        files do not pass through this site.
+      </p>
       <p>I share information with authorities only when the law requires it.</p>
 
       {site.newsletterUsername && (

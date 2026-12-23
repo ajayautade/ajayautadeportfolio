@@ -75,7 +75,7 @@ export function buildLlmsTxt(): string {
     "",
     "## Free tools",
     "",
-    "All run in the browser; nothing typed into them is stored or sent.",
+    "All run in the browser; nothing typed into them is stored or sent. The repository checkup is the one that goes online: the browser asks GitHub for the public repository's files.",
     "",
     ...tools.map((tool) => link(tool.title, toolPath(tool.slug), tool.summary)),
     "",
