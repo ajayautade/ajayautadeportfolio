@@ -69,7 +69,7 @@ export const services: Service[] = [
   {
     id: "ci-cd-automation",
     heading: "Freelance CI/CD pipeline setup",
-    freeTools: ["github-actions-workflow-checker", "github-oidc-trust-policy"],
+    freeTools: ["github-actions-workflow-checker", "github-oidc-trust-policy", "github-actions-cost-calculator"],
     seoTitle: "CI/CD Pipeline Setup with GitHub Actions and Jenkins",
     seoDescription:
       "Freelance CI/CD pipeline setup: build, test, image scanning and automated deployment with GitHub Actions, Jenkins and Argo CD, without stored cloud keys.",
@@ -181,7 +181,7 @@ export const services: Service[] = [
   {
     id: "monitoring-observability",
     heading: "Prometheus and Grafana monitoring setup",
-    freeTools: ["prometheus-alert-rule-builder", "uptime-error-budget-calculator"],
+    freeTools: ["prometheus-alert-rule-builder", "uptime-error-budget-calculator", "ssl-certificate-decoder"],
     seoTitle: "Prometheus and Grafana Setup: Monitoring and Alerting",
     seoDescription:
       "Freelance monitoring setup with Prometheus, Grafana and Alertmanager: application metrics, one dashboard per service, and alert rules stored as code.",

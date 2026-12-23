@@ -46,9 +46,19 @@ import FargatePricing, { headings as fargatePricingHeadings } from "./ecs-fargat
 import OutsourceCost, { headings as outsourceCostHeadings } from "./outsourcing-devops-cost";
 import WhichEngineer, { headings as whichEngineerHeadings } from "./devops-vs-cloud-vs-platform-engineer-vs-sre";
 import TokenInvalid, { headings as tokenInvalidHeadings } from "./github-actions-web-identity-token-could-not-be-validated";
+import ActionsLockfile, { headings as actionsLockfileHeadings } from "./github-actions-lockfile";
+import PrTargetBlocked, { headings as prTargetBlockedHeadings } from "./github-actions-pull-request-target-blocked";
+import McpSecurity, { headings as mcpSecurityHeadings } from "./mcp-server-security-config";
+import Tls47Days, { headings as tls47DaysHeadings } from "./tls-certificate-lifetime-47-days";
+import K8s138, { headings as k8s138Headings } from "./kubernetes-1-38-upgrade";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "github-actions-lockfile": { Body: ActionsLockfile, headings: actionsLockfileHeadings },
+  "github-actions-pull-request-target-blocked": { Body: PrTargetBlocked, headings: prTargetBlockedHeadings },
+  "mcp-server-security-config": { Body: McpSecurity, headings: mcpSecurityHeadings },
+  "tls-certificate-lifetime-47-days": { Body: Tls47Days, headings: tls47DaysHeadings },
+  "kubernetes-1-38-upgrade": { Body: K8s138, headings: k8s138Headings },
   "managed-kubernetes-pricing-eks-gke-aks": { Body: K8sPricing, headings: k8sPricingHeadings },
   "ecs-fargate-pricing": { Body: FargatePricing, headings: fargatePricingHeadings },
   "outsourcing-devops-cost": { Body: OutsourceCost, headings: outsourceCostHeadings },
