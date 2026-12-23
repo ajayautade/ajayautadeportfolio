@@ -23,10 +23,12 @@ interface ToolShellProps {
   notesHeading: string;
   /** Questions people search for, shown after the notes with FAQPage structured data. */
   faqs?: Faq[];
+  /** What happens to the input. Only for a tool that needs the network; the rest share the default line. */
+  privacy?: string;
 }
 
 /** Shared page frame for the calculators: hero, tool, reference notes, other tools, structured data. */
-export default function ToolShell({ slug, lead, description, children, notes, notesHeading, faqs = [] }: ToolShellProps) {
+export default function ToolShell({ slug, lead, description, children, notes, notesHeading, faqs = [], privacy }: ToolShellProps) {
   const tool = getTool(slug);
   if (!tool) throw new Error(`Unknown tool: ${slug}`);
   const path = toolPath(slug);
@@ -50,7 +52,7 @@ export default function ToolShell({ slug, lead, description, children, notes, no
           ]}
         >
           <p className="max-w-xl text-sm text-text-tertiary">
-            Runs entirely in your browser. Nothing you type is stored or sent anywhere.
+            {privacy ?? "Runs entirely in your browser. Nothing you type is stored or sent anywhere."}
           </p>
         </PageHero>
 

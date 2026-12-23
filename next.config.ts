@@ -11,7 +11,8 @@ const isDev = process.env.NODE_ENV === "development";
  *   on each request instead of being served from the CDN.
  * - Everything else is limited to what the site actually loads: its own files, self-hosted fonts
  *   (next/font), Web3Forms for the two forms, Vercel Analytics, Umami Cloud analytics (only loaded
- *   when site.umamiWebsiteId is set) and Buttondown for the newsletter form.
+ *   when site.umamiWebsiteId is set), Buttondown for the newsletter form, and GitHub's API and raw
+ *   files for the repository checkup (src/lib/github-repo.ts).
  * If you add a third-party script, image host or API, add it to the matching directive here.
  */
 const contentSecurityPolicy = [
@@ -22,7 +23,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data:",
   "object-src 'none'",
   "frame-src 'none'",
-  `connect-src 'self' https://api.web3forms.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://cloud.umami.is https://api-gateway.umami.dev${isDev ? " ws:" : ""}`,
+  `connect-src 'self' https://api.web3forms.com https://vitals.vercel-insights.com https://va.vercel-scripts.com https://cloud.umami.is https://api-gateway.umami.dev https://api.github.com https://raw.githubusercontent.com${isDev ? " ws:" : ""}`,
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self' https://api.web3forms.com https://buttondown.com",
