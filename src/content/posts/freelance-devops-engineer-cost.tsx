@@ -88,7 +88,8 @@ export default function Article() {
         {session ? ` (${priceLabel(session)})` : ""} is for one specific problem, when you want a second opinion
         rather than a project. A project is paid {advance}% in advance, once you have accepted the scope, and{" "}
         {atHandover}% at handover. The <A href="/refund-policy">refund policy</A> and <A href="/terms">terms</A>{" "}
-        cover what happens if you cancel.
+        cover what happens if you cancel. Clients in India pay in rupees; those prices are on the page for a{" "}
+        <A href="/hire/devops-engineer-india">freelance DevOps engineer in India</A>.
       </p>
       <Callout title="What the price does not include">
         <p>

@@ -235,7 +235,8 @@ export default function Article() {
       <CodeBlock lang="hcl" code={moduleUse} />
       <p>
         The <code>?ref=v1.2.0</code> matters. Each project moves to a new version of the module when it is
-        ready, instead of picking up every change the day it lands.
+        ready, instead of picking up every change the day it lands. A small set of modules like this is often the first
+        part of an <A href="/hire/platform-engineer">internal platform</A>.
       </p>
       <p>
         The templates and their README are on the <A href="/projects/terraform-templates">project page</A>. For

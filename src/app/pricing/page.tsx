@@ -15,6 +15,7 @@ import { legal } from "@/lib/legal";
 import { pricingFaqs } from "@/lib/pricing-faq";
 import { paymentOptions } from "@/lib/payments";
 import { currency, formatInr, formatRupees, hasRupeePrices, priceItems, supportPlan } from "@/lib/pricing";
+import { hirePath } from "@/lib/hire";
 import { process } from "@/lib/services";
 import { absoluteUrl, site } from "@/lib/site";
 
@@ -84,6 +85,18 @@ export default function PricingPage() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
+            {hasRupeePrices() && (
+              <p className="mt-6 max-w-2xl text-text-secondary">
+                Rupee prices are for clients in India. How the first call, the scope and UPI payment work is on the page for a{" "}
+                <Link
+                  href={hirePath("devops-engineer-india")}
+                  className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4"
+                >
+                  freelance DevOps engineer in India
+                </Link>
+                .
+              </p>
+            )}
             <ul className="mt-8 border-t border-text-primary">
               {priceItems.map((item) => (
                 <li

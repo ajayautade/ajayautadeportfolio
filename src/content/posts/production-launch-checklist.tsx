@@ -194,7 +194,9 @@ export default function Article() {
         The budget alert and tagging from the cost section are not in the checkup. They take minutes, so I would
         set them up before launch as well. To get your own answers as a prioritised list, run the{" "}
         <A href="/tools/infrastructure-checkup">checkup</A>. If you would rather someone went through the account
-        with you, that is what my <A href="/services/cloud-optimization-reliability">review service</A> is for.
+        with you, that is what my <A href="/services/cloud-optimization-reliability">review service</A> is for. When the
+        gaps are in releases and rollback, a <A href="/hire/devops-engineer">DevOps engineer for one fixed project</A> is
+        usually the shortest way to close them.
       </p>
     </Prose>
   );

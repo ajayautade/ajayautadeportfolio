@@ -297,6 +297,10 @@ export default function Post() {
           image side.
         </li>
       </ul>
+      <p>
+        Once a second and third service need the same chart, it is worth turning it into a shared one. That is the first
+        thing I would build as a <A href="/hire/platform-engineer">freelance platform engineer</A>.
+      </p>
     </Prose>
   );
 }

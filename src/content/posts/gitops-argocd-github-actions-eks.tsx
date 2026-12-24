@@ -267,7 +267,8 @@ export default function Article() {
       </ul>
       <p>
         None of these change the shape of the pipeline. The core of it, CI that writes to Git and a cluster that
-        pulls from Git, stays the same.
+        pulls from Git, stays the same. It is also the base I would start from if several teams had to share one cluster; the page
+        on <A href="/hire/platform-engineer">platform engineering work</A> describes what gets added around it.
       </p>
     </Prose>
   );

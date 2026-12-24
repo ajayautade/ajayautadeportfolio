@@ -519,7 +519,9 @@ export default function Article() {
       <p>
         Several of the causes above can be seen in the manifest before anything is deployed. The{" "}
         <A href="/tools/kubernetes-manifest-checker">Kubernetes manifest checker</A> flags containers with missing
-        probes, requests or limits and containers running as root, with the fix for each.
+        probes, requests or limits and containers running as root, with the fix for each. If crash loops keep coming back
+        after every release, look at the release process as well: that is work I take on as a{" "}
+        <A href="/hire/devops-engineer">freelance DevOps engineer</A>.
       </p>
     </Prose>
   );

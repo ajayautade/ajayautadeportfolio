@@ -215,7 +215,8 @@ export default function Article() {
       <p>
         For most small teams the first number is zero or close to it, and the decision is easy. If yours is not,
         the <A href="/services/ci-cd-automation">CI/CD service page</A> describes how I approach building either
-        one.
+        one. If nobody on the team has time for it, that is the usual reason to bring in a{" "}
+        <A href="/hire/devops-engineer">freelance DevOps engineer</A>.
       </p>
     </Prose>
   );

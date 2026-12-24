@@ -405,7 +405,9 @@ export default function Article() {
       <p>
         In these cases, work through the two tables above from the top: identity policy, resource policy, boundary,
         session policy, SCP and RCP, endpoint policy. If the caller is in another account, ask the owner of the resource
-        to look at their side, because you cannot see their policies from yours.
+        to look at their side, because you cannot see their policies from yours. If these errors
+        come up every week, the roles probably need a redesign and not one more Allow, which is the kind of work I do as an{" "}
+        <A href="/hire/cloud-engineer">AWS cloud engineer</A>.
       </p>
     </Prose>
   );

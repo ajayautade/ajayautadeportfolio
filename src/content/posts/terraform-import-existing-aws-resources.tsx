@@ -336,7 +336,8 @@ export default function Article() {
         After that, the account can be changed through pull requests like any other code. If you are starting new
         infrastructure rather than adopting old, the{" "}
         <A href="/blog/terraform-templates-aws-starting-points">Terraform starting points for AWS</A> are a quicker
-        route.
+        route. For an account with hundreds of hand-made resources, it can help to have a freelance{" "}
+        <A href="/hire/cloud-engineer">AWS cloud engineer</A> set up the first batches with you and leave you the pattern.
       </p>
     </Prose>
   );

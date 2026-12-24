@@ -286,7 +286,8 @@ export default function Article() {
         To see what a setup should cost before you build it, the{" "}
         <A href="/tools/aws-cost-estimator">AWS cost estimator</A> prices EC2, EKS, NAT gateways, load balancers,
         IPv4 and EBS line by line, and the <A href="/blog/aws-nat-gateway-cost">NAT gateway cost article</A> covers
-        the charge that surprises people most.
+        the charge that surprises people most. If the account has grown for years and nobody knows what is safe to delete,
+        I do that clean-up as a <A href="/hire/cloud-engineer">freelance AWS cloud engineer</A>, starting read-only.
       </p>
     </Prose>
   );

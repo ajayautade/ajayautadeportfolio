@@ -107,7 +107,9 @@ export default function Article() {
         Projects are paid {legal.advancePercent}% in advance and {100 - legal.advancePercent}% at handover. The{" "}
         <A href="/pricing">pricing page</A> says what each one covers, and{" "}
         <A href="/blog/freelance-devops-engineer-cost">what a freelance DevOps engineer costs</A> explains how the scope is
-        written. I have left out market averages on purpose. Rates differ so much by country, experience and
+        written. For companies in India, there is a separate page on{" "}
+        <A href="/hire/devops-engineer-india">hiring a DevOps engineer in India</A>, with rupee prices and UPI. I have left out
+        market averages on purpose. Rates differ so much by country, experience and
         responsibility that an average would tell you nothing about your own quote.
       </p>
 

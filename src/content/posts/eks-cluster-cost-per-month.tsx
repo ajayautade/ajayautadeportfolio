@@ -190,7 +190,9 @@ export default function Article() {
       <p>
         Mumbai (<code>ap-south-1</code>) unit prices: <code>t3.medium</code> $0.0448 an hour, NAT gateway $0.056 an
         hour, ALB $0.0239 an hour, gp3 $0.0912 per GB-month. The control plane and IPv4 prices are the same in
-        both regions.
+        both regions. If you run in Mumbai and want a second look at a bill like this, I take on that work, priced in
+        rupees, as a{" "}
+        <A href="/hire/devops-engineer-india">freelance DevOps engineer in India</A>.
       </p>
       <p>
         The three public addresses are one for the NAT gateway and one per zone for the load balancer. AWS{" "}

@@ -134,7 +134,12 @@ export default async function ServicePage({ params }: Params) {
                   {formatInr(price.amount)}
                 </p>
                 {price.amountInr !== undefined && (
-                      <span className="mt-1 block font-mono text-sm text-text-tertiary">{formatRupees(price.amountInr)} in India</span>
+                      <span className="mt-1 block text-sm text-text-tertiary">
+                        <span className="font-mono">{formatRupees(price.amountInr)}</span> for{" "}
+                        <Link href={hirePath("devops-engineer-india")} className="tap underline underline-offset-4 hover:text-text-primary">
+                          clients in India
+                        </Link>
+                      </span>
                     )}
                 <p className="mt-3 text-text-secondary">{price.covers}</p>
                 <p className="mt-3 text-text-secondary">

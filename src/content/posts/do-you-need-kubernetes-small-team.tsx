@@ -190,7 +190,9 @@ export default function Article() {
       </p>
       <p>
         Moving one service first tells you what the cluster will ask of your team before you have bet everything on
-        it. If the answer is &ldquo;more than we can give right now&rdquo;, that is a useful result too.
+        it. If the answer is &ldquo;more than we can give right now&rdquo;, that is a useful result too. And if it is
+        &ldquo;we want this, but nobody can own it yet&rdquo;, read what a{" "}
+        <A href="/hire/platform-engineer">platform engineer</A> would set up first, and when you don&rsquo;t need one.
       </p>
     </Prose>
   );
