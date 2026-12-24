@@ -20,6 +20,56 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "github-actions-lockfile": {
+    title: "From a movable tag to one fixed commit",
+    kind: "flow",
+    icons: [FileCode2, LockKeyhole, ShieldCheck],
+    nodes: [
+      ["Workflow", "create-it", "The workflow names a readable version. The extension narrows loose tags to an exact release."],
+      ["actions.lock", "what-is-in-it", "The lockfile records the commit behind each version, including actions used inside other actions."],
+      ["Run", "check-in-ci", "GitHub runs the locked commit. A check on pull requests catches a workflow and lockfile that no longer match."],
+    ],
+  },
+  "github-actions-pull-request-target-blocked": {
+    title: "Two workflows instead of one risky one",
+    kind: "flow",
+    icons: [TestTube, FileDiff, MessagesSquare],
+    nodes: [
+      ["Test", "choose-a-fix", "The pull_request workflow runs the contributor's code with a read-only token and no secrets."],
+      ["Result", "split-the-workflow", "It leaves a small file behind. The second workflow treats that file as untrusted and checks every value."],
+      ["Comment", "allow-it", "Only the second workflow can write to the pull request, and it never runs the contributor's code."],
+    ],
+  },
+  "mcp-server-security-config": {
+    title: "What a local MCP server gets from you",
+    kind: "parts",
+    icons: [KeyRound, Package, Container],
+    nodes: [
+      ["Tokens", "secrets", "Keep them out of the file and make each one small enough that losing it is an inconvenience."],
+      ["Code", "pin-versions", "An exact version or an image digest decides what runs, instead of whatever was released last."],
+      ["Reach", "containers", "A container with one read-only folder and no network limits the damage when the first two fail."],
+    ],
+  },
+  "tls-certificate-lifetime-47-days": {
+    title: "Three things to get right before lifetimes shrink",
+    kind: "flow",
+    icons: [Search, RefreshCw, Bell],
+    nodes: [
+      ["Find", "find-certificates", "List the certificates visitors really receive, who issued them and what renews them."],
+      ["Renew", "fix-automation", "Renew at two thirds of the lifetime, not on a fixed number of days, and reload the server afterwards."],
+      ["Alert", "fix-alerts", "Set the threshold below the days normally left at renewal, so an alert means a renewal failed."],
+    ],
+  },
+  "kubernetes-1-38-upgrade": {
+    title: "Where a 1.38 upgrade can go wrong",
+    kind: "branch",
+    icons: [ListChecks, Server, UserCheck],
+    nodes: [
+      ["Your cluster", "should-you-upgrade", "Check the version you are on first. Two kinds of problem need a look before you start."],
+      ["Won't start", "stops-a-component", "Removed feature gates, one user namespace ID range and badly quoted env files stop a component or container."],
+      ["Won't accept", "logins", "OIDC keys above 4096 bits are rejected at sign-in, and strict IP checks refuse some manifests."],
+    ],
+  },
   "managed-kubernetes-pricing-eks-gke-aks": {
     title: "What makes up the price of a cluster",
     kind: "parts",

@@ -10,17 +10,39 @@ export interface Tool {
   category: ToolCategoryId;
 }
 
-export type ToolCategoryId = "kubernetes" | "aws" | "delivery" | "reliability";
+export type ToolCategoryId = "kubernetes" | "aws" | "delivery" | "ai" | "reliability";
 
 /** How the tools page groups the tools, in display order. */
 export const toolCategories: { id: ToolCategoryId; title: string; blurb: string }[] = [
   { id: "kubernetes", title: "Kubernetes and containers", blurb: "Convert, check and size what you run in containers." },
   { id: "aws", title: "AWS and cost", blurb: "Price, secure and lay out AWS resources." },
   { id: "delivery", title: "CI/CD and infrastructure as code", blurb: "Pipelines, Terraform plans and schedules." },
-  { id: "reliability", title: "Monitoring and reliability", blurb: "Alerts, uptime targets and a quick health check." },
+  { id: "ai", title: "AI assistants", blurb: "Check what your coding assistant is allowed to run and read." },
+  { id: "reliability", title: "Monitoring and reliability", blurb: "Alerts, certificates, uptime targets and a quick health check." },
 ];
 
 export const tools: Tool[] = [
+  {
+    slug: "mcp-config-checker",
+    category: "ai",
+    title: "MCP config checker",
+    short: "MCP checker",
+    summary: "Paste the MCP configuration of Cursor, Copilot, VS Code or another client to find tokens in plain text, unpinned packages, archived servers, unencrypted connections and folders that give away too much. You get the line, the fix and the same file with secrets replaced.",
+  },
+  {
+    slug: "ssl-certificate-decoder",
+    category: "reliability",
+    title: "SSL certificate decoder and renewal planner",
+    short: "SSL decoder",
+    summary: "Paste a PEM certificate, a whole chain or a CSR to read its names, dates, key and issuer, check that it covers a host, and find expired, weak or out-of-order certificates. Then see how the 64, 100, 45 and 47-day lifetimes change your renewals.",
+  },
+  {
+    slug: "github-actions-cost-calculator",
+    category: "delivery",
+    title: "GitHub Actions cost calculator",
+    short: "Actions cost",
+    summary: "Add your jobs, runners and runs a month to see what GitHub Actions costs after the usage your plan includes, how much of it is only rounding up to whole minutes, and which changes would save the most.",
+  },
   {
     slug: "github-repository-checkup",
     category: "delivery",
@@ -192,6 +214,18 @@ export const toolSearchDocs = (): SearchDoc[] =>
  * Each text says what the other tool does for them, in one line.
  */
 export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
+  "mcp-config-checker": [
+    { slug: "github-repository-checkup", text: "Check the Dockerfiles, workflows and manifests in the repository the assistant works on." },
+    { slug: "iam-policy-explainer", text: "Read what the AWS keys you give a server can really do." },
+  ],
+  "ssl-certificate-decoder": [
+    { slug: "prometheus-alert-rule-builder", text: "Build an alert that fires before a certificate expires." },
+    { slug: "kubernetes-secret-decoder", text: "Take tls.crt out of a Kubernetes Secret, or build a TLS Secret." },
+  ],
+  "github-actions-cost-calculator": [
+    { slug: "github-actions-workflow-checker", text: "Find jobs with no timeout, which can run and bill for up to six hours." },
+    { slug: "cron-expression-explainer", text: "See how often a scheduled workflow really runs." },
+  ],
   "kubernetes-rbac-generator": [
     { slug: "kubernetes-manifest-checker", text: "Check the workload that uses this ServiceAccount for probes, limits and root containers." },
     { slug: "kubernetes-secret-decoder", text: "Decode the Secrets this role can read, or build a new one." },
@@ -235,6 +269,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
     { slug: "github-actions-workflow-checker", text: "Check the workflow that builds and pushes the image." },
   ],
   "prometheus-alert-rule-builder": [
+    { slug: "ssl-certificate-decoder", text: "Read a certificate's dates and chain before you write the expiry alert." },
     { slug: "uptime-error-budget-calculator", text: "Turn your availability target into allowed downtime and burn rates." },
     { slug: "infrastructure-checkup", text: "See what else is missing besides alerts: backups, releases, access and cost." },
   ],
@@ -257,6 +292,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
   "github-actions-workflow-checker": [
     { slug: "github-repository-checkup", text: "Check every workflow in a public repository at once, with its Dockerfiles and manifests." },
     { slug: "github-oidc-trust-policy", text: "Replace long-lived AWS keys in the workflow with OIDC." },
+    { slug: "github-actions-cost-calculator", text: "Work out what the workflow costs a month on each runner." },
     { slug: "cron-expression-explainer", text: "Check when a scheduled workflow will actually run." },
   ],
   "cron-expression-explainer": [
@@ -285,6 +321,9 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
  * Checked against the published posts in tools.test.ts.
  */
 export const toolGuides: Record<string, string[]> = {
+  "mcp-config-checker": ["mcp-server-security-config"],
+  "ssl-certificate-decoder": ["tls-certificate-lifetime-47-days"],
+  "github-actions-cost-calculator": ["github-actions-vs-jenkins-small-team", "github-actions-lockfile"],
   "github-repository-checkup": ["github-actions-pin-commit-sha", "shrink-ml-docker-image-multi-stage-build", "kubernetes-liveness-readiness-startup-probes"],
   "kubernetes-rbac-generator": ["kubernetes-forbidden-rbac-error"],
   "kubernetes-secret-decoder": ["kubernetes-forbidden-rbac-error", "kubernetes-imagepullbackoff"],
@@ -292,7 +331,7 @@ export const toolGuides: Record<string, string[]> = {
   "ingress-to-gateway-api": ["ingress-nginx-retirement-gateway-api-migration"],
   "docker-compose-to-kubernetes": ["do-you-need-kubernetes-small-team", "socketio-chat-app-nginx-docker-kubernetes"],
   "kubernetes-yaml-to-helm-chart": ["helm-chart-dev-prod-values", "gitops-argocd-github-actions-eks"],
-  "kubernetes-manifest-checker": ["kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff"],
+  "kubernetes-manifest-checker": ["kubernetes-1-38-upgrade", "kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff"],
   "kubernetes-resource-calculator": ["kubernetes-oomkilled-exit-code-137", "kubernetes-pod-pending-failedscheduling", "eks-cluster-cost-per-month"],
   "dockerfile-checker": ["shrink-ml-docker-image-multi-stage-build", "django-react-docker-compose-production"],
   "prometheus-alert-rule-builder": ["kubernetes-prometheus-alert-rules", "prometheus-grafana-docker-compose-alerts"],
@@ -300,7 +339,7 @@ export const toolGuides: Record<string, string[]> = {
   "s3-bucket-policy-generator": ["terraform-remote-state-s3-locking", "mysql-backup-to-s3-bash-cron"],
   "iam-policy-explainer": ["aws-accessdenied-not-authorized-to-perform", "iam-passrole-explained", "github-actions-oidc-not-authorized-assumerolewithwebidentity"],
   "github-oidc-trust-policy": ["github-actions-aws-oidc-terraform", "github-actions-oidc-not-authorized-assumerolewithwebidentity", "github-actions-web-identity-token-could-not-be-validated"],
-  "github-actions-workflow-checker": ["github-actions-node-20-deprecated", "github-actions-pin-commit-sha"],
+  "github-actions-workflow-checker": ["github-actions-pull-request-target-blocked", "github-actions-lockfile", "github-actions-pin-commit-sha", "github-actions-node-20-deprecated"],
   "cron-expression-explainer": ["mysql-backup-to-s3-bash-cron"],
   "terraform-plan-explainer": ["terraform-plan-forces-replacement", "terraform-import-existing-aws-resources", "terraform-error-acquiring-state-lock"],
   "aws-cost-estimator": ["eks-cluster-cost-per-month", "ecs-fargate-pricing", "managed-kubernetes-pricing-eks-gke-aks", "aws-nat-gateway-cost"],

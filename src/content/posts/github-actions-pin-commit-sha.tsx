@@ -13,6 +13,7 @@ export const meta: PostMeta = {
   description:
     "Why @v4 is a moving target, how to pin every action to a full commit SHA with the version in a comment, and how Dependabot keeps those pins up to date.",
   date: "2026-12-19",
+  updated: "2026-12-23",
   tags: ["GitHub Actions", "CI/CD", "Security"],
   readingMinutes: 8,
   service: "ci-cd-automation",
@@ -111,6 +112,12 @@ export default function Article() {
         anyone who can push to that repository. Every workflow using it then runs the new code on its next run,
         with your secrets in reach. This is how to pin actions so you know exactly what runs, without giving up
         updates.
+      </p>
+      <p>
+        <strong>Update, December 23, 2026:</strong> GitHub now also has a{" "}
+        <A href="/blog/github-actions-lockfile">lockfile for workflow actions</A>, which records the commit for you and
+        covers the actions inside other actions. For a workflow in the lockfile, SHA pins are no longer needed. They still
+        are for reusable workflow calls and on GitHub Enterprise Server.
       </p>
 
       <H2 id="tags-move">Why a tag is not a version</H2>

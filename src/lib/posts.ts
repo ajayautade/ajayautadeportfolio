@@ -47,6 +47,11 @@ import { meta as fargatePricing } from "@/content/posts/ecs-fargate-pricing";
 import { meta as outsourceCost } from "@/content/posts/outsourcing-devops-cost";
 import { meta as whichEngineer } from "@/content/posts/devops-vs-cloud-vs-platform-engineer-vs-sre";
 import { meta as tokenInvalid } from "@/content/posts/github-actions-web-identity-token-could-not-be-validated";
+import { meta as actionsLockfile } from "@/content/posts/github-actions-lockfile";
+import { meta as prTargetBlocked } from "@/content/posts/github-actions-pull-request-target-blocked";
+import { meta as mcpSecurity } from "@/content/posts/mcp-server-security-config";
+import { meta as tls47Days } from "@/content/posts/tls-certificate-lifetime-47-days";
+import { meta as k8s138 } from "@/content/posts/kubernetes-1-38-upgrade";
 
 export interface PostMeta {
   slug: string;
@@ -80,6 +85,11 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  k8s138,
+  actionsLockfile,
+  mcpSecurity,
+  tls47Days,
+  prTargetBlocked,
   k8sPricing,
   fargatePricing,
   outsourceCost,
