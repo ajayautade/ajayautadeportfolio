@@ -9,7 +9,6 @@ import SiteFooter from "@/components/site/SiteFooter";
 import ProjectPreview from "@/components/projects/ProjectPreview";
 import PipelineTour from "@/components/site/PipelineTour";
 import PipelineArt, { PipelineArtCompact } from "@/components/site/PipelineArt";
-import ProjectOrRole from "@/components/site/ProjectOrRole";
 import ContactForm from "@/components/site/ContactForm";
 import BookCallButton from "@/components/site/BookCallButton";
 import TrackedLink from "@/components/site/TrackedLink";
@@ -20,7 +19,6 @@ import JsonLd, { personLd, personRef } from "@/components/site/JsonLd";
 import { site } from "@/lib/site";
 import { services } from "@/lib/services";
 import { projects } from "@/lib/projects";
-import { hirePath, hireRoles, projectContactHref } from "@/lib/hire";
 import { principles } from "@/lib/principles";
 import { posts } from "@/lib/posts";
 
@@ -87,25 +85,16 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ── Two readers: a client and an employer ─────────────── */}
-        <section aria-labelledby="hire-heading" className="py-14 sm:py-20">
-          <div className="section-container">
-            <h2 id="hire-heading" className="sr-only">
-              Hire me for a project or a role
+        {/* ── Hire me: one line, one button ─────────────────────── */}
+        <section aria-labelledby="hire-heading" className="py-12 sm:py-20">
+          <div className="section-container flex flex-col gap-6 md:flex-row md:items-center md:justify-between md:gap-12">
+            <h2 id="hire-heading" className="max-w-3xl type-display-md text-text-primary text-balance">
+              Hire me as a DevOps engineer, full time or for freelance projects.
             </h2>
-            <ProjectOrRole projectHref={projectContactHref} roleHref="/hire#role" />
-            <p className="mt-6 text-text-secondary">
-              Looking for a{" "}
-              {hireRoles.map((role, i) => (
-                <span key={role.id}>
-                  {i > 0 && (i === hireRoles.length - 1 ? " or a " : ", ")}
-                  <Link href={hirePath(role.id)} className="font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
-                    {role.label}
-                  </Link>
-                </span>
-              ))}
-              ? Each has its own page.
-            </p>
+            <Link href="/hire" className="btn-primary md:shrink-0">
+              Hire me
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         </section>
 
