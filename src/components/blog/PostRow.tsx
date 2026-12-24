@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import type { PostMeta } from "@/lib/posts";
 import { tagSlug } from "@/lib/tag-slug";
 import PostCover from "./PostCover";
@@ -15,11 +14,6 @@ export default function PostRow({ post, headingLevel = "h2", grid = false }: {
     <article className={`group relative min-w-0 ${grid ? "flex flex-col" : "grid grid-cols-[6rem_minmax(0,1fr)] gap-4 border-t border-border py-6 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-7 sm:py-8"}`}>
       <div className="relative self-start overflow-hidden bg-surface">
         <PostCover slug={post.slug} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-within:scale-105" />
-        {grid && (
-          <span className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-black/80 text-white group-hover:bg-white group-hover:text-black motion-safe:transition-colors">
-            <ArrowUpRight size={19} aria-hidden="true" />
-          </span>
-        )}
       </div>
       <div className={grid ? "mt-5 flex flex-1 flex-col" : ""}>
         <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-text-tertiary">

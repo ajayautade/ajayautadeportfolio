@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import ServiceIcon from "@/components/site/ServiceIcon";
@@ -52,15 +51,8 @@ export default function Home() {
             {/* minmax(0,1fr): a long word in the headline must not widen the column past a 320px screen */}
             <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center">
               <div>
-                <Link href="/about" className="group inline-flex items-center gap-3">
-                  <Image src="/profile.png" alt="" width={96} height={96} priority className="h-12 w-12 rounded-full object-cover" />
-                  <span className="text-sm leading-snug">
-                    <span className="block font-medium text-text-primary group-hover:underline underline-offset-4">{site.name}</span>
-                    <span className="block text-text-tertiary">Replies within {site.replyTime}</span>
-                  </span>
-                </Link>
-                <h1 className="mt-4 sm:mt-6 type-display-xl text-text-primary text-balance break-words leading-[1.02]">
-                  Freelance DevOps and cloud engineer <span className="text-[#c9b2ff]">for AWS and Kubernetes</span>
+                <h1 className="type-display-xl text-text-primary text-balance break-words leading-[1.02]">
+                  DevOps and cloud engineer <span className="text-[#c9b2ff]">for AWS and Kubernetes</span>
                 </h1>
                 <p className="mt-5 sm:mt-7 max-w-xl type-body-lg sm:type-subhead text-text-secondary text-pretty">
                   Reliable infrastructure and automated delivery for small teams. I build the pipelines, clusters and platform tooling with Terraform, and leave you with code you own.

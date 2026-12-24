@@ -107,14 +107,10 @@ export const footerNav = [
     ],
   },
   {
-    title: "Hire me",
+    title: "About",
     links: [
-      { label: "Project or role", href: "/hire" },
-      { label: "DevOps engineer", href: "/hire/devops-engineer" },
-      { label: "Cloud engineer", href: "/hire/cloud-engineer" },
-      { label: "Platform engineer", href: "/hire/platform-engineer" },
-      { label: "DevOps engineer in India", href: "/hire/devops-engineer-india" },
       { label: "About me", href: "/about" },
+      { label: "Hire me", href: "/hire" },
       { label: "Contact", href: "/contact" },
     ],
   },

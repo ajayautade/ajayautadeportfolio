@@ -393,8 +393,4 @@ export const hireFaqs: Faq[] = [
     q: "How quickly do you reply?",
     a: `Within ${site.replyTime}. I read every message myself.`,
   },
-  {
-    q: "Which one do I need: DevOps, cloud or platform engineer?",
-    a: "If releases are the problem, DevOps. If the AWS account or its bill is the problem, cloud. If several teams need one shared way to deploy, platform. If you are not sure, describe the problem on the free call and we will work it out.",
-  },
 ];

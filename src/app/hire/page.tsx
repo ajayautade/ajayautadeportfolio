@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PageHero from "@/components/site/PageHero";
@@ -10,7 +9,7 @@ import CtaBand from "@/components/site/CtaBand";
 import MobileCtaBar from "@/components/site/MobileCtaBar";
 import JsonLd, { personLd } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
-import { employerFacts, hireFaqs, hirePath, hireRoles, roleContactHref } from "@/lib/hire";
+import { employerFacts, hireFaqs, roleContactHref } from "@/lib/hire";
 import { absoluteUrl, site } from "@/lib/site";
 
 const title = "Hire a DevOps, Cloud or Platform Engineer";
@@ -44,29 +43,7 @@ export default function HirePage() {
           </div>
         </section>
 
-        <section aria-labelledby="kinds-heading" className="bg-surface py-16 sm:py-24">
-          <div className="section-container">
-            <h2 id="kinds-heading" className="type-display-md text-text-primary text-balance">
-              Which engineer do you need?
-            </h2>
-            <ul className="mt-10 border-t border-text-primary">
-              {hireRoles.map((role) => (
-                <li key={role.id} className="border-b border-border">
-                  <Link
-                    href={hirePath(role.id)}
-                    className="group grid gap-x-12 gap-y-2 py-7 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_1.5rem] sm:items-center"
-                  >
-                    <h3 className="type-headline text-text-primary transition-colors group-hover:text-primary">{role.label}</h3>
-                    <p className="text-text-secondary text-pretty">{role.summary}</p>
-                    <ArrowUpRight className="hidden h-5 w-5 text-text-tertiary sm:block" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section id="role" aria-labelledby="employers-heading" className="scroll-mt-20 py-16 sm:py-24">
+        <section id="role" aria-labelledby="employers-heading" className="scroll-mt-20 border-t border-border py-16 sm:py-24">
           <div className="section-container grid gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:gap-20">
             <div>
               <h2 id="employers-heading" className="type-display-md text-text-primary">
