@@ -20,6 +20,56 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "npm-trusted-publishing-token-deadline": {
+    title: "What the publish step does with an old token around",
+    kind: "flow",
+    icons: [Workflow, ArrowRightLeft, KeyRound],
+    nodes: [
+      ["Job", "setup", "The job asks GitHub for a short-lived identity token. It needs id-token: write for that."],
+      ["Exchange", "when-it-fails", "npm checks the repository and workflow file name, then swaps the identity for a publish token."],
+      ["Fallback", "the-fallback", "If the swap fails, npm uses any older token it can find. Remove that token before you test."],
+    ],
+  },
+  "rds-postgresql-14-extended-support-cost": {
+    title: "What can happen to a version 14 instance on March 1",
+    kind: "branch",
+    icons: [Receipt, Database, TriangleAlert],
+    nodes: [
+      ["Do nothing", "the-bill", "The default setting keeps the database running on 14 and starts the charge per vCPU-hour."],
+      ["Upgrade first", "pre-checks", "Run the queries, rehearse on a restored snapshot, then go straight to a newer version."],
+      ["Opt out", "opt-out", "RDS picks the moment for a forced upgrade. If its checks fail, you are billed anyway."],
+    ],
+  },
+  "secrets-in-docker-image-layers": {
+    title: "Where a deleted file goes",
+    kind: "parts",
+    icons: [Layers, Trash2, ShieldCheck],
+    nodes: [
+      ["COPY layer", "getting-it-back", "The key is stored here, and everyone who pulls the image downloads it."],
+      ["rm layer", "the-dockerfile", "This one only holds a marker that hides the file. Nothing underneath is removed."],
+      ["Secret mount", "keep-it-out", "The file exists during one command and is never written to any layer."],
+    ],
+  },
+  "terraform-minimal-refresh": {
+    title: "How a minimal plan treats each resource",
+    kind: "flow",
+    icons: [FileCode2, FileDiff, Cloud],
+    nodes: [
+      ["Compare", "how-it-decides", "Your code is compared with the saved state first, without asking the cloud."],
+      ["Unchanged", "what-it-misses", "No difference means no refresh, so a manual change to this resource stays unseen."],
+      ["Changed", "refresh-false", "Terraform reads this one for real and plans it again before showing it to you."],
+    ],
+  },
+  "azure-storage-outage-december-2026-lessons": {
+    title: "Three things to look at in your own setup",
+    kind: "parts",
+    icons: [Server, Hourglass, Bell],
+    nodes: [
+      ["Agents", "agents", "Anything that reaches every machine is a deployment. Try it on two or three nodes first."],
+      ["Timeouts", "timeouts", "A dependency that accepts a request and never answers can hold it for minutes."],
+      ["Alerts", "alerts", "Keep one check outside the provider, so the outage doesn't take your warning with it."],
+    ],
+  },
   "github-actions-lockfile": {
     title: "From a movable tag to one fixed commit",
     kind: "flow",

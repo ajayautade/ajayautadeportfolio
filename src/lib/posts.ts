@@ -52,6 +52,11 @@ import { meta as prTargetBlocked } from "@/content/posts/github-actions-pull-req
 import { meta as mcpSecurity } from "@/content/posts/mcp-server-security-config";
 import { meta as tls47Days } from "@/content/posts/tls-certificate-lifetime-47-days";
 import { meta as k8s138 } from "@/content/posts/kubernetes-1-38-upgrade";
+import { meta as npmTrusted } from "@/content/posts/npm-trusted-publishing-token-deadline";
+import { meta as rdsPg14 } from "@/content/posts/rds-postgresql-14-extended-support-cost";
+import { meta as imageSecrets } from "@/content/posts/secrets-in-docker-image-layers";
+import { meta as tfMinimalRefresh } from "@/content/posts/terraform-minimal-refresh";
+import { meta as azureOutage } from "@/content/posts/azure-storage-outage-december-2026-lessons";
 
 export interface PostMeta {
   slug: string;
@@ -85,6 +90,11 @@ export interface PostMeta {
 
 /** Every published article, newest first. */
 export const posts: PostMeta[] = [
+  rdsPg14,
+  npmTrusted,
+  azureOutage,
+  imageSecrets,
+  tfMinimalRefresh,
   k8s138,
   actionsLockfile,
   mcpSecurity,
