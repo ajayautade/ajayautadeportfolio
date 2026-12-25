@@ -400,15 +400,15 @@ export function parseYamlDocuments(text: string): { docs: { node: YNode; line: n
 /* Accessors                                                           */
 /* ------------------------------------------------------------------ */
 
-function entry(n: YNode | undefined, key: string): YEntry | undefined {
+export function entry(n: YNode | undefined, key: string): YEntry | undefined {
   return n?.kind === "map" ? n.entries.find((e) => e.key === key) : undefined;
 }
-function get(n: YNode | undefined, ...keys: string[]): YNode | undefined {
+export function get(n: YNode | undefined, ...keys: string[]): YNode | undefined {
   let cur = n;
   for (const k of keys) cur = entry(cur, k)?.value;
   return cur;
 }
-function str(n: YNode | undefined): string | undefined {
+export function str(n: YNode | undefined): string | undefined {
   return n?.kind === "scalar" && n.value !== null ? n.value : undefined;
 }
 function isTrue(n: YNode | undefined) {
@@ -419,7 +419,7 @@ function isFalse(n: YNode | undefined) {
   const s = str(n);
   return s !== undefined && /^(false|no|off)$/i.test(s);
 }
-function items(n: YNode | undefined): YNode[] {
+export function items(n: YNode | undefined): YNode[] {
   return n?.kind === "seq" ? n.items : [];
 }
 function lineOf(n: YNode | undefined, fallback: number): number {
@@ -430,7 +430,7 @@ function lineOf(n: YNode | undefined, fallback: number): number {
 /* Checks                                                              */
 /* ------------------------------------------------------------------ */
 
-const WORKLOADS = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob", "Pod"] as const;
+export const WORKLOADS = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob", "Pod"] as const;
 const BATCH = new Set(["Job", "CronJob"]);
 
 /** Words that make a variable a secret wherever they appear: DB_PASSWORD, SECRET_KEY_BASE. */
@@ -674,7 +674,7 @@ function selectorMismatch(selector: YNode, labelsNode: YNode | undefined): strin
   return undefined;
 }
 
-function podSpecOf(kind: string, obj: YNode): YNode | undefined {
+export function podSpecOf(kind: string, obj: YNode): YNode | undefined {
   if (kind === "Pod") return get(obj, "spec");
   if (kind === "CronJob") return get(obj, "spec", "jobTemplate", "spec", "template", "spec");
   return get(obj, "spec", "template", "spec");

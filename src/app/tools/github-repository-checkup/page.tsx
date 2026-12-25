@@ -60,6 +60,16 @@ export default function RepositoryCheckupPage() {
           ),
         },
         {
+          title: "From a finding to a corrected file",
+          body: (
+            <>
+              Each file with findings has a button that opens it in its own checker, in a new tab. There you tick the fixes
+              you want and copy or download the corrected file. The text travels in the part of the link after the{" "}
+              <code>#</code>, which browsers don&apos;t send to any server.
+            </>
+          ),
+        },
+        {
           title: "How the score is worked out",
           body: (
             <>

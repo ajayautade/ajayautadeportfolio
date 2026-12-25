@@ -12,7 +12,8 @@ const isDev = process.env.NODE_ENV === "development";
  * - Everything else is limited to what the site actually loads: its own files, self-hosted fonts
  *   (next/font), Web3Forms for the two forms, Vercel Analytics, Umami Cloud analytics (only loaded
  *   when site.umamiWebsiteId is set), Buttondown for the newsletter form, and GitHub's API and raw
- *   files for the repository checkup (src/lib/github-repo.ts).
+ *   files for the repository checkup (src/lib/github-repo.ts) and the workflow checker's commit lookup
+ *   (src/lib/action-pins.ts).
  * If you add a third-party script, image host or API, add it to the matching directive here.
  */
 const contentSecurityPolicy = [

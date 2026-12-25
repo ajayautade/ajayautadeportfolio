@@ -181,7 +181,7 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
   const finalBase = froms[froms.length - 1].args.split(/\s+/).filter((p) => !p.startsWith("--"))[0] ?? "";
   const distroless = /distroless.*nonroot|chainguard/i.test(finalBase);
   if (!lastUser && !distroless)
-    add({ id: "root", severity: "high", title: "The container runs as root", detail: "No USER in the final stage, so the process runs as root. Create a user and switch to it: RUN useradd --create-home app, then USER app." });
+    add({ id: "root", severity: "high", title: "The container runs as root", detail: "No USER in the final stage, so the process runs as root. Create a user and switch to it: RUN useradd --create-home --uid 10001 app, then USER 10001. Kubernetes can only check a number." });
   else if (lastUser && /^(root|0)(:|$)/.test(lastUser.args))
     add({ id: "root", severity: "high", line: lastUser.line, title: "The final USER is root", detail: "The last USER instruction switches back to root, so the process runs as root. End with a non-root USER." });
   else passed.push("Runs as a non-root user");

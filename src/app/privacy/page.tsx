@@ -100,7 +100,9 @@ export default function PrivacyPage() {
         One free tool, the <A href="/tools/github-repository-checkup">GitHub repository checkup</A>, makes your browser
         ask GitHub directly for the public repository you enter. GitHub sees that request and your IP address, as it
         does when you open github.com, and handles them under its own privacy policy. The repository&rsquo;s name and
-        files do not pass through this site.
+        files do not pass through this site. The{" "}
+        <A href="/tools/github-actions-workflow-checker">workflow checker</A> does the same only when you press its button to
+        pin actions: your browser sends GitHub the names and tags of the actions in your workflow, never the workflow itself.
       </p>
       <p>I share information with authorities only when the law requires it.</p>
 

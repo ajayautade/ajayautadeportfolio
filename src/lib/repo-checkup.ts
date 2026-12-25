@@ -10,6 +10,7 @@
 import { checkDockerfile } from "./dockerfile";
 import { checkWorkflow } from "./gha-workflow";
 import { checkManifest, parseYamlDocuments, type YNode } from "./k8s-manifest";
+import { encodeHash, toBase64Url } from "./share";
 
 export type Severity = "high" | "medium" | "low";
 export type AreaId = "docker" | "workflows" | "kubernetes";
@@ -191,6 +192,8 @@ export interface FileReport {
   area: AreaId;
   score: number;
   findings: ReportFinding[];
+  /** The file itself, for opening it in its own checker. Set by buildReport. */
+  text?: string;
 }
 
 /** A checker's own finding, which has at most one line. */
@@ -348,7 +351,7 @@ export function buildReport(input: {
       continue;
     }
     const outcome = checkFile(file, text, input.picked.ignoreFor.has(file.path));
-    if ("report" in outcome) files.push(outcome.report);
+    if ("report" in outcome) files.push({ ...outcome.report, text });
     else if ("skip" in outcome) skipped.push({ reason: outcome.skip, paths: [file.path] });
   }
   files.sort((a, b) => a.score - b.score || (a.path < b.path ? -1 : 1));
@@ -383,6 +386,22 @@ export const repoUrl = (repo: RepoRef) => `https://github.com/${repoName(repo)}`
 /** The file on GitHub at the commit that was read, so line numbers keep matching after later pushes. */
 export const fileUrl = (repo: RepoRef, commit: string, path: string, line?: number) =>
   `${repoUrl(repo)}/blob/${commit}/${encodePath(path)}${line ? `#L${line}` : ""}`;
+
+/** Each area's own checker, the hash key it reads a file from, and what it is called. */
+const CHECKERS: Record<AreaId, { path: string; key: string }> = {
+  docker: { path: "/tools/dockerfile-checker", key: "dockerfile" },
+  workflows: { path: "/tools/github-actions-workflow-checker", key: "workflow" },
+  kubernetes: { path: "/tools/kubernetes-manifest-checker", key: "manifest" },
+};
+/** The longest file the checkers take from a link. */
+const MAX_LINKED_FILE = 20_000;
+
+/** Opens the file in its checker, which gives back a corrected one. The text is in the hash, which is not sent anywhere. */
+export function checkerHref(file: FileReport): string | null {
+  if (file.text === undefined || file.text.length > MAX_LINKED_FILE) return null;
+  const { path, key } = CHECKERS[file.area];
+  return `${path}${encodeHash({ [key]: toBase64Url(file.text) })}`;
+}
 
 /** The link's hash params: a shared link holds only the repository's name and runs the checkup again. */
 export function shareParams(repo: RepoRef): Record<string, string> {

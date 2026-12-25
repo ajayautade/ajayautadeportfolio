@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import DockerfileChecker from "@/components/tools/DockerfileChecker";
 import { site } from "@/lib/site";
 
-const title = "Dockerfile Checker: Size, Security and Caching";
+const title = "Dockerfile Checker and Fixer";
 const description =
-  "Free Dockerfile checker: find unpinned base images, root users, leaked secrets, cache-busting COPY order and missing pipefail, with the fix for each.";
+  "Paste a Dockerfile, get a corrected one back: non-root user, cache order, exec form, smaller apt and pip layers, plus a list of what only you can fix.";
 const path = "/tools/dockerfile-checker";
 
 export const metadata: Metadata = {
@@ -20,10 +20,23 @@ export default function DockerfilePage() {
   return (
     <ToolShell
       slug="dockerfile-checker"
-      lead="Paste a Dockerfile to find what makes the image bigger, slower to build or less safe than it needs to be."
+      lead="Paste a Dockerfile to find what makes the image bigger, slower to build or less safe than it needs to be, and get a corrected file back."
       description={description}
       notesHeading="What the checks look for"
       notes={[
+        {
+          title: "What the corrected file changes",
+          body: (
+            <>
+              Fixes that don&apos;t change how the app runs are already ticked, such as deleting package lists in the
+              same step. The ones that can, such as a non-root user, wait for your tick and say what to check. After each
+              fix the checker runs again, and a fix that would cause a new finding is dropped. It never guesses a version
+              to pin or moves a secret: those stay on your list. If the app stops with &ldquo;permission denied&rdquo;
+              after the user change, <Link href="/blog/docker-permission-denied-non-root-user">this article</Link> covers
+              the five usual causes.
+            </>
+          ),
+        },
         {
           title: "Pin the base image",
           body: (

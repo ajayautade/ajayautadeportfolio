@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import ManifestChecker from "@/components/tools/ManifestChecker";
 import { site } from "@/lib/site";
 
-const title = "Kubernetes YAML Manifest Checker";
+const title = "Kubernetes YAML Checker and Fixer";
 const description =
-  "Free Kubernetes manifest checker: find latest tags, missing requests, limits and probes, root and privileged containers and removed API versions, with fixes.";
+  "Paste Kubernetes YAML, get corrected YAML back: requests, limits, probes, non-root settings, Secrets, and old API versions and Ingress objects rewritten.";
 const path = "/tools/kubernetes-manifest-checker";
 
 export const metadata: Metadata = {
@@ -20,10 +20,23 @@ export default function ManifestCheckerPage() {
   return (
     <ToolShell
       slug="kubernetes-manifest-checker"
-      lead="Paste Deployments, StatefulSets, Jobs or any other workload YAML to find what makes it fragile or less safe than it needs to be."
+      lead="Paste Deployments, StatefulSets, Jobs or any other workload YAML to find what makes it fragile or less safe than it needs to be, and get corrected YAML back."
       description={description}
       notesHeading="What the checks look for"
       notes={[
+        {
+          title: "What the corrected file changes",
+          body: (
+            <>
+              Lines are added where they belong, and your comments and order stay. An API version that only got a new name is
+              already ticked. Everything else waits for your tick and says what to check: the memory numbers are a starting
+              point, a non-root setting stops an image that runs as root, and a password moved to a Secret needs the Secret
+              first, so you get the <code>kubectl</code> command for it. An old Ingress is rewritten for{" "}
+              <code>networking.k8s.io/v1</code> in full or not at all. Templates, anchors and JSON are checked but not
+              corrected.
+            </>
+          ),
+        },
         {
           title: "Pin the image",
           body: (

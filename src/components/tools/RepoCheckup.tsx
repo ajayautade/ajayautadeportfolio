@@ -11,6 +11,7 @@ import {
   AREAS,
   badgeMarkdown,
   badgePath,
+  checkerHref,
   fileUrl,
   fromShareParams,
   parseRepo,
@@ -305,6 +306,7 @@ function Report({ report }: { report: RepoReport }) {
 
 function FileFindings({ file, report, open }: { file: FileReport; report: RepoReport; open: boolean }) {
   const { repo, commit } = report;
+  const checker = checkerHref(file);
   return (
     <details open={open} className="group border-b border-border">
       <summary className="flex min-h-11 cursor-pointer items-baseline gap-4 py-4 marker:text-text-tertiary [&::-webkit-details-marker]:hidden">
@@ -320,6 +322,14 @@ function FileFindings({ file, report, open }: { file: FileReport; report: RepoRe
           </span>
         </span>
       </summary>
+      {checker && (
+        <p className="border-t border-border py-4 sm:pl-12">
+          <a href={checker} target="_blank" rel="noopener noreferrer" className="btn-outline">
+            Open it in the checker for a corrected file
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </p>
+      )}
       <ol className="border-t border-border pb-2 sm:pl-12">
         {file.findings.map((f, i) => (
           <li key={`${f.id}-${i}`} className="border-b border-border py-4 last:border-b-0">
