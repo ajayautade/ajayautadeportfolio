@@ -57,6 +57,11 @@ import DockerNonRoot, { headings as dockerNonRootHeadings } from "./docker-permi
 import ImageSecrets, { headings as imageSecretsHeadings } from "./secrets-in-docker-image-layers";
 import TfMinimalRefresh, { headings as tfMinimalRefreshHeadings } from "./terraform-minimal-refresh";
 import AzureOutage, { headings as azureOutageHeadings } from "./azure-storage-outage-december-2026-lessons";
+import Helm3End, { headings as helm3EndHeadings } from "./helm-3-end-of-life-helm-4";
+import PgRepack, { headings as pgRepackHeadings } from "./postgresql-19-repack-concurrently";
+import DependabotPaused, { headings as dependabotPausedHeadings } from "./dependabot-alerts-paused-inactive-repositories";
+import SecretsInLogs, { headings as secretsInLogsHeadings } from "./github-actions-secrets-in-logs";
+import AiAgentAccess, { headings as aiAgentAccessHeadings } from "./ai-agent-kubernetes-read-only-access";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
@@ -66,6 +71,11 @@ export const postBodies: Record<string, { Body: ComponentType; headings: Heading
   "secrets-in-docker-image-layers": { Body: ImageSecrets, headings: imageSecretsHeadings },
   "terraform-minimal-refresh": { Body: TfMinimalRefresh, headings: tfMinimalRefreshHeadings },
   "azure-storage-outage-december-2026-lessons": { Body: AzureOutage, headings: azureOutageHeadings },
+  "helm-3-end-of-life-helm-4": { Body: Helm3End, headings: helm3EndHeadings },
+  "postgresql-19-repack-concurrently": { Body: PgRepack, headings: pgRepackHeadings },
+  "dependabot-alerts-paused-inactive-repositories": { Body: DependabotPaused, headings: dependabotPausedHeadings },
+  "github-actions-secrets-in-logs": { Body: SecretsInLogs, headings: secretsInLogsHeadings },
+  "ai-agent-kubernetes-read-only-access": { Body: AiAgentAccess, headings: aiAgentAccessHeadings },
   "github-actions-lockfile": { Body: ActionsLockfile, headings: actionsLockfileHeadings },
   "github-actions-pull-request-target-blocked": { Body: PrTargetBlocked, headings: prTargetBlockedHeadings },
   "mcp-server-security-config": { Body: McpSecurity, headings: mcpSecurityHeadings },

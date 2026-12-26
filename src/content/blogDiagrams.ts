@@ -80,6 +80,56 @@ export const blogDiagrams: Record<string, BlogDiagram> = {
       ["Alerts", "alerts", "Keep one check outside the provider, so the outage doesn't take your warning with it."],
     ],
   },
+  "helm-3-end-of-life-helm-4": {
+    title: "What each change can do to a deploy",
+    kind: "parts",
+    icons: [Workflow, Hourglass, Layers],
+    nodes: [
+      ["Command line", "what-breaks", "Post-renderers have to become plugins, and two options that old scripts use are gone."],
+      ["Waiting", "wait", "--wait now watches every object in the chart, so the deploy account needs the watch permission."],
+      ["Applying", "server-side-apply", "New releases use server-side apply. Releases that already exist keep the old way."],
+    ],
+  },
+  "postgresql-19-repack-concurrently": {
+    title: "What a concurrent repack does",
+    kind: "flow",
+    icons: [Files, History, ArrowRightLeft],
+    nodes: [
+      ["Copy", "repack", "Live rows go to a new file while the application keeps reading and writing the old one."],
+      ["Catch up", "before-you-run-it", "Changes made meanwhile are applied to the copy. All of this needs free disk space."],
+      ["Swap", "the-old-fix", "Everybody is locked out only here. VACUUM FULL holds that lock from start to finish."],
+    ],
+  },
+  "dependabot-alerts-paused-inactive-repositories": {
+    title: "What to do with a repository that went quiet",
+    kind: "branch",
+    icons: [Search, Server, ShieldCheck],
+    nodes: [
+      ["No push for a year", "what-changed", "GitHub switches the alerts off and archives the open ones. Nothing is deleted."],
+      ["Still running", "sort-them", "Turn alerts back on today. The archived ones return and the year starts again."],
+      ["Keep it on", "keep-it-on", "An enforced security configuration stops GitHub from switching alerts off again."],
+    ],
+  },
+  "github-actions-secrets-in-logs": {
+    title: "How a value reaches the log",
+    kind: "flow",
+    icons: [KeyRound, Search, ScrollText],
+    nodes: [
+      ["Secret", "exact-match", "The runner gets the value and works out a few encodings of it when the job starts."],
+      ["Match", "what-gets-through", "Each line is searched for exactly those strings. One extra newline makes a different string."],
+      ["New value", "add-mask", "Tokens your job creates are unknown to the runner until you register them."],
+    ],
+  },
+  "ai-agent-kubernetes-read-only-access": {
+    title: "Three limits, from the cluster outwards",
+    kind: "parts",
+    icons: [UserCheck, Clock, Box],
+    nodes: [
+      ["Account", "the-account", "A ServiceAccount with the view role, in the namespaces you choose and no others."],
+      ["Token", "the-kubeconfig", "It runs out after an hour, and the agent runs where your own kubeconfig doesn't exist."],
+      ["Changes", "changes", "The agent proposes them in a pull request. Your pipeline applies them."],
+    ],
+  },
   "github-actions-lockfile": {
     title: "From a movable tag to one fixed commit",
     kind: "flow",
