@@ -14,12 +14,43 @@ import {
 } from "@/lib/tf-plan";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const SHARE_KEYS = ["plan"];
 
 /** Small plans in the documented `terraform show -json` format. Values are dummies; the tool never reads them. */
+/** What people have at hand most often: the lines terraform plan printed, here from a CI log. */
+const TEXT_EXAMPLE = `Terraform will perform the following actions:
+
+  # aws_db_instance.main must be replaced
+-/+ resource "aws_db_instance" "main" {
+      ~ address           = "main.abc123.eu-west-1.rds.amazonaws.com" -> (known after apply)
+      ~ allocated_storage = 50 -> 100
+      ~ identifier        = "main" -> "main-v2" # forces replacement
+        name              = "shop"
+        # (42 unchanged attributes hidden)
+    }
+
+  # aws_iam_user.old_ci will be destroyed
+  # (because aws_iam_user.old_ci is not in configuration)
+  - resource "aws_iam_user" "old_ci" {
+      - name = "old-ci" -> null
+    }
+
+  # aws_instance.web will be updated in-place
+  ~ resource "aws_instance" "web" {
+        id            = "i-0abc123def4567890"
+      ~ instance_type = "t3.small" -> "t3.medium"
+      ~ tags          = {
+          ~ "Name" = "web" -> "web-1"
+        }
+        # (30 unchanged attributes hidden)
+    }
+
+Plan: 1 to add, 1 to change, 2 to destroy.`;
+
 const EXAMPLES: { label: string; plan: object }[] = [
   {
     label: "Database replaced",
@@ -170,6 +201,11 @@ const EXAMPLES: { label: string; plan: object }[] = [
 
 const pretty = (o: object) => JSON.stringify(o, null, 2);
 
+const PLAN_EXAMPLES = [
+  { label: "Text from a terminal", text: TEXT_EXAMPLE },
+  ...EXAMPLES.map((example) => ({ label: example.label, text: pretty(example.plan) })),
+];
+
 const KIND_LABEL: Record<ChangeKind, string> = {
   create: "Create",
   update: "Update in place",
@@ -281,12 +317,14 @@ function ChangeList({ title, items }: { title: string; items: PlannedChange[] })
 }
 
 export default function PlanExplainer() {
-  const [input, setInput] = useState(() => pretty(EXAMPLES[0].plan));
+  const [input, setInput] = useState(PLAN_EXAMPLES[0].text);
   const deferred = useDeferredValue(input);
   const used = useRef(false);
   const result = useMemo(() => explainPlan(deferred), [deferred]);
 
   // Links carry the redacted plan only: addresses, types and actions, never attribute values.
+  useHandOff("terraform-plan-explainer", "plan-input", change);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("plan");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -316,33 +354,27 @@ export default function PlanExplainer() {
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
-        <FieldLabel htmlFor="plan-input" hint="from terraform show -json plan.out">
-          Plan JSON
-        </FieldLabel>
-        <textarea
+        <PasteBox
           id="plan-input"
+          tool="terraform-plan-explainer"
+          label="Terraform plan"
+          hint="the text or the JSON"
+          placeholder="Paste what terraform plan printed, or the JSON plan, here"
           value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
+          onChange={change}
+          examples={PLAN_EXAMPLES}
+          accept=".json,.txt"
           rows={20}
-          aria-invalid={"error" in result}
-          aria-describedby={"error" in result ? "plan-error plan-privacy" : "plan-privacy"}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+          error={"error" in result ? result.error : undefined}
+          resultId="plan-result"
+          resultText="See what it does"
+          describedBy="plan-privacy"
         />
         <p id="plan-privacy" className="mt-3 text-sm text-text-tertiary">
           Only addresses, types, actions and attribute names are shown. Attribute values are never displayed, and
           share links and the Markdown copy carry only the names of changed attributes, because plans can contain
           passwords and keys.
         </p>
-        <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(pretty(example.plan)) }))}
-          onPick={change}
-          onClear={() => change("")}
-          accept=".json,.txt"
-          canClear={input.length > 0}
-        />
       </div>
 
       <section aria-labelledby="plan-result" aria-live="polite" className="min-w-0 self-start">
@@ -350,9 +382,7 @@ export default function PlanExplainer() {
           What this plan does
         </h2>
         {"error" in result ? (
-          <p id="plan-error" role="alert" className="mt-4 text-primary">
-            {result.error}
-          </p>
+          <InputProblem id="plan-input-error" tool="terraform-plan-explainer" text={input} error={result.error} className="max-lg:hidden" />
         ) : "empty" in result ? (
           <p className="mt-4 type-card-title text-text-primary">{result.empty}</p>
         ) : (

@@ -5,7 +5,9 @@ import CodeBlock from "@/components/site/CodeBlock";
 import { convertIngress, NGINX_PREFIX, shareableInput, type AnnotationRow, type AnnotationStatus, type GatewayNote } from "@/lib/ingress-gateway";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import { FieldLabel, inputClass } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -186,6 +188,8 @@ export default function IngressConverter() {
     }
   }
 
+  useHandOff("ingress-to-gateway-api", "ingress-input", setInput);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("ing");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -222,30 +226,20 @@ export default function IngressConverter() {
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-8">
         <div>
-          <FieldLabel htmlFor="ingress-input" hint="one or more, separated by ---">
-            Ingress YAML
-          </FieldLabel>
-          <textarea
+          <PasteBox
             id="ingress-input"
+            tool="ingress-to-gateway-api"
+            label="Ingress YAML"
+            hint="one or more, separated by ---"
+            placeholder="Paste your Ingress YAML here"
             value={input}
-            onChange={(event) => {
-              touch();
-              setInput(event.target.value);
-            }}
-            spellCheck={false}
-            autoComplete="off"
-            rows={24}
-            aria-invalid={!ok}
-            aria-describedby={ok ? undefined : "ingress-error"}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-          />
-          <InputActions
-            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => { touch(); setInput(example.text); } }))}
-            onPick={(text) => { touch(); setInput(text); }}
-            onClear={() => { touch(); setInput(""); }}
+            onChange={(text) => { touch(); setInput(text); }}
+            examples={EXAMPLES}
             accept=".yaml,.yml"
-            canClear={input.length > 0}
+            rows={24}
+            error={"error" in result ? result.error : undefined}
+            resultId="ingress-result"
+            resultText="See the Gateway and routes"
           />
           <p className="mt-3 text-sm text-text-tertiary">
             From a cluster: <code className="font-mono text-text-secondary [overflow-wrap:anywhere]">kubectl get ingress -A -o yaml</code>. Paste the
@@ -307,9 +301,7 @@ export default function IngressConverter() {
           Result
         </h2>
         {!ok ? (
-          <p id="ingress-error" role="alert" className="mt-4 text-primary [overflow-wrap:anywhere]">
-            {"error" in result && result.error}
-          </p>
+          <InputProblem id="ingress-input-error" tool="ingress-to-gateway-api" text={input} error={"error" in result ? result.error : ""} className="max-lg:hidden" />
         ) : (
           <>
             <p className="mt-3 type-display-md text-text-primary">

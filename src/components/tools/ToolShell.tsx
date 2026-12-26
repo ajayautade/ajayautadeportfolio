@@ -9,7 +9,7 @@ import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl } from "@/lib/site";
 import { getPost } from "@/lib/posts";
-import { getTool, toolGuides, toolNextSteps, toolPath, tools } from "@/lib/tools";
+import { getTool, toolGuides, toolNextSteps, toolPath, toolsByCategory } from "@/lib/tools";
 import type { Faq } from "@/lib/faq";
 
 interface ToolShellProps {
@@ -46,6 +46,7 @@ export default function ToolShell({ slug, lead, description, children, notes, no
           eyebrow="Free tool"
           title={tool.title}
           lead={lead}
+          compact
           crumbs={[
             { name: "Tools", path: "/tools" },
             { name: tool.title, path },
@@ -56,8 +57,8 @@ export default function ToolShell({ slug, lead, description, children, notes, no
           </p>
         </PageHero>
 
-        <section aria-label={tool.title} className="py-12 sm:py-20">
-          <div className="section-container max-w-5xl">
+        <section aria-label={tool.title} className="py-8 sm:py-14">
+          <div className="section-container max-w-6xl">
             {children}
             {nextSteps.length > 0 && (
               <nav aria-labelledby="next-steps-heading" className="mt-16 sm:mt-20">
@@ -139,18 +140,24 @@ export default function ToolShell({ slug, lead, description, children, notes, no
             <h2 id="other-tools-heading" className="type-eyebrow text-text-tertiary">
               Other free tools
             </h2>
-            <ul className="mt-6 border-t border-text-primary">
-              {tools
-                .filter((other) => other.slug !== slug)
-                .map((other) => (
-                  <li key={other.slug} className="border-b border-border">
-                    <Link href={toolPath(other.slug)} className="group grid gap-x-10 gap-y-1 py-5 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,1.4fr)]">
-                      <span className="type-card-title text-text-primary group-hover:text-primary transition-colors">{other.title}</span>
-                      <span className="text-text-secondary">{other.summary}</span>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
+            <div className="mt-6 grid gap-x-10 gap-y-8 border-t border-text-primary pt-6 sm:grid-cols-2 lg:grid-cols-3">
+              {toolsByCategory().map((group) => (
+                <div key={group.id}>
+                  <h3 className="type-card-title text-text-primary">{group.title}</h3>
+                  <ul className="mt-2">
+                    {group.tools
+                      .filter((other) => other.slug !== slug)
+                      .map((other) => (
+                        <li key={other.slug}>
+                          <Link href={toolPath(other.slug)} title={other.summary} className="flex min-h-11 items-center py-1 text-text-secondary transition-colors hover:text-primary">
+                            {other.title}
+                          </Link>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 

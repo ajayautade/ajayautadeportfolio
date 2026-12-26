@@ -17,7 +17,11 @@ npm run audit:mobile   # every sitemap page at 320, 375 and 414px; needs the sit
 npm run indexnow       # after a deploy: tell Bing which pages changed (--since YYYY-MM-DD, --dry-run)
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, types, tests, the build and the phone-layout check on every push and pull request.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, types, tests, the build and the phone-layout check on pull requests, and by hand from the Actions tab. It does not run on `main`, so before pushing straight to `main` run the same checks on your computer:
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
 
 Requires Node.js 20 or newer. A `Dockerfile` builds the standalone output for container hosting.
 

@@ -8,7 +8,8 @@ import { POD_EXAMPLES } from "@/lib/pod-examples";
 import { SEVERITY_LABEL, shareText, toMarkdown, toSummary, troubleshoot, type PodFinding, type PodReport, type Severity } from "@/lib/pod-troubleshoot";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { LineLink, useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const SHARE_KEYS = ["pod"];
@@ -27,7 +28,7 @@ function Finding({ finding: f, titled }: { finding: PodFinding; titled: boolean 
     <li className="border-b border-border py-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`tech-pill ${PILL[f.severity]}`}>{SEVERITY_LABEL[f.severity]}</span>
-        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+        {f.line && <LineLink inputId="pod-input" line={f.line} />}
         {f.container && <span className="min-w-0 break-all font-mono text-xs text-text-tertiary">{f.container}</span>}
       </div>
       {titled && <h4 className="mt-2 break-words type-card-title text-text-primary">{f.title}</h4>}
@@ -122,6 +123,8 @@ export default function PodTroubleshooter() {
     }
   }
 
+  useHandOff("kubernetes-pod-troubleshooter", "pod-input", change);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("pod");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -133,25 +136,20 @@ export default function PodTroubleshooter() {
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
-        <FieldLabel htmlFor="pod-input">Output of kubectl describe pod</FieldLabel>
-        <textarea
+        <PasteBox
           id="pod-input"
+          tool="kubernetes-pod-troubleshooter"
+          label="Output of kubectl describe pod"
+          placeholder="Paste the output of kubectl describe pod here"
           value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          rows={24}
-          aria-invalid={failed}
-          aria-describedby={failed ? "pod-error pod-hint" : "pod-hint"}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-        />
-        <InputActions
-          examples={POD_EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-          onPick={change}
-          onClear={() => change("")}
+          onChange={change}
+          examples={POD_EXAMPLES}
           accept=".txt,.log,.yaml,.yml,.json"
-          canClear={input.length > 0}
+          rows={24}
+          error={failed ? result.error : undefined}
+          resultId="pod-result"
+          resultText={failed ? undefined : "See what is wrong"}
+          describedBy="pod-hint"
         />
         <p id="pod-hint" className="mt-4 text-sm text-text-tertiary">
           Also reads <code className="font-mono text-[13px]">kubectl get pod -o yaml</code>, the tables of{" "}
@@ -165,9 +163,7 @@ export default function PodTroubleshooter() {
           Result
         </h2>
         {failed ? (
-          <p id="pod-error" role="alert" className="mt-4 text-primary">
-            {result.error}
-          </p>
+          <InputProblem id="pod-input-error" tool="kubernetes-pod-troubleshooter" text={input} error={result.error} className="max-lg:hidden" />
         ) : (
           <>
             <p className="mt-3 break-words type-display-md text-text-primary">{headline(result.reports)}</p>

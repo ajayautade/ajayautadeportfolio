@@ -30,13 +30,14 @@ export default function ToolsPage() {
       <main id="main">
         <PageHero
           aside={<SectionArt section="tools" />}
+          compact
           eyebrow="Free tools"
           title="Small tools for everyday infrastructure work."
           lead="The calculations I kept doing by hand or in a scratch file. Each one runs in your browser, with no sign-up, and what you paste is not stored or sent anywhere. Only the repository checkup goes online: it asks GitHub for the public files you point it at."
           crumbs={[{ name: "Tools", path: "/tools" }]}
         />
 
-        <section aria-labelledby="tools-heading" className="py-16 sm:py-24">
+        <section aria-labelledby="tools-heading" className="py-8 sm:py-16">
           <div className="section-container">
             <h2 id="tools-heading" className="type-eyebrow text-text-tertiary">
               {tools.length} tools, by topic

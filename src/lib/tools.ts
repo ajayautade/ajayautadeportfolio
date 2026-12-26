@@ -139,7 +139,7 @@ export const tools: Tool[] = [
     category: "delivery",
     title: "Terraform plan explainer",
     short: "Plan explainer",
-    summary: "Paste the JSON from terraform show -json to see what will be created, changed, replaced or destroyed and which attributes change, with risky deletions flagged first and a Markdown summary for pull requests.",
+    summary: "Paste what terraform plan printed, or its JSON, to see what will be created, changed, replaced or destroyed and which attributes change, with risky deletions flagged first and a Markdown summary for pull requests.",
   },
   {
     slug: "docker-compose-to-kubernetes",
