@@ -63,6 +63,7 @@ import { meta as pgRepack } from "@/content/posts/postgresql-19-repack-concurren
 import { meta as dependabotPaused } from "@/content/posts/dependabot-alerts-paused-inactive-repositories";
 import { meta as secretsInLogs } from "@/content/posts/github-actions-secrets-in-logs";
 import { meta as aiAgentAccess } from "@/content/posts/ai-agent-kubernetes-read-only-access";
+import { meta as alb502 } from "@/content/posts/alb-502-bad-gateway-keep-alive";
 
 export interface PostMeta {
   slug: string;
@@ -153,6 +154,7 @@ export const posts: PostMeta[] = [
   shrinkMlImage,
   oidcTerraform,
   mysqlBackup,
+  alb502,
   secretsInLogs,
   aiAgentAccess,
   helm3End,
