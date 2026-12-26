@@ -58,6 +58,11 @@ import { meta as rdsPg14 } from "@/content/posts/rds-postgresql-14-extended-supp
 import { meta as imageSecrets } from "@/content/posts/secrets-in-docker-image-layers";
 import { meta as tfMinimalRefresh } from "@/content/posts/terraform-minimal-refresh";
 import { meta as azureOutage } from "@/content/posts/azure-storage-outage-december-2026-lessons";
+import { meta as helm3End } from "@/content/posts/helm-3-end-of-life-helm-4";
+import { meta as pgRepack } from "@/content/posts/postgresql-19-repack-concurrently";
+import { meta as dependabotPaused } from "@/content/posts/dependabot-alerts-paused-inactive-repositories";
+import { meta as secretsInLogs } from "@/content/posts/github-actions-secrets-in-logs";
+import { meta as aiAgentAccess } from "@/content/posts/ai-agent-kubernetes-read-only-access";
 
 export interface PostMeta {
   slug: string;
@@ -148,6 +153,11 @@ export const posts: PostMeta[] = [
   shrinkMlImage,
   oidcTerraform,
   mysqlBackup,
+  secretsInLogs,
+  aiAgentAccess,
+  helm3End,
+  dependabotPaused,
+  pgRepack,
 ].sort((a, b) => b.date.localeCompare(a.date));
 
 export const getPost = (slug: string): PostMeta | undefined => posts.find((post) => post.slug === slug);
