@@ -159,7 +159,7 @@ export default function Article() {
         Revoke the key. Do that before you rebuild, before you delete the tag, before you work out who did it. Deleting a tag doesn&rsquo;t reach the machines that already pulled the image. The one in the report was first seen on September 9,
         and four weeks later most of its keys still opened something.
       </p>
-      <p>Then look for others. This is crude, but it needs nothing installed and it lists file names from every layer, including deleted files:</p>
+      <p>Then look for others. This is crude, but it only needs <code>docker</code> and <code>jq</code>, and it lists file names from every layer, including deleted files:</p>
       <CodeBlock lang="bash" title="scan.sh" code={scan} />
       <p>
         On the image above it prints <code>app/.codex/auth.json</code> and <code>app/.env</code>. It only knows the names you give it.

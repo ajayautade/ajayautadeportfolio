@@ -106,7 +106,7 @@ export const services: Service[] = [
   {
     id: "docker-kubernetes",
     heading: "Freelance Docker and Kubernetes consultant",
-    freeTools: ["docker-compose-to-kubernetes", "kubernetes-yaml-to-helm-chart", "kubernetes-resource-calculator", "aws-cost-estimator"],
+    freeTools: ["kubernetes-pod-troubleshooter", "docker-compose-to-kubernetes", "kubernetes-yaml-to-helm-chart", "kubernetes-resource-calculator", "aws-cost-estimator"],
     seoTitle: "Docker and Kubernetes Consulting: Containerise and Deploy",
     seoDescription:
       "Freelance Docker and Kubernetes work: small Docker images, Compose for local development, manifests or Helm charts, health probes and autoscaling.",

@@ -167,8 +167,9 @@ export default function Article() {
       <p>
         Read it in two parts. <code>0/3 nodes are available</code> says the scheduler checked 3 nodes and none
         passed. After the colon, the nodes are grouped by the reason each was ruled out: here, 1 node has a taint
-        the pod does not tolerate and 2 do not have enough memory. Every node has to be ruled out by something,
-        so the counts add up to the number of nodes.
+        the pod does not tolerate and 2 do not have enough memory. Every node is ruled out by something, and a node
+        that is short of both CPU and memory is counted under each, so the counts can add up to more than the number of
+        nodes. The <A href="/tools/kubernetes-pod-troubleshooter">pod troubleshooter</A> splits the event up for you.
       </p>
       <p>
         The part after <code>preemption:</code> says whether evicting lower-priority pods would help. For most

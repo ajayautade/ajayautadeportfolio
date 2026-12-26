@@ -20,6 +20,16 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "docker-permission-denied-non-root-user": {
+    title: "Where the write can fail",
+    kind: "parts",
+    icons: [FolderOpen, HardDrive, UserCheck],
+    nodes: [
+      ["Image", "the-folder", "WORKDIR made the folder as root. Create the ones the app writes to with its own user ID."],
+      ["Volume", "volumes", "Files on a volume keep the owner they had, whatever the new image says. Change it once."],
+      ["Pod", "kubernetes", "The kubelet can't check a user name, so give it a number. A group makes the volume writable."],
+    ],
+  },
   "npm-trusted-publishing-token-deadline": {
     title: "What the publish step does with an old token around",
     kind: "flow",

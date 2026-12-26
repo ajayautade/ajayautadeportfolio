@@ -405,18 +405,21 @@ h1, h2, h3, h4 {
    Quiet on either ground so a wrapped row reads
    as a set, not as a cluster of buttons.
    ============================================ */
-.tech-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.3125rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  background: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
+/* In the components layer, so a utility on the element (a dark "Fix" pill, normal-case) wins over it. */
+@layer components {
+  .tech-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3125rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: var(--color-surface-elevated);
+    color: var(--color-text-secondary);
+  }
 }
 
 /* ============================================

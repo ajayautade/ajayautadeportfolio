@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { checkManifest, type Severity } from "@/lib/k8s-manifest";
+import { applyFixes, planFixes } from "@/lib/fixes";
+import { MANIFEST_FIXES, manifestFindingIds } from "@/lib/k8s-fix";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import CorrectedFile, { CorrectedFileLink } from "./CorrectedFile";
 import { FieldLabel, inputClass, InputActions } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
@@ -144,10 +147,14 @@ const SEVERITY: Record<Severity, { label: string; className: string }> = {
   low: { label: "Consider", className: "bg-transparent border border-border-strong" },
 };
 
+const countFindings = (text: string) => manifestFindingIds(text)?.length ?? 0;
+
 export default function ManifestChecker() {
   const [input, setInput] = useState(EXAMPLES[0].text);
   const used = useRef(false);
   const result = useMemo(() => checkManifest(input), [input]);
+  const options = useMemo(() => planFixes(input, MANIFEST_FIXES, manifestFindingIds), [input]);
+  const correct = useCallback((chosen: ReadonlySet<string>) => applyFixes(input, MANIFEST_FIXES, manifestFindingIds, chosen), [input]);
 
   function change(value: string) {
     setInput(value);
@@ -182,134 +189,153 @@ export default function ManifestChecker() {
         ].join("\n");
 
   return (
-    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <FieldLabel htmlFor="manifest-input">Kubernetes YAML</FieldLabel>
-        <textarea
-          id="manifest-input"
-          value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          rows={24}
-          aria-invalid={"error" in result}
-          aria-describedby={"error" in result ? "manifest-error" : undefined}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-        />
-        <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-          onPick={change}
-          onClear={() => change("")}
-          accept=".yaml,.yml,.json"
-          canClear={input.length > 0}
-        />
+    <>
+      <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <FieldLabel htmlFor="manifest-input">Kubernetes YAML</FieldLabel>
+          <textarea
+            id="manifest-input"
+            value={input}
+            onChange={(event) => change(event.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            rows={24}
+            aria-invalid={"error" in result}
+            aria-describedby={"error" in result ? "manifest-error" : undefined}
+            wrap="off"
+            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+          />
+          <InputActions
+            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
+            onPick={change}
+            onClear={() => change("")}
+            accept=".yaml,.yml,.json"
+            canClear={input.length > 0}
+          />
+        </div>
+
+        <section aria-labelledby="manifest-result" aria-live="polite" className="min-w-0 self-start">
+          <h2 id="manifest-result" className="type-eyebrow text-text-tertiary">
+            Result
+          </h2>
+          {"error" in result || !counts ? (
+            <p id="manifest-error" role="alert" className="mt-4 text-primary">
+              {"error" in result ? result.error : ""}
+            </p>
+          ) : (
+            <>
+              <p className="mt-3 type-display-md text-text-primary">
+                {result.workloads.length === 0
+                  ? "No workloads to check."
+                  : result.findings.length === 0
+                    ? "Nothing to flag."
+                    : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
+              </p>
+              <p className="mt-2 font-mono text-sm text-text-tertiary">
+                {counts.high} fix · {counts.medium} should fix · {counts.low} consider ·{" "}
+                {plural(result.workloads.length, "workload", "workloads")} · {plural(result.containers, "container", "containers")}
+              </p>
+              <CorrectedFileLink options={options} />
+
+              {result.warnings.length > 0 && (
+                <ul className="mt-4 space-y-1 text-sm text-primary">
+                  {result.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              )}
+
+              {result.findings.length > 0 && (
+                <ol className="mt-6 border-t border-text-primary">
+                  {result.findings.map((f, i) => (
+                    <li key={`${f.id}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
+                        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                        <span className="font-mono text-xs text-text-tertiary">
+                          {f.resource}
+                          {f.container ? ` · ${f.container}` : ""}
+                        </span>
+                      </div>
+                      <p className="mt-2 type-card-title text-text-primary">{f.title}</p>
+                      <p className="mt-1 text-sm text-text-secondary">
+                        {f.detail}
+                        {(f.id === "no-resources" || f.id === "no-requests" || f.id === "no-memory-limit") && (
+                          <>
+                            {" "}
+                            <Link href="/tools/kubernetes-resource-calculator">Work out the numbers</Link>.
+                          </>
+                        )}
+                      </p>
+                      {f.fix && (
+                        <pre tabIndex={0} className="panel mt-3 overflow-x-auto px-3 py-2 font-mono text-[13px] leading-[1.6] text-text-primary">
+                          <code>{f.fix}</code>
+                        </pre>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+
+              {result.skipped.length > 0 && (
+                <>
+                  <h3 className="mt-8 type-eyebrow text-text-tertiary">Only the API version checked</h3>
+                  <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                    {result.skipped.map((s) => (
+                      <li key={`${s.kind}-${s.name}-${s.line}`}>
+                        <span className="font-mono text-text-primary">
+                          {s.kind}/{s.name}
+                        </span>{" "}
+                        <span className="text-text-tertiary">(line {s.line}): not a workload</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              {result.passed.length > 0 && (
+                <>
+                  <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
+                  <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                    {result.passed.map((p) => (
+                      <li key={p} className="flex gap-2">
+                        <span aria-hidden="true" className="text-text-primary">
+                          ✓
+                        </span>
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              <ResultActions
+                tool="k8s-manifest"
+                title="Kubernetes manifest check"
+                params={() => ({ manifest: toBase64Url(input) })}
+                topic="Docker & Kubernetes"
+                summary={summary}
+              />
+            </>
+          )}
+        </section>
       </div>
 
-      <section aria-labelledby="manifest-result" aria-live="polite" className="min-w-0 self-start">
-        <h2 id="manifest-result" className="type-eyebrow text-text-tertiary">
-          Result
-        </h2>
-        {"error" in result || !counts ? (
-          <p id="manifest-error" role="alert" className="mt-4 text-primary">
-            {"error" in result ? result.error : ""}
-          </p>
-        ) : (
-          <>
-            <p className="mt-3 type-display-md text-text-primary">
-              {result.workloads.length === 0
-                ? "No workloads to check."
-                : result.findings.length === 0
-                  ? "Nothing to flag."
-                  : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
-            </p>
-            <p className="mt-2 font-mono text-sm text-text-tertiary">
-              {counts.high} fix · {counts.medium} should fix · {counts.low} consider ·{" "}
-              {plural(result.workloads.length, "workload", "workloads")} · {plural(result.containers, "container", "containers")}
-            </p>
-
-            {result.warnings.length > 0 && (
-              <ul className="mt-4 space-y-1 text-sm text-primary">
-                {result.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            )}
-
-            {result.findings.length > 0 && (
-              <ol className="mt-6 border-t border-text-primary">
-                {result.findings.map((f, i) => (
-                  <li key={`${f.id}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                      {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
-                      <span className="font-mono text-xs text-text-tertiary">
-                        {f.resource}
-                        {f.container ? ` · ${f.container}` : ""}
-                      </span>
-                    </div>
-                    <p className="mt-2 type-card-title text-text-primary">{f.title}</p>
-                    <p className="mt-1 text-sm text-text-secondary">
-                      {f.detail}
-                      {(f.id === "no-resources" || f.id === "no-requests" || f.id === "no-memory-limit") && (
-                        <>
-                          {" "}
-                          <Link href="/tools/kubernetes-resource-calculator">Work out the numbers</Link>.
-                        </>
-                      )}
-                    </p>
-                    {f.fix && (
-                      <pre tabIndex={0} className="panel mt-3 overflow-x-auto px-3 py-2 font-mono text-[13px] leading-[1.6] text-text-primary">
-                        <code>{f.fix}</code>
-                      </pre>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {result.skipped.length > 0 && (
-              <>
-                <h3 className="mt-8 type-eyebrow text-text-tertiary">Only the API version checked</h3>
-                <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
-                  {result.skipped.map((s) => (
-                    <li key={`${s.kind}-${s.name}-${s.line}`}>
-                      <span className="font-mono text-text-primary">
-                        {s.kind}/{s.name}
-                      </span>{" "}
-                      <span className="text-text-tertiary">(line {s.line}): not a workload</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            {result.passed.length > 0 && (
-              <>
-                <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
-                <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
-                  {result.passed.map((p) => (
-                    <li key={p} className="flex gap-2">
-                      <span aria-hidden="true" className="text-text-primary">
-                        ✓
-                      </span>
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            <ResultActions
-              tool="k8s-manifest"
-              title="Kubernetes manifest check"
-              params={() => ({ manifest: toBase64Url(input) })}
-              topic="Docker & Kubernetes"
-              summary={summary}
-            />
-          </>
-        )}
-      </section>
-    </div>
+      {options.length > 0 && (
+        <CorrectedFile
+          tool="k8s-manifest"
+          input={input}
+          options={options}
+          correct={correct}
+          countFindings={countFindings}
+          lang="yaml"
+          fileName="manifest.yaml"
+          onUse={(text) => {
+            change(text);
+            document.getElementById("manifest-input")?.focus();
+          }}
+        />
+      )}
+    </>
   );
 }

@@ -261,7 +261,8 @@ export default function Article() {
       <H2 id="diagnosis-order">Finding the cause, in order</H2>
       <p>
         Run these in this order. Most of the time the second or third one answers the question, and the later ones
-        are for the cases where they do not.
+        are for the cases where they do not. If you would rather not read the output yourself, paste step 2 into the{" "}
+        <A href="/tools/kubernetes-pod-troubleshooter">pod troubleshooter</A>.
       </p>
 
       <H3>1. kubectl get pod: is it really crashing, and how often?</H3>

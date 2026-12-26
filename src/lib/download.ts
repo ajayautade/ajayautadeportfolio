@@ -17,7 +17,8 @@ export function downloadName(title: string | undefined): string | undefined {
 export function mimeFor(fileName: string): string {
   if (fileName.endsWith(".json")) return "application/json";
   if (/\.ya?ml$/.test(fileName)) return "application/yaml";
-  return "text/plain";
+  // As text/plain, some browsers save "Dockerfile" as "Dockerfile.txt"
+  return fileName.includes(".") ? "text/plain" : "application/octet-stream";
 }
 
 export interface ArchiveFile {

@@ -68,9 +68,9 @@ export function parseLines(text: string): Line[] {
 }
 
 /** Strips a leading "- " so list items read like plain keys. */
-const bare = (text: string) => text.replace(/^-\s+/, "");
-const keyOf = (text: string) => bare(text).match(/^(["']?)([\w.-]+)\1\s*:(?:\s|$)/)?.[2];
-const valueOf = (text: string) => bare(text).replace(/^(["']?)[\w.-]+\1\s*:\s*/, "");
+export const bare = (text: string) => text.replace(/^-\s+/, "");
+export const keyOf = (text: string) => bare(text).match(/^(["']?)([\w.-]+)\1\s*:(?:\s|$)/)?.[2];
+export const valueOf = (text: string) => bare(text).replace(/^(["']?)[\w.-]+\1\s*:\s*/, "");
 
 export function findJobs(lines: Line[]): Job[] | null {
   const jobsAt = lines.findIndex((l) => l.indent === 0 && keyOf(l.text) === "jobs");
@@ -102,11 +102,11 @@ export function findJobs(lines: Line[]): Job[] | null {
 }
 
 /** Lines of a job that are its own keys (runs-on, permissions, steps...). */
-const jobKeys = (lines: Line[], job: Job) =>
+export const jobKeys = (lines: Line[], job: Job) =>
   lines.slice(job.start, job.end).filter((l) => l.text !== "" && l.indent === job.childIndent && !l.text.startsWith("-"));
 
 /** The run: and script: blocks: each entry is the key line plus its block lines. */
-function scriptBlocks(lines: Line[]): { key: "run" | "script"; lines: Line[] }[] {
+export function scriptBlocks(lines: Line[]): { key: "run" | "script"; lines: Line[] }[] {
   const out: { key: "run" | "script"; lines: Line[] }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
@@ -233,11 +233,11 @@ const OLD_COMMANDS: Record<string, { file: string; disabled: boolean; example: (
 };
 
 /** Event fields that whoever opens the issue, PR, comment or commit can set to any text. */
-const UNTRUSTED_RE =
+export const UNTRUSTED_RE =
   /github\.head_ref|github\.event\.[\w.*\[\]'"-]*?(?:\.title|\.body|\.message|head\.ref|head\.label|head_branch|head\.repo\.default_branch|page_name|author\.name|author\.email|committer\.name|committer\.email)\b/;
 const EXPR_RE = /\$\{\{([^}]*)\}\}/g;
 
-const envNameFor = (expr: string) => {
+export const envNameFor = (expr: string) => {
   const last = expr.trim().split(/[.\s]/).filter(Boolean).pop() ?? "VALUE";
   return last.replace(/[^\w]/g, "_").toUpperCase();
 };

@@ -4,9 +4,9 @@ import ToolShell from "@/components/tools/ToolShell";
 import WorkflowChecker from "@/components/tools/WorkflowChecker";
 import { site } from "@/lib/site";
 
-const title = "GitHub Actions Workflow Security Checker";
+const title = "GitHub Actions Workflow Checker and Fixer";
 const description =
-  "Free GitHub Actions checker: find unpinned and outdated actions, missing permissions, script injection, long-lived cloud keys and jobs without timeouts.";
+  "Paste a GitHub Actions workflow, get a corrected one back: actions pinned to commits, script injection closed, read-only token, timeouts and current versions.";
 const path = "/tools/github-actions-workflow-checker";
 
 export const metadata: Metadata = {
@@ -20,10 +20,35 @@ export default function WorkflowCheckerPage() {
   return (
     <ToolShell
       slug="github-actions-workflow-checker"
-      lead="Paste a GitHub Actions workflow to find what could leak your secrets, run code you did not review or hang for six hours."
+      lead="Paste a GitHub Actions workflow to find what could leak your secrets, run code you did not review or hang for six hours, and get a corrected file back."
+      privacy="Your workflow is checked in your browser and never sent anywhere. Only if you press “Pin actions” does your browser ask GitHub for the commits, with the names and tags of the actions."
       description={description}
       notesHeading="What the checks look for"
       notes={[
+        {
+          title: "What the corrected file changes",
+          body: (
+            <>
+              Event text moves out of scripts into <code>env</code>, and old commands write to{" "}
+              <code>$GITHUB_OUTPUT</code> and its siblings. Those are already ticked. A read-only token, a timeout, one
+              deploy at a time and newer action versions wait for your tick, because they can change what a run does. If the
+              file shows a job that pushes, publishes or comments, the read-only token isn&apos;t offered. Scripts for
+              PowerShell or Python are left as they are.
+            </>
+          ),
+        },
+        {
+          title: "How pinning works",
+          body: (
+            <>
+              Press the button and your browser asks GitHub which commit each tag points at now, then writes{" "}
+              <code>@&lt;commit&gt; # v7</code>. That fixes the version you run; it says nothing about whether the code is
+              good. GitHub answers 60 of these an hour from one network without a sign-in.{" "}
+              <Link href="/blog/github-actions-pin-commit-sha">My article on pinning</Link> explains how to keep the commits up
+              to date.
+            </>
+          ),
+        },
         {
           title: "Pin actions to a commit",
           body: (

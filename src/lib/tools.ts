@@ -1,6 +1,6 @@
 import type { SearchDoc } from "./post-search";
 
-/** The free tools. Each runs entirely in the browser; only the repository checkup makes a request, to GitHub. */
+/** The free tools. Each runs entirely in the browser; only the repository checkup and, on request, the workflow checker ask GitHub something. */
 export interface Tool {
   slug: string;
   title: string;
@@ -22,6 +22,13 @@ export const toolCategories: { id: ToolCategoryId; title: string; blurb: string 
 ];
 
 export const tools: Tool[] = [
+  {
+    slug: "kubernetes-pod-troubleshooter",
+    category: "kubernetes",
+    title: "Kubernetes pod troubleshooter",
+    short: "Pod troubleshooter",
+    summary: "Paste the output of kubectl describe pod to see why a pod is in CrashLoopBackOff, ImagePullBackOff, Pending or OOMKilled. You get the line that shows it, the fix, and the next kubectl command with your pod's name filled in.",
+  },
   {
     slug: "mcp-config-checker",
     category: "ai",
@@ -97,7 +104,7 @@ export const tools: Tool[] = [
     category: "kubernetes",
     title: "Dockerfile checker",
     short: "Dockerfile checker",
-    summary: "Paste a Dockerfile to find unpinned images, root users, secrets in ENV, cache-busting COPY order, pipes without pipefail and broken stage references, with the fix for each.",
+    summary: "Paste a Dockerfile to find unpinned images, root users, secrets in ENV, cache-busting COPY order, pipes without pipefail and broken stage references. You get the fix for each, and a corrected Dockerfile to copy or download.",
   },
   {
     slug: "aws-cost-estimator",
@@ -118,14 +125,14 @@ export const tools: Tool[] = [
     category: "delivery",
     title: "GitHub Actions workflow checker",
     short: "Workflow checker",
-    summary: "Paste a workflow file to find unpinned or outdated actions, deprecated commands like set-output, missing permissions, script injection, long-lived cloud keys and jobs with no timeout, with the fix for each.",
+    summary: "Paste a workflow file to find unpinned or outdated actions, deprecated commands like set-output, missing permissions, script injection, long-lived cloud keys and jobs with no timeout. You get a corrected workflow back, and can pin every action to its commit with one button.",
   },
   {
     slug: "kubernetes-manifest-checker",
     category: "kubernetes",
     title: "Kubernetes manifest checker",
     short: "Manifest checker",
-    summary: "Paste Kubernetes YAML to find removed API versions, selectors that don't match, latest image tags, missing requests, limits and probes, and containers running as root, with the fix for each.",
+    summary: "Paste Kubernetes YAML to find removed API versions, selectors that don't match, latest image tags, missing requests, limits and probes, and containers running as root. You get corrected YAML back: probes, limits, security settings, Secrets and old Ingress objects rewritten.",
   },
   {
     slug: "terraform-plan-explainer",
@@ -214,6 +221,11 @@ export const toolSearchDocs = (): SearchDoc[] =>
  * Each text says what the other tool does for them, in one line.
  */
 export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
+  "kubernetes-pod-troubleshooter": [
+    { slug: "kubernetes-manifest-checker", text: "Check the Deployment for missing probes, limits and root containers before the next release." },
+    { slug: "kubernetes-resource-calculator", text: "Pick requests and limits after an OOMKilled, and see how many pods fit on a node." },
+    { slug: "prometheus-alert-rule-builder", text: "Build an alert that tells you about the next crash loop." },
+  ],
   "mcp-config-checker": [
     { slug: "github-repository-checkup", text: "Check the Dockerfiles, workflows and manifests in the repository the assistant works on." },
     { slug: "iam-policy-explainer", text: "Read what the AWS keys you give a server can really do." },
@@ -251,6 +263,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
     { slug: "kubernetes-resource-calculator", text: "Work out requests and limits, and how many pods fit on a node." },
   ],
   "kubernetes-manifest-checker": [
+    { slug: "kubernetes-pod-troubleshooter", text: "The pod is already failing? Paste kubectl describe pod to find out why." },
     { slug: "github-repository-checkup", text: "Check every manifest in a public repository at once, with its Dockerfiles and workflows." },
     { slug: "kubernetes-yaml-to-helm-chart", text: "Turn the fixed manifests into a Helm chart." },
     { slug: "kubernetes-resource-calculator", text: "Pick requests and limits for the containers it flagged." },
@@ -321,6 +334,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
  * Checked against the published posts in tools.test.ts.
  */
 export const toolGuides: Record<string, string[]> = {
+  "kubernetes-pod-troubleshooter": ["kubernetes-crashloopbackoff", "kubernetes-oomkilled-exit-code-137", "kubernetes-imagepullbackoff", "kubernetes-pod-pending-failedscheduling", "kubernetes-liveness-readiness-startup-probes"],
   "mcp-config-checker": ["mcp-server-security-config"],
   "ssl-certificate-decoder": ["tls-certificate-lifetime-47-days"],
   "github-actions-cost-calculator": ["github-actions-vs-jenkins-small-team", "github-actions-lockfile"],
@@ -331,9 +345,9 @@ export const toolGuides: Record<string, string[]> = {
   "ingress-to-gateway-api": ["ingress-nginx-retirement-gateway-api-migration"],
   "docker-compose-to-kubernetes": ["do-you-need-kubernetes-small-team", "socketio-chat-app-nginx-docker-kubernetes"],
   "kubernetes-yaml-to-helm-chart": ["helm-chart-dev-prod-values", "gitops-argocd-github-actions-eks"],
-  "kubernetes-manifest-checker": ["kubernetes-1-38-upgrade", "kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff"],
+  "kubernetes-manifest-checker": ["docker-permission-denied-non-root-user", "kubernetes-1-38-upgrade", "kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff"],
   "kubernetes-resource-calculator": ["kubernetes-oomkilled-exit-code-137", "kubernetes-pod-pending-failedscheduling", "eks-cluster-cost-per-month"],
-  "dockerfile-checker": ["shrink-ml-docker-image-multi-stage-build", "secrets-in-docker-image-layers", "django-react-docker-compose-production"],
+  "dockerfile-checker": ["docker-permission-denied-non-root-user", "shrink-ml-docker-image-multi-stage-build", "secrets-in-docker-image-layers", "django-react-docker-compose-production"],
   "prometheus-alert-rule-builder": ["kubernetes-prometheus-alert-rules", "prometheus-grafana-docker-compose-alerts"],
   "uptime-error-budget-calculator": ["kubernetes-prometheus-alert-rules", "azure-storage-outage-december-2026-lessons", "production-launch-checklist"],
   "s3-bucket-policy-generator": ["terraform-remote-state-s3-locking", "mysql-backup-to-s3-bash-cron"],

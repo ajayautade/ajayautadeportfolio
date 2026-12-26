@@ -161,7 +161,9 @@ export default function Article() {
         the image name it quotes the error the runtime got back, and that error usually comes straight from the
         registry. <code>Error: ErrImagePull</code> and <code>Error: ImagePullBackOff</code> underneath only repeat
         the status. If the events have already aged out, <code>kubectl get events -n shop --sort-by=.metadata.creationTimestamp</code>{" "}
-        shows what is left, and deleting the pod so its controller creates a new one gives you a fresh set.
+        shows what is left, and deleting the pod so its controller creates a new one gives you a fresh set. The{" "}
+        <A href="/tools/kubernetes-pod-troubleshooter">pod troubleshooter</A> picks out the right line if you paste the
+        whole description.
       </p>
       <p>
         Then check which image the pod is really asking for. The manifest in Git is not always what reached the

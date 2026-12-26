@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { checkWorkflow, type Severity } from "@/lib/gha-workflow";
+import { planFixes } from "@/lib/fixes";
+import { correctWorkflow, type Pins, WORKFLOW_FIXES, workflowFindingIds } from "@/lib/gha-fix";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import CorrectedFile, { CorrectedFileLink } from "./CorrectedFile";
 import { FieldLabel, inputClass, InputActions } from "./fields";
+import PinActions from "./PinActions";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -108,10 +112,18 @@ const SEVERITY: Record<Severity, { label: string; className: string }> = {
   low: { label: "Consider", className: "bg-transparent border border-border-strong" },
 };
 
+const countFindings = (text: string) => workflowFindingIds(text)?.length ?? 0;
+
 export default function WorkflowChecker() {
   const [input, setInput] = useState(EXAMPLES[0].text);
   const used = useRef(false);
   const result = useMemo(() => checkWorkflow(input), [input]);
+  const options = useMemo(() => planFixes(input, WORKFLOW_FIXES, workflowFindingIds), [input]);
+  const [pins, setPins] = useState<Pins>({});
+  const correct = useCallback((chosen: ReadonlySet<string>) => correctWorkflow(input, chosen, pins), [input, pins]);
+
+  // Actions on a tag or branch can be pinned even when nothing else needs correcting
+  const unpinned = !("error" in result) && result.findings.some((f) => f.id === "unpinned");
 
   function change(value: string) {
     setInput(value);
@@ -142,108 +154,129 @@ export default function WorkflowChecker() {
         ].join("\n");
 
   return (
-    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <FieldLabel htmlFor="workflow-input">Workflow file</FieldLabel>
-        <textarea
-          id="workflow-input"
-          value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          rows={20}
-          aria-invalid={"error" in result}
-          aria-describedby={"error" in result ? "workflow-error" : undefined}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-        />
-        <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-          onPick={change}
-          onClear={() => change("")}
-          accept=".yaml,.yml"
-          canClear={input.length > 0}
-        />
-      </div>
+    <>
+      <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <FieldLabel htmlFor="workflow-input">Workflow file</FieldLabel>
+          <textarea
+            id="workflow-input"
+            value={input}
+            onChange={(event) => change(event.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            rows={20}
+            aria-invalid={"error" in result}
+            aria-describedby={"error" in result ? "workflow-error" : undefined}
+            wrap="off"
+            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+          />
+          <InputActions
+            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
+            onPick={change}
+            onClear={() => change("")}
+            accept=".yaml,.yml"
+            canClear={input.length > 0}
+          />
+        </div>
 
-      <section aria-labelledby="workflow-result" aria-live="polite" className="min-w-0 self-start">
-        <h2 id="workflow-result" className="type-eyebrow text-text-tertiary">
-          Result
-        </h2>
-        {"error" in result || !counts ? (
-          <p id="workflow-error" role="alert" className="mt-4 text-primary">
-            {"error" in result ? result.error : ""}
-          </p>
-        ) : (
-          <>
-            <p className="mt-3 type-display-md text-text-primary">
-              {result.findings.length === 0
-                ? "Nothing to flag."
-                : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
+        <section aria-labelledby="workflow-result" aria-live="polite" className="min-w-0 self-start">
+          <h2 id="workflow-result" className="type-eyebrow text-text-tertiary">
+            Result
+          </h2>
+          {"error" in result || !counts ? (
+            <p id="workflow-error" role="alert" className="mt-4 text-primary">
+              {"error" in result ? result.error : ""}
             </p>
-            <p className="mt-2 font-mono text-sm text-text-tertiary">
-              {counts.high} fix · {counts.medium} should fix · {counts.low} consider · {result.jobs}{" "}
-              {result.jobs === 1 ? "job" : "jobs"} · {result.actions} {result.actions === 1 ? "action" : "actions"}
-            </p>
+          ) : (
+            <>
+              <p className="mt-3 type-display-md text-text-primary">
+                {result.findings.length === 0
+                  ? "Nothing to flag."
+                  : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
+              </p>
+              <p className="mt-2 font-mono text-sm text-text-tertiary">
+                {counts.high} fix · {counts.medium} should fix · {counts.low} consider · {result.jobs}{" "}
+                {result.jobs === 1 ? "job" : "jobs"} · {result.actions} {result.actions === 1 ? "action" : "actions"}
+              </p>
+              <CorrectedFileLink options={options} />
 
-            {result.findings.length > 0 && (
-              <ol className="mt-6 border-t border-text-primary">
-                {result.findings.map((f, i) => (
-                  <li key={`${f.id}-${f.line ?? "x"}-${i}`} className="border-b border-border py-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                      {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
-                    </div>
-                    <p className="mt-2 type-card-title text-text-primary break-words">{f.title}</p>
-                    <p className="mt-1 text-sm text-text-secondary">{f.detail}</p>
-                    <p className="mt-2 text-sm text-text-primary">
-                      <span className="font-medium">Fix:</span> {f.fix}
-                    </p>
-                    {f.snippet && (
-                      <pre className="panel mt-3 overflow-x-auto px-3 py-2 font-mono text-xs leading-[1.6] text-text-primary">
-                        <code>{f.snippet}</code>
-                      </pre>
-                    )}
-                    {f.links && f.links.length > 0 && (
-                      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                        {f.links.map((link) => (
-                          <Link key={link.href} href={link.href} className="text-primary underline underline-offset-2">
-                            {link.label}
-                          </Link>
-                        ))}
+              {result.findings.length > 0 && (
+                <ol className="mt-6 border-t border-text-primary">
+                  {result.findings.map((f, i) => (
+                    <li key={`${f.id}-${f.line ?? "x"}-${i}`} className="border-b border-border py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
+                        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                      </div>
+                      <p className="mt-2 type-card-title text-text-primary break-words">{f.title}</p>
+                      <p className="mt-1 text-sm text-text-secondary">{f.detail}</p>
+                      <p className="mt-2 text-sm text-text-primary">
+                        <span className="font-medium">Fix:</span> {f.fix}
                       </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {result.passed.length > 0 && (
-              <>
-                <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
-                <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
-                  {result.passed.map((p) => (
-                    <li key={p} className="flex gap-2">
-                      <span aria-hidden="true" className="text-text-primary">
-                        ✓
-                      </span>
-                      {p}
+                      {f.snippet && (
+                        <pre className="panel mt-3 overflow-x-auto px-3 py-2 font-mono text-xs leading-[1.6] text-text-primary">
+                          <code>{f.snippet}</code>
+                        </pre>
+                      )}
+                      {f.links && f.links.length > 0 && (
+                        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                          {f.links.map((link) => (
+                            <Link key={link.href} href={link.href} className="text-primary underline underline-offset-2">
+                              {link.label}
+                            </Link>
+                          ))}
+                        </p>
+                      )}
                     </li>
                   ))}
-                </ul>
-              </>
-            )}
+                </ol>
+              )}
 
-            <ResultActions
-              tool="gha-workflow"
-              title="GitHub Actions workflow check"
-              params={() => ({ workflow: toBase64Url(input) })}
-              topic="CI/CD automation"
-              summary={summary}
-            />
-          </>
-        )}
-      </section>
-    </div>
+              {result.passed.length > 0 && (
+                <>
+                  <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
+                  <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                    {result.passed.map((p) => (
+                      <li key={p} className="flex gap-2">
+                        <span aria-hidden="true" className="text-text-primary">
+                          ✓
+                        </span>
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              <ResultActions
+                tool="gha-workflow"
+                title="GitHub Actions workflow check"
+                params={() => ({ workflow: toBase64Url(input) })}
+                topic="CI/CD automation"
+                summary={summary}
+              />
+            </>
+          )}
+        </section>
+      </div>
+
+      {(options.length > 0 || unpinned) && (
+        <CorrectedFile
+          tool="gha-workflow"
+          input={input}
+          options={options}
+          correct={correct}
+          countFindings={countFindings}
+          lang="yaml"
+          fileName="workflow.yml"
+          onUse={(text) => {
+            change(text);
+            document.getElementById("workflow-input")?.focus();
+          }}
+        >
+          {(corrected) => <PinActions workflow={corrected} onPins={(found) => setPins((now) => ({ ...now, ...found }))} />}
+        </CorrectedFile>
+      )}
+    </>
   );
 }

@@ -53,12 +53,14 @@ import Tls47Days, { headings as tls47DaysHeadings } from "./tls-certificate-life
 import K8s138, { headings as k8s138Headings } from "./kubernetes-1-38-upgrade";
 import NpmTrusted, { headings as npmTrustedHeadings } from "./npm-trusted-publishing-token-deadline";
 import RdsPg14, { headings as rdsPg14Headings } from "./rds-postgresql-14-extended-support-cost";
+import DockerNonRoot, { headings as dockerNonRootHeadings } from "./docker-permission-denied-non-root-user";
 import ImageSecrets, { headings as imageSecretsHeadings } from "./secrets-in-docker-image-layers";
 import TfMinimalRefresh, { headings as tfMinimalRefreshHeadings } from "./terraform-minimal-refresh";
 import AzureOutage, { headings as azureOutageHeadings } from "./azure-storage-outage-december-2026-lessons";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "docker-permission-denied-non-root-user": { Body: DockerNonRoot, headings: dockerNonRootHeadings },
   "npm-trusted-publishing-token-deadline": { Body: NpmTrusted, headings: npmTrustedHeadings },
   "rds-postgresql-14-extended-support-cost": { Body: RdsPg14, headings: rdsPg14Headings },
   "secrets-in-docker-image-layers": { Body: ImageSecrets, headings: imageSecretsHeadings },

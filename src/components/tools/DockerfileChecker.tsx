@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { checkDockerfile, type Severity } from "@/lib/dockerfile";
+import { applyFixes, planFixes } from "@/lib/fixes";
+import { DOCKERFILE_FIXES, dockerfileFindingIds } from "@/lib/dockerfile-fix";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import CorrectedFile, { CorrectedFileLink } from "./CorrectedFile";
 import { FieldLabel, inputClass, InputActions } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
@@ -58,10 +61,14 @@ const SEVERITY: Record<Severity, { label: string; className: string }> = {
   low: { label: "Consider", className: "bg-transparent border border-border-strong" },
 };
 
+const countFindings = (text: string) => dockerfileFindingIds(text)?.length ?? 0;
+
 export default function DockerfileChecker() {
   const [input, setInput] = useState(EXAMPLES[0].text);
   const used = useRef(false);
   const result = useMemo(() => checkDockerfile(input), [input]);
+  const options = useMemo(() => planFixes(input, DOCKERFILE_FIXES, dockerfileFindingIds), [input]);
+  const correct = useCallback((chosen: ReadonlySet<string>) => applyFixes(input, DOCKERFILE_FIXES, dockerfileFindingIds, chosen), [input]);
 
   function change(value: string) {
     setInput(value);
@@ -92,91 +99,110 @@ export default function DockerfileChecker() {
         ].join("\n");
 
   return (
-    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <FieldLabel htmlFor="dockerfile-input">Dockerfile</FieldLabel>
-        <textarea
-          id="dockerfile-input"
-          value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          rows={20}
-          aria-invalid={"error" in result}
-          aria-describedby={"error" in result ? "dockerfile-error" : undefined}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-        />
-        <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-          onPick={change}
-          onClear={() => change("")}
-          accept="Dockerfile,.dockerfile,.txt"
-          canClear={input.length > 0}
-        />
-      </div>
+    <>
+      <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <FieldLabel htmlFor="dockerfile-input">Dockerfile</FieldLabel>
+          <textarea
+            id="dockerfile-input"
+            value={input}
+            onChange={(event) => change(event.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            rows={20}
+            aria-invalid={"error" in result}
+            aria-describedby={"error" in result ? "dockerfile-error" : undefined}
+            wrap="off"
+            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+          />
+          <InputActions
+            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
+            onPick={change}
+            onClear={() => change("")}
+            accept="Dockerfile,.dockerfile,.txt"
+            canClear={input.length > 0}
+          />
+        </div>
 
-      <section aria-labelledby="dockerfile-result" aria-live="polite" className="min-w-0 self-start">
-        <h2 id="dockerfile-result" className="type-eyebrow text-text-tertiary">
-          Result
-        </h2>
-        {"error" in result || !counts ? (
-          <p id="dockerfile-error" role="alert" className="mt-4 text-primary">
-            {"error" in result ? result.error : ""}
-          </p>
-        ) : (
-          <>
-            <p className="mt-3 type-display-md text-text-primary">
-              {result.findings.length === 0
-                ? "Nothing to flag."
-                : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
+        <section aria-labelledby="dockerfile-result" aria-live="polite" className="min-w-0 self-start">
+          <h2 id="dockerfile-result" className="type-eyebrow text-text-tertiary">
+            Result
+          </h2>
+          {"error" in result || !counts ? (
+            <p id="dockerfile-error" role="alert" className="mt-4 text-primary">
+              {"error" in result ? result.error : ""}
             </p>
-            <p className="mt-2 font-mono text-sm text-text-tertiary">
-              {counts.high} fix · {counts.medium} should fix · {counts.low} consider · {result.instructions.length} instructions ·{" "}
-              {result.stages} {result.stages === 1 ? "stage" : "stages"}
-            </p>
+          ) : (
+            <>
+              <p className="mt-3 type-display-md text-text-primary">
+                {result.findings.length === 0
+                  ? "Nothing to flag."
+                  : `${result.findings.length} ${result.findings.length === 1 ? "thing" : "things"} to look at`}
+              </p>
+              <p className="mt-2 font-mono text-sm text-text-tertiary">
+                {counts.high} fix · {counts.medium} should fix · {counts.low} consider · {result.instructions.length} instructions ·{" "}
+                {result.stages} {result.stages === 1 ? "stage" : "stages"}
+              </p>
+              <CorrectedFileLink options={options} />
 
-            {result.findings.length > 0 && (
-              <ol className="mt-6 border-t border-text-primary">
-                {result.findings.map((f, i) => (
-                  <li key={`${f.id}-${f.line ?? i}`} className="border-b border-border py-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                      {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
-                    </div>
-                    <p className="mt-2 type-card-title text-text-primary">{f.title}</p>
-                    <p className="mt-1 text-sm text-text-secondary">{f.detail}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {result.passed.length > 0 && (
-              <>
-                <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
-                <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
-                  {result.passed.map((p) => (
-                    <li key={p} className="flex gap-2">
-                      <span aria-hidden="true" className="text-text-primary">
-                        ✓
-                      </span>
-                      {p}
+              {result.findings.length > 0 && (
+                <ol className="mt-6 border-t border-text-primary">
+                  {result.findings.map((f, i) => (
+                    <li key={`${f.id}-${f.line ?? i}`} className="border-b border-border py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
+                        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                      </div>
+                      <p className="mt-2 type-card-title text-text-primary">{f.title}</p>
+                      <p className="mt-1 text-sm text-text-secondary">{f.detail}</p>
                     </li>
                   ))}
-                </ul>
-              </>
-            )}
+                </ol>
+              )}
 
-            <ResultActions
-              tool="dockerfile"
-              title="Dockerfile check"
-              params={() => ({ dockerfile: toBase64Url(input) })}
-              topic="Docker & Kubernetes"
-              summary={summary}
-            />
-          </>
-        )}
-      </section>
-    </div>
+              {result.passed.length > 0 && (
+                <>
+                  <h3 className="mt-8 type-eyebrow text-text-tertiary">Looks right</h3>
+                  <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                    {result.passed.map((p) => (
+                      <li key={p} className="flex gap-2">
+                        <span aria-hidden="true" className="text-text-primary">
+                          ✓
+                        </span>
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              <ResultActions
+                tool="dockerfile"
+                title="Dockerfile check"
+                params={() => ({ dockerfile: toBase64Url(input) })}
+                topic="Docker & Kubernetes"
+                summary={summary}
+              />
+            </>
+          )}
+        </section>
+      </div>
+
+      {options.length > 0 && (
+        <CorrectedFile
+          tool="dockerfile"
+          input={input}
+          options={options}
+          correct={correct}
+          countFindings={countFindings}
+          lang="dockerfile"
+          fileName="Dockerfile"
+          onUse={(text) => {
+            change(text);
+            document.getElementById("dockerfile-input")?.focus();
+          }}
+        />
+      )}
+    </>
   );
 }

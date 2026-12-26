@@ -233,6 +233,7 @@ export default function Article() {
       <p>
         <strong>Last State</strong> is the run that died; <strong>State</strong> is the one running now. Check the limit in
         the same output, because it may not be the one in your manifest: a LimitRange in the namespace can set a default.
+        The <A href="/tools/kubernetes-pod-troubleshooter">pod troubleshooter</A> reads these fields from a pasted description.
         To get the reason, exit code and time for every container in the pod on one line each:
       </p>
       <CodeBlock lang="bash" code={jsonpath} />

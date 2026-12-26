@@ -25,6 +25,7 @@ describe("downloadName", () => {
     expect(mimeFor("a.json")).toBe("application/json");
     expect(mimeFor("a.yml")).toBe("application/yaml");
     expect(mimeFor("main.tf")).toBe("text/plain");
+    expect(mimeFor("Dockerfile")).toBe("application/octet-stream");
   });
 });
 

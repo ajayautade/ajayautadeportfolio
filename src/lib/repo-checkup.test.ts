@@ -3,6 +3,7 @@ import {
   badgeMarkdown,
   badgeSvg,
   buildReport,
+  checkerHref,
   checkFile,
   fileScore,
   fileUrl,
@@ -18,6 +19,7 @@ import {
   type RepoRef,
   type TreeFile,
 } from "./repo-checkup";
+import { decodeHash, fromBase64Url } from "./share";
 
 const COMMIT = "b5605bdd5d80c67a29d705490a041e5577b22e48";
 const repo: RepoRef = { owner: "octo", name: "app" };
@@ -199,6 +201,17 @@ const sample = () =>
       ["notes.yaml", "a: 1"],
     ]),
   });
+
+describe("checkerHref", () => {
+  it("opens a file in its own checker with the text in the hash", () => {
+    const [api, docker] = sample().files;
+    expect(checkerHref(api)).toMatch(/^\/tools\/kubernetes-manifest-checker#manifest=/);
+    const params = decodeHash(new URL(checkerHref(docker)!, "https://example.com").hash);
+    expect(fromBase64Url(params.get("dockerfile")!)).toBe(GOOD_DOCKERFILE);
+    expect(checkerHref({ ...docker, text: "x".repeat(20_001) })).toBeNull();
+    expect(checkerHref({ ...docker, text: undefined })).toBeNull();
+  });
+});
 
 describe("buildReport", () => {
   it("scores the files it could judge and says what it left out", () => {
