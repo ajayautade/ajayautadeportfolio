@@ -7,8 +7,10 @@ import { planFixes } from "@/lib/fixes";
 import { correctWorkflow, type Pins, WORKFLOW_FIXES, workflowFindingIds } from "@/lib/gha-fix";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import CopyButton from "@/components/site/CopyButton";
 import CorrectedFile, { CorrectedFileLink } from "./CorrectedFile";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { LineLink, replaceInBox, thingsToLookAt, useHandOff } from "./PasteBox";
 import PinActions from "./PinActions";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
@@ -133,6 +135,8 @@ export default function WorkflowChecker() {
     }
   }
 
+  useHandOff("github-actions-workflow-checker", "workflow-input", change);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("workflow");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -157,25 +161,19 @@ export default function WorkflowChecker() {
     <>
       <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <FieldLabel htmlFor="workflow-input">Workflow file</FieldLabel>
-          <textarea
+          <PasteBox
             id="workflow-input"
+            tool="github-actions-workflow-checker"
+            label="Workflow file"
+            placeholder="Paste a file from .github/workflows here"
             value={input}
-            onChange={(event) => change(event.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-            rows={20}
-            aria-invalid={"error" in result}
-            aria-describedby={"error" in result ? "workflow-error" : undefined}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-          />
-          <InputActions
-            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-            onPick={change}
-            onClear={() => change("")}
+            onChange={change}
+            examples={EXAMPLES}
             accept=".yaml,.yml"
-            canClear={input.length > 0}
+            rows={20}
+            error={"error" in result ? result.error : undefined}
+            resultId="workflow-result"
+            resultText={"error" in result ? undefined : thingsToLookAt(result.findings.length)}
           />
         </div>
 
@@ -184,9 +182,7 @@ export default function WorkflowChecker() {
             Result
           </h2>
           {"error" in result || !counts ? (
-            <p id="workflow-error" role="alert" className="mt-4 text-primary">
-              {"error" in result ? result.error : ""}
-            </p>
+            <InputProblem id="workflow-input-error" tool="github-actions-workflow-checker" text={input} error={"error" in result ? result.error : ""} className="max-lg:hidden" />
           ) : (
             <>
               <p className="mt-3 type-display-md text-text-primary">
@@ -206,7 +202,7 @@ export default function WorkflowChecker() {
                     <li key={`${f.id}-${f.line ?? "x"}-${i}`} className="border-b border-border py-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                        {f.line && <LineLink inputId="workflow-input" line={f.line} />}
                       </div>
                       <p className="mt-2 type-card-title text-text-primary break-words">{f.title}</p>
                       <p className="mt-1 text-sm text-text-secondary">{f.detail}</p>
@@ -248,6 +244,12 @@ export default function WorkflowChecker() {
                 </>
               )}
 
+              {result.findings.length > 0 && (
+                <p className="mt-6">
+                  <CopyButton text={summary} label="Copy the findings" />
+                </p>
+              )}
+
               <ResultActions
                 tool="gha-workflow"
                 title="GitHub Actions workflow check"
@@ -269,10 +271,7 @@ export default function WorkflowChecker() {
           countFindings={countFindings}
           lang="yaml"
           fileName="workflow.yml"
-          onUse={(text) => {
-            change(text);
-            document.getElementById("workflow-input")?.focus();
-          }}
+          onUse={(text) => replaceInBox("workflow-input", text)}
         >
           {(corrected) => <PinActions workflow={corrected} onPins={(found) => setPins((now) => ({ ...now, ...found }))} />}
         </CorrectedFile>

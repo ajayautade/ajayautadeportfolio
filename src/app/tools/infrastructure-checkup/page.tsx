@@ -33,6 +33,7 @@ export default function InfrastructureCheckupPage() {
       <SiteHeader />
       <main id="main">
         <PageHero
+          compact
           eyebrow="Free tool"
           title="Infrastructure checkup"
           lead={`${checkupQuestions.length} yes-or-no questions about how your application is run. At the end you get a score for each area and a list of gaps in the order I would fix them, each with a first step and a link to how.`}

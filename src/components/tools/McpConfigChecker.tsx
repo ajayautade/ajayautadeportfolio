@@ -9,7 +9,8 @@ import CopyButton from "@/components/site/CopyButton";
 import { checkMcpConfig, type McpFinding, type McpReport, type Severity } from "@/lib/mcp-config";
 import { contactHref } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { LineLink, thingsToLookAt, useHandOff } from "./PasteBox";
 
 const EXAMPLES: { label: string; text: string }[] = [
   {
@@ -110,34 +111,33 @@ export default function McpConfigChecker() {
     }
   }
 
+  useHandOff("mcp-config-checker", "mcp-input", change);
+
   const report = "error" in result ? null : result;
+  // “Expected a value, found x” only helps when the text is JSON at all
+  const notJson = input.trim() !== "" && !/^\s*(?:[{[]|\/[/*])/.test(input);
+  const problem = !("error" in result) ? "" : notJson ? "This is not an MCP configuration. It should be JSON that starts with {." : `${result.line ? `Line ${result.line}: ` : ""}${result.error}`;
   const count = (severity: Severity) => report?.findings.filter((f) => f.severity === severity).length ?? 0;
   const counts = { high: count("high"), medium: count("medium"), low: count("low") };
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
-        <FieldLabel htmlFor="mcp-input" hint=".mcp.json, .cursor/mcp.json, .vscode/mcp.json">
-          MCP configuration
-        </FieldLabel>
-        <textarea
+        <PasteBox
           id="mcp-input"
+          tool="mcp-config-checker"
+          label="MCP configuration"
+          hint=".mcp.json, .cursor/mcp.json, .vscode/mcp.json"
+          placeholder="Paste your MCP configuration here"
           value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          rows={22}
-          aria-invalid={!report}
-          aria-describedby={!report ? "mcp-error" : "mcp-privacy"}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-        />
-        <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-          onPick={change}
-          onClear={() => change("")}
+          onChange={change}
+          examples={EXAMPLES}
           accept=".json,.jsonc,.txt"
-          canClear={input.length > 0}
+          rows={22}
+          error={"error" in result ? problem : undefined}
+          resultId="mcp-result"
+          resultText={report ? thingsToLookAt(report.findings.length) : undefined}
+          describedBy="mcp-privacy"
         />
         <p id="mcp-privacy" className="mt-4 text-sm text-text-tertiary">
           These files often hold real tokens, so this page has no share link, and results never repeat a value it recognises as a secret.
@@ -149,14 +149,7 @@ export default function McpConfigChecker() {
           Result
         </h2>
         {!report ? (
-          <p id="mcp-error" role="alert" className="mt-4 text-primary">
-            {"error" in result && (
-              <>
-                {result.line ? <span className="font-mono text-sm">line {result.line}: </span> : null}
-                {result.error}
-              </>
-            )}
-          </p>
+          <InputProblem id="mcp-input-error" tool="mcp-config-checker" text={input} error={problem} className="max-lg:hidden" />
         ) : (
           <>
             <p className="mt-3 type-display-md text-text-primary">
@@ -172,9 +165,8 @@ export default function McpConfigChecker() {
                   <li key={`${f.id}-${f.server ?? ""}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                      <span className="min-w-0 font-mono text-xs text-text-tertiary [overflow-wrap:anywhere]">
-                        {[f.server, f.line && `line ${f.line}`].filter(Boolean).join(" · ")}
-                      </span>
+                      {f.line && <LineLink inputId="mcp-input" line={f.line} />}
+                      {f.server && <span className="min-w-0 font-mono text-xs text-text-tertiary [overflow-wrap:anywhere]">{f.server}</span>}
                     </div>
                     <p className="mt-2 type-card-title text-text-primary [overflow-wrap:anywhere]">{f.title}</p>
                     <p className="mt-1 text-sm text-text-secondary [overflow-wrap:anywhere]">{f.detail}</p>

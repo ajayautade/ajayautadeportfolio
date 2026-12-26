@@ -1,5 +1,6 @@
 /**
- * Reads the JSON plan representation from `terraform show -json plan.out` and sorts the resource
+ * Reads the JSON plan representation from `terraform show -json plan.out`, or the text `terraform plan`
+ * prints (tf-plan-text.ts), and sorts the resource
  * changes into create, update, replace, destroy and read, with destroys and replacements flagged.
  *
  * It reads addresses, types, modes, actions, `action_reason`, `replace_paths`, whether a change
@@ -10,6 +11,9 @@
  *
  * Format reference: https://developer.hashicorp.com/terraform/internals/json-format
  */
+
+import { readJson } from "./jsonc";
+import { looksLikePlanText, planFromText } from "./tf-plan-text";
 
 /**
  * "import" is an import with nothing else to change; an import that also updates is an "update" with `importing`.
@@ -382,19 +386,21 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const KIND_ORDER: ChangeKind[] = ["replace", "destroy"];
 
 export function explainPlan(text: string): PlanResult {
-  if (text.trim() === "") return { error: "Paste the JSON from terraform show -json plan.out." };
+  if (text.trim() === "") return { error: "Paste what terraform plan printed, or the JSON from terraform show -json plan.out." };
 
   let doc: unknown;
-  try {
-    doc = JSON.parse(text);
-  } catch (err) {
-    const raw = text.trimStart();
-    if (
-      /^(Terraform|Plan:|No changes|Note:|[~+-] |#|\u001b)/.test(raw) ||
-      /^\S+: (Preparing import|Refreshing state|Reading)\.\.\./.test(raw)
-    )
-      return { error: "This looks like the text output of terraform plan. Run terraform show -json plan.out and paste that instead." };
-    return { error: `This is not valid JSON: ${(err as Error).message}` };
+  let textNote: string | undefined;
+  if (looksLikePlanText(text)) {
+    const plan = planFromText(text);
+    if (!plan)
+      return { error: "This is the start of a plan, without the part that lists the changes. Paste everything from “Terraform will perform the following actions” down to the “Plan:” line." };
+    doc = plan.doc;
+    textNote = plan.note;
+  } else {
+    const read = readJson(text);
+    if ("error" in read)
+      return { error: /^\s*[{[]/.test(text) ? read.error : "This is not a Terraform plan. Paste what terraform plan printed, or the JSON from terraform show -json plan.out." };
+    doc = read.value;
   }
   if (!isObj(doc)) return { error: "A Terraform plan is a JSON object with format_version and resource_changes." };
 
@@ -496,6 +502,7 @@ export function explainPlan(text: string): PlanResult {
   };
 
   const notes: string[] = [];
+  if (textNote) notes.push(textNote);
   if (doc.errored === true)
     notes.push("Terraform marked this plan as errored: planning stopped part way, so it is incomplete and cannot be applied.");
   const moved = changes.filter((c) => c.previousAddress).length;
@@ -591,10 +598,10 @@ export function describeOrder(order: ReplaceOrder | undefined): string {
  */
 export function redactPlan(text: string): string | null {
   let doc: unknown;
-  try {
-    doc = JSON.parse(text);
-  } catch {
-    return null;
+  if (looksLikePlanText(text)) doc = planFromText(text)?.doc;
+  else {
+    const read = readJson(text);
+    doc = "error" in read ? undefined : read.value;
   }
   if (!isObj(doc)) return null;
   const changes = doc.resource_changes;

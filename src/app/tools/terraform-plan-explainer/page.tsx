@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 
 const title = "Terraform Plan Explainer: What Gets Replaced";
 const description =
-  "Free Terraform plan explainer: paste terraform show -json output to see what is created, changed, replaced or destroyed, with risky replacements first.";
+  "Free Terraform plan explainer: paste terraform plan output, as text or JSON, to see what is created, changed, replaced or destroyed, risky changes first.";
 const path = "/tools/terraform-plan-explainer";
 
 export const metadata: Metadata = {
@@ -20,15 +20,16 @@ export default function TerraformPlanExplainerPage() {
   return (
     <ToolShell
       slug="terraform-plan-explainer"
-      lead="Paste a Terraform plan as JSON to see what it creates, changes, replaces and destroys, which attributes change, and the risky changes at the top."
+      lead="Paste a Terraform plan, straight from the terminal or a CI log, to see what it creates, changes, replaces and destroys, which attributes change, and the risky changes at the top."
       description={description}
       notesHeading="Reading a plan, briefly"
       notes={[
         {
-          title: "Getting the JSON",
+          title: "Text or JSON",
           body: (
             <>
-              Save the plan with <code>terraform plan -out plan.out</code>, then print it with{" "}
+              The text <code>terraform plan</code> prints is enough, also with a CI log&rsquo;s times in front. The JSON
+              says a little more: it names items inside lists and numbers repeated blocks. For that, save the plan with <code>terraform plan -out plan.out</code>, then print it with{" "}
               <code>terraform show -json plan.out</code>. Running <code>terraform show -json</code> without a plan file
               prints the current state instead, which says nothing about what will change.
             </>

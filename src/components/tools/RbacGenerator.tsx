@@ -20,8 +20,11 @@ import { checkRbac, type RbacCheck } from "@/lib/k8s-rbac-check";
 import type { Severity } from "@/lib/k8s-manifest";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import { FieldLabel, inputClass } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { LineLink, useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 type Mode = "generate" | "check";
 type RowKind = "known" | "custom" | "path";
@@ -260,6 +263,17 @@ export default function RbacGenerator() {
     setRows(f.grants.map(rowFromGrant));
     setFilled({ done: parsed.requests.filter((r) => !f.left.includes(`${r.user}: ${describeRequest(r)}`)).map(describeRequest), notes: parsed.notes, left: f.left });
   }
+
+  useHandOff("kubernetes-rbac-generator", "rbac-yaml", (text) => {
+    // A Forbidden error fills in the generator; YAML goes to the checker
+    if (!/^\s*(?:- )?(?:apiVersion:|\{)/m.test(text)) {
+      setMessage(text.trim());
+      fill(text);
+      return;
+    }
+    setMode("check");
+    setYaml(text);
+  });
 
   useSharedHash(SHARE_KEYS, (params) => {
     const check = params.get("rbac");
@@ -545,6 +559,7 @@ export default function RbacGenerator() {
                   Add a rule
                 </button>
               </fieldset>
+              <ResultBar href="#rbac-result" text={"errors" in built ? built.errors[0] : "Your RBAC YAML is ready"} />
             </div>
 
             <section aria-labelledby="rbac-result" aria-live="polite" className="min-w-0 self-start">
@@ -605,25 +620,18 @@ export default function RbacGenerator() {
         ) : (
           <div className="mt-10 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="min-w-0">
-              <FieldLabel htmlFor="rbac-yaml">RBAC YAML</FieldLabel>
-              <textarea
+              <PasteBox
                 id="rbac-yaml"
+                tool="kubernetes-rbac-generator"
+                label="RBAC YAML"
+                placeholder="Paste a Role, ClusterRole or binding here"
                 value={yaml}
-                onChange={(e) => set(setYaml)(e.target.value)}
-                spellCheck={false}
-                autoComplete="off"
-                rows={24}
-                aria-invalid={"error" in checked}
-                aria-describedby={"error" in checked ? "rbac-check-error" : undefined}
-                wrap="off"
-                className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-              />
-              <InputActions
-                examples={EXAMPLES.map((e) => ({ label: e.label, onPick: () => set(setYaml)(e.text) }))}
-                onPick={set(setYaml)}
-                onClear={() => set(setYaml)("")}
+                onChange={(text) => set(setYaml)(text)}
+                examples={EXAMPLES}
                 accept=".yaml,.yml,.json"
-                canClear={yaml.length > 0}
+                rows={24}
+                error={"error" in checked ? checked.error : undefined}
+                resultId="rbac-check-result"
               />
               <p className="mt-4 text-sm text-text-tertiary">
                 From a cluster: <code className="font-mono text-text-secondary [overflow-wrap:anywhere]">kubectl get role,rolebinding -n shop -o yaml</code>
@@ -634,9 +642,7 @@ export default function RbacGenerator() {
                 Result
               </h2>
               {"error" in checked ? (
-                <p id="rbac-check-error" role="alert" className="mt-4 text-primary">
-                  {checked.error}
-                </p>
+                <InputProblem id="rbac-yaml-error" tool="kubernetes-rbac-generator" text={yaml} error={checked.error} className="max-lg:hidden" />
               ) : (
                 <CheckOutput result={checked} yaml={yaml} />
               )}
@@ -679,7 +685,7 @@ function CheckOutput({ result, yaml }: { result: RbacCheck; yaml: string }) {
               {r.rules.map((rule, j) => (
                 <li key={j} className="[overflow-wrap:anywhere]">
                   {rule.text}
-                  {rule.line && <span className="ml-2 whitespace-nowrap font-mono text-xs text-text-tertiary">line {rule.line}</span>}
+                  {rule.line && <span className="ml-2 whitespace-nowrap"><LineLink inputId="rbac-yaml" line={rule.line} /></span>}
                 </li>
               ))}
             </ul>
@@ -703,7 +709,7 @@ function CheckOutput({ result, yaml }: { result: RbacCheck; yaml: string }) {
               <li key={`${f.id}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                  {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                  {f.line && <LineLink inputId="rbac-yaml" line={f.line} />}
                   <span className="font-mono text-xs text-text-tertiary [overflow-wrap:anywhere]">{f.object}</span>
                 </div>
                 <p className="mt-2 type-card-title text-text-primary [overflow-wrap:anywhere]">{f.title}</p>

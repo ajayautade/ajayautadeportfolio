@@ -9,7 +9,9 @@ import { buildTrust, type SubjectKind, type TrustSubject } from "@/lib/oidc-trus
 import { cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
+import SendTo from "./SendTo";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 const KINDS: { value: SubjectKind; label: string; placeholder?: string }[] = [
   { value: "branch", label: "Branch", placeholder: "main" },
@@ -236,6 +238,7 @@ export default function OidcTrustGenerator() {
             Add another
           </button>
         </fieldset>
+        <ResultBar href="#oidc-result" text={"error" in result ? result.error : "Your trust policy is ready"} />
       </div>
 
       <section aria-labelledby="oidc-result" aria-live="polite" className="min-w-0 self-start">
@@ -308,6 +311,12 @@ export default function OidcTrustGenerator() {
                 This only decides who may assume the role. Attach a separate permissions policy for what the role can do.
               </p>
             )}
+
+            <p className="mt-5">
+              <SendTo tool="iam-policy-explainer" text={result.policyJson}>
+                Read this policy in plain English
+              </SendTo>
+            </p>
 
             <ResultActions
               tool="oidc-trust"

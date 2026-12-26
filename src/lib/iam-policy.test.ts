@@ -299,6 +299,15 @@ describe("invalid input", () => {
   });
 
   it("reports a JSON syntax error", () => {
-    expect(errorOf('{"Statement": [')).toMatch(/^This is not valid JSON: /);
+    expect(errorOf('{"Statement": [')).toBe("Line 1: A [ is never closed.");
+    expect(errorOf('{\n  "Version": "2012-10-17"\n  "Statement": []\n}')).toBe("Line 2: Expected a comma after “Version”, found “\"”.");
+    expect(errorOf("arn:aws:s3:::x")).toBe("This is not JSON. It should start with {.");
+  });
+
+  it("reads a policy with a trailing comma, and says AWS will not", () => {
+    const result = explainPolicy('{\n"Version":"2012-10-17",\n"Statement":[{"Effect":"Allow","Action":"s3:GetObject","Resource":"*"},]\n}');
+    if ("error" in result) throw new Error(result.error);
+    expect(result.statements).toHaveLength(1);
+    expect(result.warnings[0]).toBe("Line 3 has a comma with nothing after it. AWS rejects the policy until you remove it.");
   });
 });

@@ -72,7 +72,7 @@ export default function CidrPage() {
   return (
     <ToolShell
       slug="cidr-subnet-calculator"
-      lead="Enter an IPv4 or IPv6 CIDR block, such as 10.0.0.0/16 or 2001:db8::/48, to see its IP range, size and address type, then split it into equal subnets. The other tabs plan an AWS VPC's subnets across Availability Zones with Terraform, with optional IPv6, find the smallest subnet for a number of hosts, and check a list of ranges for overlaps."
+      lead="Enter a CIDR block such as 10.0.0.0/16 to see its range and size and split it into subnets. The other tabs plan an AWS VPC, find the subnet for a number of hosts, and check ranges for overlaps."
       description={description}
       notesHeading="Reading CIDR notation"
       faqs={faqs}

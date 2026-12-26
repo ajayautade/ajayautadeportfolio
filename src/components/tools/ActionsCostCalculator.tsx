@@ -22,6 +22,7 @@ import { cleanInt } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 /** A job as typed. Numbers stay text so a half-typed value is not rewritten under the cursor. */
 interface JobRow {
@@ -344,6 +345,7 @@ export default function ActionsCostCalculator() {
           </div>
           <p className="mt-3 text-sm text-text-tertiary">Average over the month. Deleting an artifact stops new charges but not the ones already counted this month.</p>
         </details>
+        <ResultBar href={`#${id}-result`} text={`${money(result.totalUsd)} a month`} />
       </div>
 
       <section aria-labelledby={`${id}-result`} aria-live="polite" className="panel min-w-0 self-start p-6 sm:p-8">

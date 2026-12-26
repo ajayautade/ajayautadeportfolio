@@ -7,8 +7,10 @@ import { applyFixes, planFixes } from "@/lib/fixes";
 import { MANIFEST_FIXES, manifestFindingIds } from "@/lib/k8s-fix";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import CopyButton from "@/components/site/CopyButton";
 import CorrectedFile, { CorrectedFileLink } from "./CorrectedFile";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import InputProblem, { OtherTool } from "./InputProblem";
+import PasteBox, { LineLink, replaceInBox, thingsToLookAt, useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -164,6 +166,8 @@ export default function ManifestChecker() {
     }
   }
 
+  useHandOff("kubernetes-manifest-checker", "manifest-input", change);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("manifest");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -192,25 +196,19 @@ export default function ManifestChecker() {
     <>
       <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <FieldLabel htmlFor="manifest-input">Kubernetes YAML</FieldLabel>
-          <textarea
+          <PasteBox
             id="manifest-input"
+            tool="kubernetes-manifest-checker"
+            label="Kubernetes YAML"
+            placeholder="Paste your Kubernetes YAML here"
             value={input}
-            onChange={(event) => change(event.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-            rows={24}
-            aria-invalid={"error" in result}
-            aria-describedby={"error" in result ? "manifest-error" : undefined}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-          />
-          <InputActions
-            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-            onPick={change}
-            onClear={() => change("")}
+            onChange={change}
+            examples={EXAMPLES}
             accept=".yaml,.yml,.json"
-            canClear={input.length > 0}
+            rows={24}
+            error={"error" in result ? result.error : undefined}
+            resultId="manifest-result"
+            resultText={"error" in result || result.workloads.length === 0 ? undefined : thingsToLookAt(result.findings.length)}
           />
         </div>
 
@@ -219,9 +217,7 @@ export default function ManifestChecker() {
             Result
           </h2>
           {"error" in result || !counts ? (
-            <p id="manifest-error" role="alert" className="mt-4 text-primary">
-              {"error" in result ? result.error : ""}
-            </p>
+            <InputProblem id="manifest-input-error" tool="kubernetes-manifest-checker" text={input} error={"error" in result ? result.error : ""} className="max-lg:hidden" />
           ) : (
             <>
               <p className="mt-3 type-display-md text-text-primary">
@@ -236,6 +232,7 @@ export default function ManifestChecker() {
                 {plural(result.workloads.length, "workload", "workloads")} · {plural(result.containers, "container", "containers")}
               </p>
               <CorrectedFileLink options={options} />
+              {result.workloads.length === 0 && <OtherTool tool="kubernetes-manifest-checker" text={input} />}
 
               {result.warnings.length > 0 && (
                 <ul className="mt-4 space-y-1 text-sm text-primary">
@@ -251,7 +248,7 @@ export default function ManifestChecker() {
                     <li key={`${f.id}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                        {f.line && <LineLink inputId="manifest-input" line={f.line} />}
                         <span className="font-mono text-xs text-text-tertiary">
                           {f.resource}
                           {f.container ? ` · ${f.container}` : ""}
@@ -309,12 +306,19 @@ export default function ManifestChecker() {
                 </>
               )}
 
+              {result.findings.length > 0 && (
+                <p className="mt-6">
+                  <CopyButton text={summary} label="Copy the findings" />
+                </p>
+              )}
+
               <ResultActions
                 tool="k8s-manifest"
                 title="Kubernetes manifest check"
                 params={() => ({ manifest: toBase64Url(input) })}
                 topic="Docker & Kubernetes"
                 summary={summary}
+                shareWarning={result.findings.some((f) => f.id === "plain-secret") ? "The link holds the whole file, with the plain-text secret in it." : undefined}
               />
             </>
           )}
@@ -330,10 +334,7 @@ export default function ManifestChecker() {
           countFindings={countFindings}
           lang="yaml"
           fileName="manifest.yaml"
-          onUse={(text) => {
-            change(text);
-            document.getElementById("manifest-input")?.focus();
-          }}
+          onUse={(text) => replaceInBox("manifest-input", text)}
         />
       )}
     </>
