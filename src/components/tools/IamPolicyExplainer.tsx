@@ -6,7 +6,9 @@ import type { EscalationFinding } from "@/lib/iam-escalation";
 import { type ExplainedStatement, explainPolicy } from "@/lib/iam-policy";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, Row, InputActions } from "./fields";
+import { Row } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; policy: object }[] = [
@@ -90,6 +92,8 @@ const KIND_LABEL = {
 };
 
 const pretty = (o: object) => JSON.stringify(o, null, 2);
+
+const POLICY_EXAMPLES = EXAMPLES.map((example) => ({ label: example.label, text: pretty(example.policy) }));
 
 const SHARE_KEYS = ["policy"];
 
@@ -289,10 +293,12 @@ function Escalations({ findings }: { findings: EscalationFinding[] }) {
 }
 
 export default function IamPolicyExplainer() {
-  const [input, setInput] = useState(() => pretty(EXAMPLES[0].policy));
+  const [input, setInput] = useState(POLICY_EXAMPLES[0].text);
   const used = useRef(false);
   const result = useMemo(() => explainPolicy(input), [input]);
   const actions = useActionIndex();
+
+  useHandOff("iam-policy-explainer", "policy-input", change);
 
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("policy");
@@ -322,27 +328,20 @@ export default function IamPolicyExplainer() {
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
-        <FieldLabel htmlFor="policy-input" hint="IAM, S3 bucket or trust policy">
-          Policy JSON
-        </FieldLabel>
-        <textarea
+        <PasteBox
           id="policy-input"
+          tool="iam-policy-explainer"
+          label="Policy JSON"
+          hint="IAM, S3 bucket or trust policy"
+          placeholder="Paste your policy JSON here"
           value={input}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          rows={20}
-          aria-invalid={"error" in result}
-          aria-describedby={"error" in result ? "policy-error" : undefined}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-        />
-        <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(pretty(example.policy)) }))}
-          onPick={change}
-          onClear={() => change("")}
+          onChange={change}
+          examples={POLICY_EXAMPLES}
           accept=".json"
-          canClear={input.length > 0}
+          rows={20}
+          error={"error" in result ? result.error : undefined}
+          resultId="policy-result"
+          resultText="See it in plain English"
         />
       </div>
 
@@ -351,9 +350,7 @@ export default function IamPolicyExplainer() {
           In plain English
         </h2>
         {"error" in result ? (
-          <p id="policy-error" role="alert" className="mt-4 text-primary">
-            {result.error}
-          </p>
+          <InputProblem id="policy-input-error" tool="iam-policy-explainer" text={input} error={result.error} className="max-lg:hidden" />
         ) : (
           <>
             <p className="mt-3 text-text-secondary">{KIND_LABEL[result.kind]}</p>

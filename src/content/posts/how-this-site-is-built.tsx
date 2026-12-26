@@ -10,13 +10,13 @@ export const meta: PostMeta = {
   description:
     "The CI pipeline, security headers, tests and privacy choices behind this site, with the files they live in, so you can check each one yourself.",
   date: "2026-11-30",
-  updated: "2026-12-23",
+  updated: "2026-12-26",
   tags: ["CI/CD", "GitHub Actions", "Security"],
   readingMinutes: 7,
   service: "ci-cd-automation",
   cta: "Does your own pipeline only build, with nothing checking what it ships? I can go through it and add the checks that fit your project.",
   summary:
-    "This site is a Next.js app whose pages are built ahead of time and served with a strict set of security headers. Every pull request and push to main runs lint, a type check, unit tests, a production build and a phone-layout check of every sitemap page. What you paste into the tools stays in your browser.",
+    "This site is a Next.js app whose pages are built ahead of time and served with a strict set of security headers. Every pull request runs lint, a type check, unit tests, a production build and a phone-layout check of every sitemap page. What you paste into the tools stays in your browser.",
 };
 
 export const headings: Heading[] = [
@@ -142,8 +142,9 @@ export default function Article() {
 
       <H2 id="ci">The CI pipeline</H2>
       <p>
-        <code>.github/workflows/ci.yml</code> runs on every pull request and every push to <code>main</code>. It
-        does not deploy anything; it only checks. One job runs five steps in order, and a failure stops the rest:
+        <code>.github/workflows/ci.yml</code> runs on every pull request, and by hand when I want it to. It does not run
+        again on <code>main</code>: the pull request was just checked, and the host builds <code>main</code> itself and
+        keeps the old version live if that fails. It does not deploy anything; it only checks. One job runs five steps in order, and a failure stops the rest:
       </p>
       <CodeBlock lang="yaml" title=".github/workflows/ci.yml (excerpt)" code={ci} />
       <p>A few details in that file are worth copying into any workflow:</p>

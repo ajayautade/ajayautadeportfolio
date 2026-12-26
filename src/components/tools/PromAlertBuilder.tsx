@@ -16,8 +16,11 @@ import {
 } from "@/lib/prom-alerts";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import { FieldLabel, inputClass } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { LineLink, useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 type Mode = "build" | "check";
 type Overrides = { alertName: string; forDuration: string; severity: string };
@@ -149,6 +152,11 @@ export default function PromAlertBuilder() {
     [groupName, runbookBase, format, alerts, crdName, crdNamespace, crdLabels],
   );
   const checked = useMemo(() => checkRules(rulesText, scrape), [rulesText, scrape]);
+
+  useHandOff("prometheus-alert-rule-builder", "prom-rules", (text) => {
+    setMode("check");
+    setRulesText(text);
+  });
 
   useSharedHash(SHARE_KEYS, (params) => {
     if (params.get("mode") === "check") {
@@ -502,6 +510,7 @@ export default function PromAlertBuilder() {
                 );
               })}
             </fieldset>
+            <ResultBar href="#prom-build-result" text={"errors" in built ? built.errors[0] : `${built.rules.length} alert ${built.rules.length === 1 ? "rule" : "rules"}`} />
           </div>
 
           <section aria-labelledby="prom-build-result" aria-live="polite" className="min-w-0 self-start">
@@ -551,29 +560,19 @@ export default function PromAlertBuilder() {
       ) : (
         <div className="mt-10 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="min-w-0">
-            <FieldLabel htmlFor="prom-rules">Rule file or PrometheusRule</FieldLabel>
-            <textarea
+            <PasteBox
               id="prom-rules"
+              tool="prometheus-alert-rule-builder"
+              label="Rule file or PrometheusRule"
+              placeholder="Paste your rule file here"
               value={rulesText}
-              onChange={(e) => {
-                touch();
-                setRulesText(e.target.value);
-              }}
-              spellCheck={false}
-              autoComplete="off"
+              onChange={(text) => { touch(); setRulesText(text); }}
+              examples={EXAMPLES}
+              accept=".yaml,.yml"
               rows={24}
-              aria-invalid={"error" in checked}
-              aria-describedby={"error" in checked ? "prom-check-error" : undefined}
-              wrap="off"
-              className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+              error={"error" in checked ? checked.error : undefined}
+              resultId="prom-check-result"
             />
-            <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => { touch(); setRulesText(example.text); } }))}
-          onPick={(text) => { touch(); setRulesText(text); }}
-          onClear={() => { touch(); setRulesText(""); }}
-          accept=".yaml,.yml"
-          canClear={rulesText.length > 0}
-        />
             <div className="mt-6 max-w-[12rem]">
               <FieldLabel htmlFor="prom-scrape" hint="from prometheus.yml">
                 Scrape interval
@@ -594,9 +593,7 @@ export default function PromAlertBuilder() {
               Result
             </h2>
             {"error" in checked ? (
-              <p id="prom-check-error" role="alert" className="mt-4 text-primary">
-                {checked.error}
-              </p>
+              <InputProblem id="prom-rules-error" tool="prometheus-alert-rule-builder" text={rulesText} error={checked.error} className="max-lg:hidden" />
             ) : (
               <CheckOutput result={checked} rulesText={rulesText} scrape={scrape} />
             )}
@@ -631,7 +628,7 @@ function CheckOutput({ result, rulesText, scrape }: { result: Exclude<ReturnType
             <li key={`${f.id}-${f.line ?? ""}-${i}`} className="border-b border-border py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                {f.line && <LineLink inputId="prom-rules" line={f.line} />}
                 <span className="[overflow-wrap:anywhere] font-mono text-xs text-text-tertiary">
                   {f.group} · {f.rule}
                 </span>

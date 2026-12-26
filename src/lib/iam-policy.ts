@@ -4,6 +4,7 @@
  * evaluate it against other policies, SCPs or permission boundaries.
  */
 
+import { readJson } from "./jsonc";
 import { findEscalations, type EscalationFinding, type StatementFacts } from "./iam-escalation";
 
 export interface ExplainedStatement {
@@ -206,12 +207,9 @@ function limitsSubject(condition: Json | undefined): boolean {
 
 export function explainPolicy(text: string): { error: string } | Explanation {
   if (text.trim() === "") return { error: "Paste a policy document." };
-  let doc: Json;
-  try {
-    doc = JSON.parse(text);
-  } catch (err) {
-    return { error: `This is not valid JSON: ${(err as Error).message}` };
-  }
+  const read = readJson(text);
+  if ("error" in read) return { error: read.error };
+  const doc = read.value as Json;
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { error: "A policy is a JSON object with a Statement." };
 
   // Accept a whole policy, or a bare statement / array of statements.
@@ -221,6 +219,7 @@ export function explainPolicy(text: string): { error: string } | Explanation {
   if (list.length === 0) return { error: "The Statement list is empty." };
 
   const warnings: string[] = [];
+  if (read.loose) warnings.push(`${read.loose}. AWS rejects the policy until you remove it.`);
   if ("Version" in doc && doc.Version !== "2012-10-17")
     warnings.push(`Version is "${String(doc.Version)}". Use "2012-10-17"; older versions do not support policy variables.`);
   if ("Statement" in doc && !("Version" in doc))

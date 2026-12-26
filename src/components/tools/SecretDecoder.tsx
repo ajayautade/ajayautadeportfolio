@@ -24,7 +24,9 @@ import {
 } from "@/lib/k8s-secret";
 import { contactHref } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions, MAX_INPUT_BYTES } from "./fields";
+import { FieldLabel, inputClass, MAX_INPUT_BYTES } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { useHandOff } from "./PasteBox";
 
 /*
  * This tool handles secrets: it has no share link, writes nothing to storage, and its analytics
@@ -192,26 +194,26 @@ function Decode({ touch }: { touch: () => void }) {
     setShown(new Set()); // new content starts hidden again
   }
 
+  useHandOff("kubernetes-secret-decoder", "secret-input", change);
+
   return (
     <div className="mt-10 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0">
-        <FieldLabel htmlFor="secret-input" hint="YAML, JSON or one base64 value">
-          Secret
-        </FieldLabel>
-        <textarea
+        <PasteBox
           id="secret-input"
+          tool="kubernetes-secret-decoder"
+          label="Secret"
+          hint="YAML, JSON or one base64 value"
+          placeholder="Paste a Secret, or one base64 value, here"
           value={input}
-          onChange={(e) => change(e.target.value)}
-          spellCheck={false}
-          autoCapitalize="none"
-          autoComplete="off"
+          onChange={change}
+          examples={EXAMPLES}
+          accept=".yaml,.yml,.json"
           rows={18}
-          aria-invalid={"error" in result}
-          aria-describedby={"error" in result ? "secret-error" : undefined}
-          wrap="off"
-          className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+          error={"error" in result ? result.error : undefined}
+          resultId="secret-result"
+          resultText="See the values"
         />
-        <InputActions examples={EXAMPLES.map((e) => ({ label: e.label, onPick: () => change(e.text) }))} onPick={change} onClear={() => change("")} accept=".yaml,.yml,.json" canClear={input.length > 0} />
         <p className="mt-4 text-sm text-text-tertiary">
           From a cluster: <code className="font-mono text-text-secondary [overflow-wrap:anywhere]">kubectl get secret NAME -o json</code>
         </p>
@@ -221,9 +223,7 @@ function Decode({ touch }: { touch: () => void }) {
           Result
         </h2>
         {"error" in result ? (
-          <p id="secret-error" role="alert" className="mt-4 text-primary">
-            {result.error}
-          </p>
+          <InputProblem id="secret-input-error" tool="kubernetes-secret-decoder" text={input} error={result.error} className="max-lg:hidden" />
         ) : (
           <Decoded result={result} shown={shown} setShown={setShown} />
         )}

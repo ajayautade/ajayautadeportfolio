@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import CodeBlock from "@/components/site/CodeBlock";
 import { downloadName } from "@/lib/download";
 import {
@@ -15,7 +14,9 @@ import {
 import { cleanInt, cleanText } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
+import SendTo from "./SendTo";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 const POLICY_OUTPUTS = [
   { id: "json", label: "Policy JSON" },
@@ -442,6 +443,7 @@ export default function S3PolicyGenerator() {
             ))}
           </ul>
         </fieldset>
+        <ResultBar href="#s3-result" text={nothingOn ? "Turn on at least one rule" : policy && "error" in policy ? policy.error : cors && "error" in cors ? cors.error : policyOk ? "Your bucket policy is ready" : "Your CORS configuration is ready"} />
       </div>
 
       <section aria-labelledby="s3-result" aria-live="polite" className="min-w-0 self-start">
@@ -477,13 +479,9 @@ export default function S3PolicyGenerator() {
             )}
             <Tabs label="Bucket policy format" options={POLICY_OUTPUTS} value={policyOut} onChange={setPolicyOut} />
             {policyCode && <CodeBlock key={policyOut} code={policyCode.code} lang={policyCode.lang} title={policyCode.title} download={downloadName(policyCode.title)} />}
-            <p className="text-sm text-text-tertiary">
-              To read a policy back in plain English, paste it into the{" "}
-              <Link href="/tools/iam-policy-explainer" className="underline decoration-primary underline-offset-4 hover:text-text-primary">
-                IAM policy explainer
-              </Link>
-              .
-            </p>
+            <SendTo tool="iam-policy-explainer" text={policyOk.policyJson}>
+              Read this policy in plain English
+            </SendTo>
           </>
         )}
 

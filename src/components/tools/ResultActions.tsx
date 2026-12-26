@@ -92,6 +92,7 @@ export default function ResultActions({
   params,
   topic,
   summary,
+  shareWarning,
 }: {
   /** Tool id for analytics. Never put input values in events. */
   tool: string;
@@ -102,6 +103,8 @@ export default function ResultActions({
   topic: ContactTopic;
   /** Plain-text description of the result, not the raw input. */
   summary: string;
+  /** What to know before sending the share link, such as a secret in the file it carries. */
+  shareWarning?: string;
 }) {
   return (
     <div className="mt-6 border-t border-border pt-5">
@@ -117,6 +120,7 @@ export default function ResultActions({
         </Link>
         <ShareButton tool={tool} title={title} params={params} />
       </div>
+      {shareWarning && <p className="mt-3 text-sm text-text-secondary">Before you share: {shareWarning}</p>}
     </div>
   );
 }

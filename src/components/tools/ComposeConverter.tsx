@@ -5,7 +5,10 @@ import CodeBlock from "@/components/site/CodeBlock";
 import { convertCompose, type Exposure, type Note } from "@/lib/compose-k8s";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import { FieldLabel, inputClass } from "./fields";
+import InputProblem from "./InputProblem";
+import SendTo from "./SendTo";
+import PasteBox, { useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -155,6 +158,8 @@ export default function ComposeConverter() {
     }
   }
 
+  useHandOff("docker-compose-to-kubernetes", "compose-input", setInput);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("compose");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -185,29 +190,20 @@ export default function ComposeConverter() {
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-8">
         <div>
-          <FieldLabel htmlFor="compose-input">docker-compose.yml</FieldLabel>
-          <textarea
+          <PasteBox
             id="compose-input"
+            tool="docker-compose-to-kubernetes"
+            label="docker-compose.yml"
+            placeholder="Paste your docker-compose.yml here"
             value={input}
-            onChange={(event) => {
-              touch();
-              setInput(event.target.value);
-            }}
-            spellCheck={false}
-            autoComplete="off"
+            onChange={(text) => { touch(); setInput(text); }}
+            examples={EXAMPLES}
+            accept=".yaml,.yml"
             rows={24}
-            aria-invalid={"error" in result}
-            aria-describedby={"error" in result ? "compose-error" : undefined}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+            error={"error" in result ? result.error : undefined}
+            resultId="compose-result"
+            resultText="See the Kubernetes YAML"
           />
-          <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => { touch(); setInput(example.text); } }))}
-          onPick={(text) => { touch(); setInput(text); }}
-          onClear={() => { touch(); setInput(""); }}
-          accept=".yaml,.yml"
-          canClear={input.length > 0}
-        />
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
@@ -273,9 +269,7 @@ export default function ComposeConverter() {
           Result
         </h2>
         {"error" in result ? (
-          <p id="compose-error" role="alert" className="mt-4 text-primary">
-            {result.error}
-          </p>
+          <InputProblem id="compose-input-error" tool="docker-compose-to-kubernetes" text={input} error={result.error} className="max-lg:hidden" />
         ) : (
           <>
             <p className="mt-3 type-display-md text-text-primary">
@@ -293,6 +287,14 @@ export default function ComposeConverter() {
               Apply with <code className="font-mono text-text-secondary">kubectl apply -f kubernetes.yaml</code> once you have
               gone through the lists below.
             </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <SendTo tool="kubernetes-manifest-checker" text={result.yaml}>
+                Check this YAML
+              </SendTo>
+              <SendTo tool="kubernetes-yaml-to-helm-chart" text={result.yaml}>
+                Turn it into a Helm chart
+              </SendTo>
+            </div>
 
             {result.warnings.length > 0 && (
               <>
