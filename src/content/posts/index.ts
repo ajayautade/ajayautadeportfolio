@@ -62,6 +62,7 @@ import PgRepack, { headings as pgRepackHeadings } from "./postgresql-19-repack-c
 import DependabotPaused, { headings as dependabotPausedHeadings } from "./dependabot-alerts-paused-inactive-repositories";
 import SecretsInLogs, { headings as secretsInLogsHeadings } from "./github-actions-secrets-in-logs";
 import AiAgentAccess, { headings as aiAgentAccessHeadings } from "./ai-agent-kubernetes-read-only-access";
+import Alb502, { headings as alb502Headings } from "./alb-502-bad-gateway-keep-alive";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
@@ -75,6 +76,7 @@ export const postBodies: Record<string, { Body: ComponentType; headings: Heading
   "postgresql-19-repack-concurrently": { Body: PgRepack, headings: pgRepackHeadings },
   "dependabot-alerts-paused-inactive-repositories": { Body: DependabotPaused, headings: dependabotPausedHeadings },
   "github-actions-secrets-in-logs": { Body: SecretsInLogs, headings: secretsInLogsHeadings },
+  "alb-502-bad-gateway-keep-alive": { Body: Alb502, headings: alb502Headings },
   "ai-agent-kubernetes-read-only-access": { Body: AiAgentAccess, headings: aiAgentAccessHeadings },
   "github-actions-lockfile": { Body: ActionsLockfile, headings: actionsLockfileHeadings },
   "github-actions-pull-request-target-blocked": { Body: PrTargetBlocked, headings: prTargetBlockedHeadings },
