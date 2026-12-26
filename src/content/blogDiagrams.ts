@@ -20,6 +20,16 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "alb-502-bad-gateway-keep-alive": {
+    title: "What to check when a 502 shows up",
+    kind: "branch",
+    icons: [ScrollText, Hourglass, RefreshCw],
+    nodes: [
+      ["Access log", "who-sent-it", "Field 10 says who made the error. A dash means the load balancer never got an answer it could use."],
+      ["Now and then", "the-race", "The app closed a quiet connection while a request was on its way. Make the app wait longer than the load balancer."],
+      ["On a release", "deploys", "Old containers stopped with requests inside. Finish them first, and wait a little on Kubernetes."],
+    ],
+  },
   "docker-permission-denied-non-root-user": {
     title: "Where the write can fail",
     kind: "parts",
