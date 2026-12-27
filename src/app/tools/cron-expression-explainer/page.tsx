@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import CronExplainer from "@/components/tools/CronExplainer";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Cron Expression Explainer, with Next Run Times";
 const description =
-  "Free cron explainer for cron, AWS EventBridge, Quartz and Spring: plain English, field by field, format conversion and next run times in any time zone.";
+  "Free cron explainer: paste an expression or a whole crontab line to read it in plain English and see the next runs. Cron, AWS EventBridge, Quartz and Spring.";
 const path = "/tools/cron-expression-explainer";
+
+const faqs: Faq[] = [
+  {
+    q: "How do I run a cron job every 5 minutes?",
+    a: "Use */5 * * * * in a crontab, a Kubernetes CronJob or a GitHub Actions schedule. In AWS EventBridge it is rate(5 minutes), or cron(0/5 * * * ? *) to stay on the clock at 0, 5, 10 and so on.",
+  },
+  {
+    q: "Can I paste a whole crontab line?",
+    a: "Yes. The command, the user column of /etc/crontab and a CRON_TZ= prefix are separated from the schedule. A line such as cron: \"0 2 * * *\" from a workflow or a CronJob works too.",
+  },
+  {
+    q: "Why did my cron job not run at the time I expected?",
+    a: "The usual reason is the clock: most servers and CI schedulers run on UTC. After that, check whether both day fields are set, because cron then runs when either one matches, and whether the command has an unescaped %, which ends it early.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -20,8 +36,9 @@ export default function CronPage() {
   return (
     <ToolShell
       slug="cron-expression-explainer"
-      lead="Paste a cron expression (standard, EventBridge, Quartz or Spring) to read it in plain English, convert it, and see when it will next run."
+      lead="Paste a cron expression (standard, EventBridge, Quartz or Spring) or a whole crontab line to read it in plain English, convert it, and see when it will next run."
       description={description}
+      faqs={faqs}
       notesHeading="Cron syntax, briefly"
       notes={[
         {

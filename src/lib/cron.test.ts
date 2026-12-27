@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Cron, nextRuns, parseCron } from "./cron";
+import { type Cron, nextRuns, parseCron, parseSchedule, readCronLine } from "./cron";
 
 function cron(expression: string): Cron {
   const result = parseCron(expression);
@@ -269,5 +269,39 @@ describe("nextRuns (local time)", () => {
     }
     expect(runs[0].getDate()).toBe(30);
     expect(runs[1].getDate()).toBe(1);
+  });
+});
+
+describe("readCronLine", () => {
+  it("separates the schedule from the command, the user and the time zone", () => {
+    expect(readCronLine("*/5 * * * * /opt/x.sh >/dev/null 2>&1")).toEqual({ expression: "*/5 * * * *", job: { command: "/opt/x.sh >/dev/null 2>&1" } });
+    expect(readCronLine("0 22 * * 1-5 root /usr/bin/backup.sh")).toEqual({ expression: "0 22 * * 1-5", job: { user: "root", command: "/usr/bin/backup.sh" } });
+    expect(readCronLine("0 3 * * sun php artisan schedule:run")).toEqual({ expression: "0 3 * * sun", job: { command: "php artisan schedule:run" } });
+    expect(readCronLine("@daily /opt/x.sh")).toEqual({ expression: "@daily", job: { command: "/opt/x.sh" } });
+    expect(readCronLine("CRON_TZ=Asia/Kolkata 0 9 * * *")).toEqual({ expression: "0 9 * * *", job: { zone: "Asia/Kolkata" } });
+  });
+
+  it("reads the line from a workflow, a CronJob, Terraform and Spring", () => {
+    expect(readCronLine('- cron: "0 2 * * *"  # nightly').expression).toBe("0 2 * * *");
+    expect(readCronLine("schedule: 0 2 * * * # nightly").expression).toBe("0 2 * * *");
+    expect(readCronLine('schedule_expression = "rate(5 minutes)"').expression).toBe("rate(5 minutes)");
+    expect(readCronLine('@Scheduled(cron = "0 0 9 * * MON-FRI")').expression).toBe("0 0 9 * * MON-FRI");
+    expect(readCronLine("'0 2 * * *'").expression).toBe("0 2 * * *");
+  });
+
+  it("leaves a plain expression in any format alone", () => {
+    for (const text of ["0 2 * * *", "0 0/15 * * * ?", "0 15 10 ? * 6L", "0 0 9 * * MON-FRI", "0 0 12 1 1 ? 2030", "cron(0 18 ? * MON-FRI *)", "@hourly", "0 9 L * ? *", "0 9 ? * 2#1 *", "every 5 minutes"]) expect(readCronLine(text), text).toEqual({ expression: text });
+  });
+});
+
+describe("parseSchedule on a crontab line", () => {
+  it("explains the schedule and warns about an unescaped %", () => {
+    const r = parseSchedule("0 2 * * * tar czf /b/$(date +%F).tgz /srv");
+    expect(r).toMatchObject({ expression: "0 2 * * *", job: { command: "tar czf /b/$(date +%F).tgz /srv" }, warnings: [expect.stringContaining("not escaped")] });
+    expect(parseSchedule("0 2 * * * tar czf /b/$(date +\\%F).tgz /srv")).toMatchObject({ warnings: [] });
+  });
+  it("warns about an unknown zone and explains Jenkins's H", () => {
+    expect(parseSchedule("TZ=Mars/Base 0 9 * * *")).toMatchObject({ warnings: [expect.stringContaining("Mars/Base")] });
+    expect(parseSchedule("H/15 * * * *")).toEqual({ error: expect.stringContaining("Jenkins") });
   });
 });

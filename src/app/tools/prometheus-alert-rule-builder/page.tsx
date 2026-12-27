@@ -3,11 +3,23 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import PromAlertBuilder from "@/components/tools/PromAlertBuilder";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Prometheus Alert Rule Builder and Checker";
 const description =
   "Free Prometheus alert rule builder: error rate, latency, SLO burn rate, disk and Kubernetes alerts as a rule file or PrometheusRule, plus a rule file checker.";
 const path = "/tools/prometheus-alert-rule-builder";
+
+const faqs: Faq[] = [
+  {
+    q: "What does for: do in an alert rule?",
+    a: "The expression has to stay true for that long before the alert fires. Until then it is pending. Without it, one bad scrape is enough to page someone.",
+  },
+  {
+    q: "What range should I use with rate()?",
+    a: "At least four times the scrape interval, so 2m for a 30-second scrape. rate() needs two samples inside the range, and a shorter one returns nothing after a single missed scrape.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +34,7 @@ export default function PromAlertBuilderPage() {
       slug="prometheus-alert-rule-builder"
       lead="Build Prometheus alerting rules for services, servers and Kubernetes from common examples, or paste a rule file to find alerts that will be noisy, silent or hard to act on."
       description={description}
+      faqs={faqs}
       notesHeading="What makes a good alert"
       notes={[
         {

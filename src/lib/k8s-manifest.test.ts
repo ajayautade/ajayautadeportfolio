@@ -737,3 +737,71 @@ describe("checkManifest: removed and deprecated API versions", () => {
       expect(ids(ok(object(v, k))).filter((id) => id.startsWith("api-"))).toEqual([]);
   });
 });
+
+describe("Services against the workloads in the same text", () => {
+  const deployment = (ports = "", ns = "") => `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web${ns}
+spec:
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web, tier: front}
+    spec:
+      containers:
+        - name: web
+          image: a:1${ports}
+---
+`;
+  const service = (selector: string, port: string, ns = "") => `apiVersion: v1
+kind: Service
+metadata:
+  name: web${ns}
+spec:
+  selector: {${selector}}
+  ports:
+    - port: 80
+      targetPort: ${port}`;
+  const PORTS = "\n          ports:\n            - {name: http, containerPort: 8080}";
+  const of = (text: string) => ok(text).findings.filter((f) => f.id.startsWith("service-")).map((f) => [f.id, f.severity, f.line]);
+
+  it("accepts a match by number, by name, and by some of the labels", () => {
+    for (const port of ["8080", "http"]) {
+      const r = ok(deployment(PORTS) + service("app: web", port));
+      expect(r.findings.filter((f) => f.id.startsWith("service-"))).toEqual([]);
+      expect(r.passed).toContain("Services match pods and ports in this text");
+    }
+  });
+
+  it("flags a wrong value of a label the pods have, with the labels to use", () => {
+    const [f] = byId(ok(deployment(PORTS) + service("app: webb", "8080")), "service-selector");
+    expect(f).toMatchObject({ severity: "high", line: 23, resource: "Service/web" });
+    expect(f.detail).toContain("app: webb");
+    expect(f.fix).toContain("app: web\n    tier: front");
+  });
+
+  it("only mentions a selector that shares no label, since the pods can be in another file", () => {
+    expect(of(deployment(PORTS) + service("run: other", "8080"))).toEqual([["service-selector", "low", 23]]);
+  });
+
+  it("flags a port name that does not exist, and a number the container does not list", () => {
+    expect(of(deployment(PORTS) + service("app: web", "web"))).toEqual([["service-port", "high", 26]]);
+    expect(of(deployment(PORTS) + service("app: web", "9090"))).toEqual([["service-port", "medium", 26]]);
+    expect(of(deployment() + service("app: web", "9090"))).toEqual([]);
+    expect(of(deployment() + service("app: web", "http"))).toEqual([["service-port", "high", 24]]);
+  });
+
+  it("stays quiet with nothing to compare: another namespace, no workload, a template", () => {
+    expect(of(deployment(PORTS, "\n  namespace: a") + service("app: x", "1", "\n  namespace: b"))).toEqual([]);
+    expect(of(service("app: x", "1"))).toEqual([]);
+    expect(of(deployment(PORTS) + service("app: '{{ .Values.app }}'", "8080"))).toEqual([]);
+    expect(ok(deployment(PORTS, "\n  namespace: a") + service("app: x", "1")).passed).not.toContain("Services match pods and ports in this text");
+  });
+});
+
+it("does not pass a Helm template whose containers it cannot see", () => {
+  const text = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ include "app.fullname" . }}\nspec:\n  replicas: {{ .Values.replicaCount }}';
+  expect(checkManifest(text)).toEqual({ error: expect.stringContaining("helm template") });
+});

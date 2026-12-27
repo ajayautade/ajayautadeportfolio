@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import ManifestChecker from "@/components/tools/ManifestChecker";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Kubernetes YAML Checker and Fixer";
 const description =
   "Paste Kubernetes YAML, get corrected YAML back: requests, limits, probes, non-root settings, Secrets, and old API versions and Ingress objects rewritten.";
 const path = "/tools/kubernetes-manifest-checker";
+
+const faqs: Faq[] = [
+  {
+    q: "How do I validate Kubernetes YAML without a cluster?",
+    a: "This page finds the settings that cause trouble later: removed API versions, selectors that do not match, missing probes and limits, root containers. It does not check every field name against the Kubernetes schema. kubeconform does that offline, and kubectl apply --dry-run=server does it against your own cluster.",
+  },
+  {
+    q: "Why does my Service have no endpoints?",
+    a: "Either its selector matches no pod, or the pods it matches are not ready. Paste the Service and the Deployment together: the checker compares the selector with the pod labels and targetPort with the container ports.",
+  },
+  {
+    q: "Can it check a Helm chart?",
+    a: "Not the templates, because Helm fills them in. Run helm template on the chart and paste what it prints.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +38,7 @@ export default function ManifestCheckerPage() {
       slug="kubernetes-manifest-checker"
       lead="Paste Deployments, StatefulSets, Jobs or any other workload YAML to find what makes it fragile or less safe than it needs to be, and get corrected YAML back."
       description={description}
+      faqs={faqs}
       notesHeading="What the checks look for"
       notes={[
         {

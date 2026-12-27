@@ -46,6 +46,9 @@ export function detectFile(input: string): Detected | null {
   const text = input.slice(0, HEAD).trim();
   if (text === "") return null;
 
+  if (/\bdata\s+"aws_iam_policy_document"/.test(text) || (/^\s*["']?(?:AssumeRole)?PolicyDocument["']?\s*:/m.test(text) && /\bStatement\b/.test(text) && !/^[ \t]{0,2}apiVersion:/m.test(text)))
+    return found("iam-policy-explainer", "an IAM policy");
+
   if (/-----BEGIN (?:TRUSTED |X509 )?CERTIFICATE-----/.test(text)) return found("ssl-certificate-decoder", "a certificate");
   if (/-----BEGIN (?:NEW )?CERTIFICATE REQUEST-----/.test(text)) return found("ssl-certificate-decoder", "a certificate request");
 
@@ -81,7 +84,8 @@ export function detectFile(input: string): Detected | null {
   if (
     (/^Name:[ \t]+\S/m.test(text) && /^(?:Containers|Events|Status|Node|Conditions):/m.test(text)) ||
     /^(?:NAMESPACE\s+)?NAME\s+READY\s+STATUS\s/m.test(text) ||
-    /\b(?:CrashLoopBackOff|ImagePullBackOff|ErrImagePull|OOMKilled|FailedScheduling|CreateContainerConfigError)\b/.test(text)
+    /\b(?:CrashLoopBackOff|ImagePullBackOff|ErrImagePull|OOMKilled|FailedScheduling|CreateContainerConfigError)\b/.test(text) ||
+    /\bexec format error\b|\bexec user process caused\b|^exec \/\S+: (?:no such file or directory|permission denied)/m.test(text)
   )
     return found("kubernetes-pod-troubleshooter", "kubectl output about a pod");
 
@@ -101,8 +105,10 @@ export function detectLine(input: string): DetectedLine | null {
   if (text === "" || text.includes("\n") || text.length > 300) return null;
   const repo = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(text);
   if (repo) return { ...found("github-repository-checkup", "a GitHub repository"), params: { repo: `${repo[1]}/${repo[2]}` } };
-  if (/^(?:\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/.test(text) || /^(?=.*:)[0-9a-f:]+\/\d{1,3}$/i.test(text))
-    return { ...found("cidr-subnet-calculator", "a CIDR block"), params: { cidr: text } };
+  if (/^(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2}|(?:\s*[-–/]\s*|\s+)(?:\d{1,3}\.){3}\d{1,3})$/.test(text) || /^(?=.*:)[0-9a-f:]+\/\d{1,3}$/i.test(text))
+    return { ...found("cidr-subnet-calculator", "a block of addresses"), params: { cidr: text } };
+  // A crontab entry: five fields, then a path. The tool separates the command from the schedule.
+  if (/^(?:[\d*/,-]+\s+){4}[\d*/,\-A-Za-z]+\s+(?:[a-z_][\w-]*\s+)?\/\S/.test(text)) return { ...found("cron-expression-explainer", "a crontab line"), params: { cron: text } };
   const fields = text.split(/\s+/);
   const cron = /^(?:cron|rate)\(.+\)$/.test(text) || (fields.length >= 5 && fields.length <= 7 && /[*\d]/.test(text) && fields.every((f) => CRON_FIELDS.test(f)) && fields.filter((f) => /[*\d?]/.test(f)).length >= 3);
   return cron ? { ...found("cron-expression-explainer", "a cron expression"), params: { cron: text } } : null;

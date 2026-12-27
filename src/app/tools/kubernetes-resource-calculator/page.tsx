@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import K8sResourceCalculator from "@/components/tools/K8sResourceCalculator";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Kubernetes Requests and Limits Calculator";
 const description =
   "Free Kubernetes resource calculator: enter CPU and memory requests, limits and replicas to get the QoS class, total reservation, pods per node and YAML.";
 const path = "/tools/kubernetes-resource-calculator";
+
+const faqs: Faq[] = [
+  {
+    q: "What is the difference between requests and limits?",
+    a: "The request is what the scheduler reserves on a node. The limit is the most the container may use: above a CPU limit it is slowed down, and above a memory limit it is killed with OOMKilled.",
+  },
+  {
+    q: "Should I set a CPU limit?",
+    a: "Often not. A CPU limit slows the container down even when the node has CPU to spare. Set a CPU request that fits normal use, and always set a memory limit, because memory cannot be slowed down, only taken back.",
+  },
+  {
+    q: "What does 100m CPU mean?",
+    a: "100 millicores, a tenth of one CPU core. 1000m is one full core. For memory, use Mi or Gi: a lowercase m there means thousandths of a byte.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +38,7 @@ export default function K8sResourcesPage() {
       slug="kubernetes-resource-calculator"
       lead="Enter requests, limits and replicas to see the QoS class, what the scheduler reserves, and how many pods fit on a node."
       description={description}
+      faqs={faqs}
       notesHeading="Requests, limits and QoS"
       notes={[
         {

@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import ComposeConverter from "@/components/tools/ComposeConverter";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Docker Compose to Kubernetes YAML Converter";
 const description =
   "Free Docker Compose to Kubernetes converter: paste docker-compose.yml to get Deployments, StatefulSets, Services, PVCs and Secrets, and what didn't carry over.";
 const path = "/tools/docker-compose-to-kubernetes";
+
+const faqs: Faq[] = [
+  {
+    q: "Can Kubernetes run a docker-compose.yml file directly?",
+    a: "No. Kubernetes has no such format, so each service has to become a Deployment or StatefulSet, a Service, and volumes or Secrets where it needs them. This converter writes those for you.",
+  },
+  {
+    q: "What happens to depends_on in Kubernetes?",
+    a: "There is no equivalent. Pods start in any order and restart on their own, so the app should retry its connection to the database. Where that is not possible, an init container can wait for the other service.",
+  },
+  {
+    q: "How is this different from Kompose?",
+    a: "Kompose is a command-line converter from the Kubernetes project. This one runs in the browser, uses StatefulSets for databases and Secrets for passwords, and lists what did not carry over and why.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +38,7 @@ export default function ComposeConverterPage() {
       slug="docker-compose-to-kubernetes"
       lead="Paste a docker-compose.yml to convert it to Kubernetes YAML: a Deployment and Service per service, a StatefulSet for each database with a volume, claims for named volumes and a Secret for passwords, plus a list of everything that needs a decision."
       description={description}
+      faqs={faqs}
       notesHeading="How the conversion works"
       notes={[
         {

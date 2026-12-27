@@ -8,6 +8,11 @@ export interface Tool {
   /** Short label for chips and cross-links. */
   short: string;
   category: ToolCategoryId;
+  /**
+   * The day the tool last changed in a way a visitor would notice (ISO date). Shown on the page and used as
+   * its <lastmod> in the sitemap, which is how search engines learn there is something new to read.
+   */
+  updated: string;
 }
 
 export type ToolCategoryId = "kubernetes" | "aws" | "delivery" | "ai" | "reliability";
@@ -24,6 +29,7 @@ export const toolCategories: { id: ToolCategoryId; title: string; blurb: string 
 export const tools: Tool[] = [
   {
     slug: "kubernetes-pod-troubleshooter",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Kubernetes pod troubleshooter",
     short: "Pod troubleshooter",
@@ -31,6 +37,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "mcp-config-checker",
+    updated: "2026-12-27",
     category: "ai",
     title: "MCP config checker",
     short: "MCP checker",
@@ -38,6 +45,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "ssl-certificate-decoder",
+    updated: "2026-12-27",
     category: "reliability",
     title: "SSL certificate decoder and renewal planner",
     short: "SSL decoder",
@@ -45,6 +53,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "github-actions-cost-calculator",
+    updated: "2026-12-27",
     category: "delivery",
     title: "GitHub Actions cost calculator",
     short: "Actions cost",
@@ -52,6 +61,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "github-repository-checkup",
+    updated: "2026-12-26",
     category: "delivery",
     title: "GitHub repository checkup",
     short: "Repository checkup",
@@ -59,6 +69,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "infrastructure-checkup",
+    updated: "2026-12-09",
     category: "reliability",
     title: "Infrastructure checkup",
     short: "Checkup",
@@ -66,20 +77,23 @@ export const tools: Tool[] = [
   },
   {
     slug: "cidr-subnet-calculator",
+    updated: "2026-12-27",
     category: "aws",
     title: "CIDR and AWS subnet calculator",
     short: "Subnet calculator",
-    summary: "Enter an IPv4 or IPv6 CIDR block like 10.0.0.0/16 or 2001:db8::/48 to see its range and size, split it into subnets, plan AWS VPC subnets per Availability Zone with Terraform (optionally dual-stack), find the smallest subnet for N hosts, or check a list of blocks for overlaps.",
+    summary: "Enter an IPv4 or IPv6 CIDR block like 10.0.0.0/16 or 2001:db8::/48 to see its range and size, turn a subnet mask or an IP range into CIDR, split it into subnets, plan AWS VPC subnets per Availability Zone with Terraform (optionally dual-stack), find the smallest subnet for N hosts, or check a list of blocks for overlaps.",
   },
   {
     slug: "cron-expression-explainer",
+    updated: "2026-12-27",
     category: "delivery",
     title: "Cron expression explainer",
     short: "Cron explainer",
-    summary: "Paste a cron expression (standard, AWS EventBridge, Quartz or Spring) to read it in plain English, convert it between formats, and see the next run times in any time zone.",
+    summary: "Paste a cron expression (standard, AWS EventBridge, Quartz or Spring) or a whole crontab line to read it in plain English, convert it between formats, and see the next run times in any time zone.",
   },
   {
     slug: "kubernetes-resource-calculator",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Kubernetes resource calculator",
     short: "K8s resources",
@@ -87,6 +101,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "github-oidc-trust-policy",
+    updated: "2026-12-27",
     category: "delivery",
     title: "GitHub OIDC trust policy generator",
     short: "OIDC trust policy",
@@ -94,13 +109,15 @@ export const tools: Tool[] = [
   },
   {
     slug: "iam-policy-explainer",
+    updated: "2026-12-27",
     category: "aws",
     title: "IAM policy explainer",
     short: "IAM explainer",
-    summary: "Paste an IAM, S3 bucket or trust policy to read each statement in plain English, see which actions each wildcard grants, catch misspelled actions, and spot privilege-escalation paths, public access and ARNs that match nothing.",
+    summary: "Paste an IAM, S3 bucket or trust policy, as JSON, AWS CLI output, CloudFormation or Terraform, to read each statement in plain English, see which actions each wildcard grants, catch misspelled actions, and spot privilege-escalation paths, public access and ARNs that match nothing.",
   },
   {
     slug: "dockerfile-checker",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Dockerfile checker",
     short: "Dockerfile checker",
@@ -108,6 +125,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "aws-cost-estimator",
+    updated: "2026-12-27",
     category: "aws",
     title: "EC2 pricing and EKS cost calculator",
     short: "EC2 & EKS cost",
@@ -115,6 +133,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "eks-version-support-calculator",
+    updated: "2026-12-22",
     category: "aws",
     title: "EKS version support calculator",
     short: "EKS versions",
@@ -122,6 +141,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "github-actions-workflow-checker",
+    updated: "2026-12-27",
     category: "delivery",
     title: "GitHub Actions workflow checker",
     short: "Workflow checker",
@@ -129,13 +149,15 @@ export const tools: Tool[] = [
   },
   {
     slug: "kubernetes-manifest-checker",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Kubernetes manifest checker",
     short: "Manifest checker",
-    summary: "Paste Kubernetes YAML to find removed API versions, selectors that don't match, latest image tags, missing requests, limits and probes, and containers running as root. You get corrected YAML back: probes, limits, security settings, Secrets and old Ingress objects rewritten.",
+    summary: "Paste Kubernetes YAML to find removed API versions, selectors and Service ports that don't match, latest image tags, missing requests, limits and probes, and containers running as root. You get corrected YAML back: probes, limits, security settings, Secrets and old Ingress objects rewritten.",
   },
   {
     slug: "terraform-plan-explainer",
+    updated: "2026-12-27",
     category: "delivery",
     title: "Terraform plan explainer",
     short: "Plan explainer",
@@ -143,6 +165,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "docker-compose-to-kubernetes",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Docker Compose to Kubernetes converter",
     short: "Compose to K8s",
@@ -150,6 +173,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "kubernetes-yaml-to-helm-chart",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Kubernetes YAML to Helm chart converter",
     short: "YAML to Helm",
@@ -157,6 +181,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "ingress-to-gateway-api",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Ingress to Gateway API converter",
     short: "Ingress to Gateway",
@@ -164,6 +189,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "kubernetes-secret-decoder",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Kubernetes Secret decoder and encoder",
     short: "K8s Secrets",
@@ -171,6 +197,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "kubernetes-rbac-generator",
+    updated: "2026-12-27",
     category: "kubernetes",
     title: "Kubernetes RBAC generator and checker",
     short: "K8s RBAC",
@@ -178,6 +205,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "prometheus-alert-rule-builder",
+    updated: "2026-12-27",
     category: "reliability",
     title: "Prometheus alert rule builder and checker",
     short: "Prometheus alerts",
@@ -185,6 +213,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "uptime-error-budget-calculator",
+    updated: "2026-12-10",
     category: "reliability",
     title: "Uptime and error budget calculator",
     short: "Error budget",
@@ -192,6 +221,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "s3-bucket-policy-generator",
+    updated: "2026-12-27",
     category: "aws",
     title: "S3 bucket policy and CORS generator",
     short: "S3 policy",
@@ -336,7 +366,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
 export const toolGuides: Record<string, string[]> = {
   "kubernetes-pod-troubleshooter": ["kubernetes-crashloopbackoff", "kubernetes-oomkilled-exit-code-137", "kubernetes-imagepullbackoff", "kubernetes-pod-pending-failedscheduling", "kubernetes-liveness-readiness-startup-probes"],
   "mcp-config-checker": ["mcp-server-security-config", "ai-agent-kubernetes-read-only-access"],
-  "ssl-certificate-decoder": ["tls-certificate-lifetime-47-days"],
+  "ssl-certificate-decoder": ["tls-certificate-lifetime-47-days", "chrome-p-256-ca-certificates-march-2027"],
   "github-actions-cost-calculator": ["github-actions-vs-jenkins-small-team", "github-actions-lockfile"],
   "github-repository-checkup": ["github-actions-pin-commit-sha", "dependabot-alerts-paused-inactive-repositories", "shrink-ml-docker-image-multi-stage-build", "kubernetes-liveness-readiness-startup-probes"],
   "kubernetes-rbac-generator": ["kubernetes-forbidden-rbac-error", "ai-agent-kubernetes-read-only-access"],
@@ -345,18 +375,30 @@ export const toolGuides: Record<string, string[]> = {
   "ingress-to-gateway-api": ["ingress-nginx-retirement-gateway-api-migration"],
   "docker-compose-to-kubernetes": ["do-you-need-kubernetes-small-team", "socketio-chat-app-nginx-docker-kubernetes"],
   "kubernetes-yaml-to-helm-chart": ["helm-chart-dev-prod-values", "helm-3-end-of-life-helm-4", "gitops-argocd-github-actions-eks"],
-  "kubernetes-manifest-checker": ["docker-permission-denied-non-root-user", "kubernetes-1-38-upgrade", "kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff"],
-  "kubernetes-resource-calculator": ["kubernetes-oomkilled-exit-code-137", "kubernetes-pod-pending-failedscheduling", "eks-cluster-cost-per-month"],
+  "kubernetes-manifest-checker": ["docker-permission-denied-non-root-user", "kubernetes-1-38-upgrade", "kubernetes-liveness-readiness-startup-probes", "kubernetes-crashloopbackoff", "kubernetes-imagepullbackoff", "kind-multi-node-kubernetes-argocd"],
+  "kubernetes-resource-calculator": ["kubernetes-oomkilled-exit-code-137", "kubernetes-pod-pending-failedscheduling", "eks-cluster-cost-per-month", "kubernetes-cpu-pressure-psi", "predictive-autoscaling-kubernetes-control-loop"],
   "dockerfile-checker": ["docker-permission-denied-non-root-user", "shrink-ml-docker-image-multi-stage-build", "secrets-in-docker-image-layers", "django-react-docker-compose-production"],
-  "prometheus-alert-rule-builder": ["kubernetes-prometheus-alert-rules", "prometheus-grafana-docker-compose-alerts"],
-  "uptime-error-budget-calculator": ["kubernetes-prometheus-alert-rules", "azure-storage-outage-december-2026-lessons", "production-launch-checklist"],
+  "prometheus-alert-rule-builder": ["kubernetes-prometheus-alert-rules", "prometheus-grafana-docker-compose-alerts", "kubernetes-cpu-pressure-psi", "alb-502-bad-gateway-keep-alive"],
+  "uptime-error-budget-calculator": ["kubernetes-prometheus-alert-rules", "azure-storage-outage-december-2026-lessons", "production-launch-checklist", "alb-502-bad-gateway-keep-alive"],
   "s3-bucket-policy-generator": ["terraform-remote-state-s3-locking", "mysql-backup-to-s3-bash-cron"],
   "iam-policy-explainer": ["aws-accessdenied-not-authorized-to-perform", "iam-passrole-explained", "github-actions-oidc-not-authorized-assumerolewithwebidentity"],
-  "github-oidc-trust-policy": ["github-actions-aws-oidc-terraform", "github-actions-oidc-not-authorized-assumerolewithwebidentity", "github-actions-web-identity-token-could-not-be-validated"],
-  "github-actions-workflow-checker": ["github-actions-pull-request-target-blocked", "github-actions-lockfile", "github-actions-pin-commit-sha", "github-actions-secrets-in-logs", "npm-trusted-publishing-token-deadline", "github-actions-node-20-deprecated"],
+  "github-oidc-trust-policy": ["github-actions-aws-oidc-terraform", "github-actions-oidc-not-authorized-assumerolewithwebidentity", "github-actions-web-identity-token-could-not-be-validated", "ecs-fargate-github-actions-terraform"],
+  "github-actions-workflow-checker": ["github-actions-pull-request-target-blocked", "github-actions-lockfile", "github-actions-pin-commit-sha", "github-actions-secrets-in-logs", "npm-trusted-publishing-token-deadline", "github-actions-node-20-deprecated", "how-this-site-is-built"],
   "cron-expression-explainer": ["mysql-backup-to-s3-bash-cron"],
-  "terraform-plan-explainer": ["terraform-plan-forces-replacement", "terraform-minimal-refresh", "terraform-import-existing-aws-resources", "terraform-error-acquiring-state-lock"],
-  "aws-cost-estimator": ["eks-cluster-cost-per-month", "ecs-fargate-pricing", "managed-kubernetes-pricing-eks-gke-aks", "aws-nat-gateway-cost"],
+  "terraform-plan-explainer": ["terraform-plan-forces-replacement", "terraform-minimal-refresh", "terraform-import-existing-aws-resources", "terraform-error-acquiring-state-lock", "hashicorp-breach-terraform-checklist", "terraform-templates-aws-starting-points"],
+  "aws-cost-estimator": ["eks-cluster-cost-per-month", "ecs-fargate-pricing", "managed-kubernetes-pricing-eks-gke-aks", "aws-nat-gateway-cost", "aws-idle-resources-cost", "kubernetes-cross-az-traffic-cost", "ecs-or-eks-small-team"],
   "cidr-subnet-calculator": ["aws-3-tier-architecture-terraform", "aws-nat-gateway-cost"],
-  "infrastructure-checkup": ["production-launch-checklist", "outsourcing-devops-cost"],
+  "infrastructure-checkup": ["production-launch-checklist", "outsourcing-devops-cost", "freelance-devops-engineer-cost", "devops-vs-cloud-vs-platform-engineer-vs-sre"],
 };
+
+/**
+ * The tools that go with an article: toolGuides read the other way round. A tool that lists the article
+ * near the top comes first.
+ */
+export const toolsForPost = (post: string, limit = 2): Tool[] =>
+  tools
+    .map((tool) => ({ tool, rank: (toolGuides[tool.slug] ?? []).indexOf(post) }))
+    .filter(({ rank }) => rank >= 0)
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, limit)
+    .map(({ tool }) => tool);

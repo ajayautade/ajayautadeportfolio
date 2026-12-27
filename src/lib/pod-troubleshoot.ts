@@ -315,7 +315,7 @@ const isPull = (text: string) => /failed to pull (?:and unpack )?image|back-off 
 const isMount = (text: string) => /MountVolume\.|AttachVolume\.|unmounted volumes|Multi-Attach|Unable to attach or mount/.test(text);
 const isSandbox = (text: string) => /pod sandbox|network is not ready|cni plugin not initialized/i.test(text);
 const isConfig = (text: string) => /CreateContainerConfigError|couldn't find key|runAsNonRoot|breaks non-root policy|^(?:Error: )?(?:secret|configmap) ".*" not found/i.test(text);
-const isStart = (text: string) => /failed to (?:create|start) (?:containerd task|shim task|container)|OCI runtime|exec format error|executable file not found|unable to start container process/i.test(text);
+const isStart = (text: string) => /failed to (?:create|start) (?:containerd task|shim task|container)|OCI runtime|exec format error|executable file not found|unable to start container process|exec user process caused|(?:^|\n)exec \/\S+: (?:no such file|permission denied)/i.test(text);
 const isProbe = (text: string) => /(?:Liveness|Readiness|Startup) probe (?:failed|errored)/.test(text);
 
 /* ---------- Images ---------- */
@@ -518,7 +518,8 @@ function configAdvice(message: string, pod: Pod): Advice {
 }
 
 function startAdvice(message: string, pod: Pod): Advice {
-  const program = /exec: \\?"([^"\\]+)\\?"/.exec(message)?.[1];
+  // The runtime quotes the program; the container's own log has it bare: exec /start.sh: no such file or directory.
+  const program = /exec: \\?"([^"\\]+)\\?"/.exec(message)?.[1] ?? /(?:^|\n)exec (\/[^\s:]+):/.exec(message)?.[1];
   const quoted = program ? `"${program}"` : "the command";
   if (/exec format error/i.test(message)) {
     return {

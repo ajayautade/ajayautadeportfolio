@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import DockerfileChecker from "@/components/tools/DockerfileChecker";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Dockerfile Checker and Fixer";
 const description =
   "Paste a Dockerfile, get a corrected one back: non-root user, cache order, exec form, smaller apt and pip layers, plus a list of what only you can fix.";
 const path = "/tools/dockerfile-checker";
+
+const faqs: Faq[] = [
+  {
+    q: "Is this the same as hadolint?",
+    a: "No. hadolint is a command-line linter with more rules, including ShellCheck on every RUN line, and it belongs in CI. This page needs no install, explains each finding, and gives you a corrected Dockerfile back. Use this one to fix a file and hadolint to keep it that way.",
+  },
+  {
+    q: "Why should a container not run as root?",
+    a: "If someone breaks into the process, they have root inside the container, and a kernel bug or a bad mount can turn that into root on the host. Many clusters also refuse root containers. Create a user in the Dockerfile and switch to it with USER before CMD.",
+  },
+  {
+    q: "Does the order of lines in a Dockerfile matter?",
+    a: "Yes. Docker reuses a layer only while everything above it is unchanged. Copy the lockfile and install dependencies before you copy the source, and a code change no longer reinstalls every package.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +38,7 @@ export default function DockerfilePage() {
       slug="dockerfile-checker"
       lead="Paste a Dockerfile to find what makes the image bigger, slower to build or less safe than it needs to be, and get a corrected file back."
       description={description}
+      faqs={faqs}
       notesHeading="What the checks look for"
       notes={[
         {

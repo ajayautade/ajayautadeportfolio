@@ -13,6 +13,7 @@ import {
   localTimeZone,
   nextRuns,
   parseSchedule,
+  readCronLine,
   timeZones,
 } from "@/lib/cron";
 import { cleanText } from "@/lib/share";
@@ -32,6 +33,7 @@ const EXAMPLES = [
   "0 0/15 * * * ?",
   "0 15 10 ? * 6L",
   "0 0 9 * * MON-FRI",
+  "30 1 * * 0 /usr/local/bin/backup.sh",
 ];
 
 const FORMAT_CHOICES: { id: FormatChoice; label: string }[] = [
@@ -99,6 +101,9 @@ export default function CronExplainer() {
 
   function change(value: string) {
     setInput(value);
+    // A CRON_TZ= prefix says which clock the schedule runs on.
+    const named = readCronLine(value).job?.zone;
+    if (named && isTimeZone(named)) setZone(named);
     touch();
   }
 
@@ -133,7 +138,7 @@ export default function CronExplainer() {
     "error" in parsed
       ? ""
       : [
-          `${formatLabel(parsed.format)} expression ${input.trim()}: ${parsed.summary}`,
+          `${formatLabel(parsed.format)} expression ${parsed.expression}: ${parsed.summary}`,
           ...(parsed.kind === "cron" ? parsed.fields.map((field) => `- ${field.label} (${field.raw}): ${field.meaning}`) : []),
           ...conversions.map((c) => `${formatLabel(c.format)}: ${c.expression ?? `no exact equivalent (${c.reason})`}`),
           parsed.kind === "cron" ? `Schedule clock: ${zone}.` : "",
@@ -146,7 +151,7 @@ export default function CronExplainer() {
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:items-end">
         <div className="min-w-0">
           <FieldLabel htmlFor="cron-input" hint={hint}>
-            Cron expression
+            Cron expression or crontab line
           </FieldLabel>
           <input
             id="cron-input"
@@ -203,6 +208,18 @@ export default function CronExplainer() {
             <p id="cron-summary" aria-live="polite" className="mt-3 type-display-md text-text-primary text-balance">
               {parsed.summary}
             </p>
+            {parsed.job?.command && (
+              <p className="mt-4 max-w-2xl text-sm text-text-secondary">
+                Runs <code className="font-mono text-text-primary [overflow-wrap:anywhere]">{parsed.job.command}</code>
+                {parsed.job.user && (
+                  <>
+                    {" "}
+                    as <code className="font-mono text-text-primary">{parsed.job.user}</code>
+                  </>
+                )}
+                . The command is not part of the share link.
+              </p>
+            )}
             {parsed.kind === "cron" && parsed.dayMatch === "either" && (
               <p className="mt-4 max-w-2xl text-sm text-text-secondary">
                 Both day fields are set. Cron runs the job when <strong className="text-text-primary">either</strong> one
@@ -382,7 +399,7 @@ export default function CronExplainer() {
               tool="cron"
               title={`Cron: ${parsed.summary}`}
               params={() => ({
-                cron: input.trim(),
+                cron: parsed.expression,
                 clock: zone === "UTC" ? "utc" : zone,
                 ...(choice !== "auto" ? { fmt: choice } : {}),
                 ...(showZone ? { show: showZone } : {}),

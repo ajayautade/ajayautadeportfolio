@@ -3,11 +3,23 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import HelmConverter from "@/components/tools/HelmConverter";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Kubernetes YAML to Helm Chart Converter";
 const description =
   "Free Kubernetes YAML to Helm chart converter: get Chart.yaml, templates and dev and prod values files, with images, replicas, resources and env in values.";
 const path = "/tools/kubernetes-yaml-to-helm-chart";
+
+const faqs: Faq[] = [
+  {
+    q: "How do I test the chart before I install it?",
+    a: "Run helm lint on the folder, then helm template and compare the output with the manifests you started from. helm install --dry-run=server also checks it against your cluster without creating anything.",
+  },
+  {
+    q: "What should go into values.yaml?",
+    a: "Only what differs between environments or releases: image tag, replicas, resources, hosts and settings. A chart where every line is a value is harder to read than the YAML it replaced.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +34,7 @@ export default function HelmConverterPage() {
       slug="kubernetes-yaml-to-helm-chart"
       lead="Convert Kubernetes manifests to a Helm chart: paste Deployments, Services, Ingresses, ConfigMaps and more, and get templates with the settings that change between installs moved into values files."
       description={description}
+      faqs={faqs}
       notesHeading="How the conversion works"
       notes={[
         {

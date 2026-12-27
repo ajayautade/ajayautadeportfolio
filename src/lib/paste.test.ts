@@ -80,6 +80,8 @@ describe("detectLine", () => {
     expect(detectLine("2001:db8::/48")).toMatchObject({ slug: "cidr-subnet-calculator" });
     expect(detectLine("*/5 * * * *")).toMatchObject({ slug: "cron-expression-explainer" });
     expect(detectLine("0 9 ? * MON-FRI *")).toMatchObject({ slug: "cron-expression-explainer" });
+    expect(detectLine("0 2 * * * root /opt/backup.sh")).toMatchObject({ slug: "cron-expression-explainer", params: { cron: "0 2 * * * root /opt/backup.sh" } });
+    for (const block of ["10.0.0.0 255.255.0.0", "10.0.0.1 - 10.0.0.50"]) expect(detectLine(block)).toMatchObject({ slug: "cidr-subnet-calculator", params: { cidr: block } });
     expect(detectLine("rate(5 minutes)")).toMatchObject({ slug: "cron-expression-explainer" });
   });
 
@@ -97,4 +99,10 @@ describe("handOff", () => {
     expect(takeHandOff("iam-policy-explainer")).toBeNull();
     expect(takeHandOff("dockerfile-checker")).toBeNull();
   });
+});
+
+it("sends Terraform and CloudFormation policies, and a container's start error, to the tool that reads them", () => {
+  expect(detectFile('data "aws_iam_policy_document" "x" {\n  statement {}\n}')?.slug).toBe("iam-policy-explainer");
+  expect(detectFile("Resources:\n  P:\n    Properties:\n      PolicyDocument:\n        Statement: []")?.slug).toBe("iam-policy-explainer");
+  expect(detectFile("exec /start.sh: no such file or directory")?.slug).toBe("kubernetes-pod-troubleshooter");
 });

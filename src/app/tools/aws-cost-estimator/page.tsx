@@ -4,11 +4,23 @@ import ToolShell from "@/components/tools/ToolShell";
 import AwsCostEstimator from "@/components/tools/AwsCostEstimator";
 import { regions } from "@/lib/aws-cost";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "EC2 Pricing and EKS Cost Calculator";
 const description =
   "Free EC2 pricing and EKS cost calculator: monthly cost line by line, with NAT gateways, load balancers, IPv4 and EBS, from AWS prices, plus Savings Plans.";
 const path = "/tools/aws-cost-estimator";
+
+const faqs: Faq[] = [
+  {
+    q: "Why is my AWS bill higher than the estimate?",
+    a: "The estimate covers instances, the EKS control plane, NAT gateways, load balancers, public IPv4 and disks. Bills also carry data transfer, snapshots, logs, support plans and tax. Check data transfer first, because it is the part people expect least.",
+  },
+  {
+    q: "Is a Savings Plan worth it for a small setup?",
+    a: "It is if the instances run all day and you expect to keep that much compute for a year. Commit to less than you use now, because you pay for the commitment whether you use it or not. The comparison above shows the difference for your numbers.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -23,6 +35,7 @@ export default function AwsCostPage() {
       slug="aws-cost-estimator"
       lead="An EC2 pricing calculator and EKS cost calculator in one: price a few EC2 instances or a small EKS cluster per month, line by line, from AWS's published on-demand prices."
       description={description}
+      faqs={faqs}
       notesHeading="What goes into the number"
       notes={[
         {

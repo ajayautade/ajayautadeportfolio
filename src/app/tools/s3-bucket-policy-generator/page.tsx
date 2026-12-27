@@ -3,11 +3,23 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import S3PolicyGenerator from "@/components/tools/S3PolicyGenerator";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "S3 Bucket Policy Generator and CORS Builder";
 const description =
   "Free S3 bucket policy generator: CloudFront OAC, HTTPS only, VPC endpoint, IP allowlist, cross-account, KMS and public read, plus CORS. JSON, Terraform or CLI.";
 const path = "/tools/s3-bucket-policy-generator";
+
+const faqs: Faq[] = [
+  {
+    q: "What is the difference between a bucket policy and an IAM policy?",
+    a: "A bucket policy is attached to the bucket and says who may use it, including other accounts and services such as CloudFront. An IAM policy is attached to a user or role and says what that identity may do. Inside one account, an Allow in either is enough, and a Deny in either wins.",
+  },
+  {
+    q: "Why do I still get a 403 after adding CORS?",
+    a: "CORS only tells the browser which sites may read the response. It grants no access. A 403 comes from the bucket policy, the IAM policy or Block Public Access, so fix the permission first.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +34,7 @@ export default function S3PolicyPage() {
       slug="s3-bucket-policy-generator"
       lead="Tick the rules your bucket needs and get one bucket policy that combines them, plus a CORS configuration for browser access, in JSON, Terraform or CLI form."
       description={description}
+      faqs={faqs}
       notesHeading="Bucket policies, briefly"
       notes={[
         {

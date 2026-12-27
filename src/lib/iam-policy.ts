@@ -4,7 +4,7 @@
  * evaluate it against other policies, SCPs or permission boundaries.
  */
 
-import { readJson } from "./jsonc";
+import { type Json, readPolicies } from "./policy-input";
 import { findEscalations, type EscalationFinding, type StatementFacts } from "./iam-escalation";
 
 export interface ExplainedStatement {
@@ -28,9 +28,9 @@ export interface Explanation {
   warnings: string[];
   /** Well-known privilege-escalation paths the Allow statements open; see iam-escalation.ts. */
   escalations: EscalationFinding[];
+  /** Set when the policy was taken out of something larger, such as Terraform or an AWS CLI answer. */
+  source?: { from: string; labels: string[]; picked: number };
 }
-
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 const asList = (value: Json | undefined): string[] =>
   value === undefined || value === null ? [] : Array.isArray(value) ? value.map(String) : [String(value)];
@@ -205,11 +205,20 @@ function limitsSubject(condition: Json | undefined): boolean {
   });
 }
 
-export function explainPolicy(text: string): { error: string } | Explanation {
+/** Explains the policy in the text; `pick` chooses one when a template or CLI answer holds several. */
+export function explainPolicy(text: string, pick = 0): { error: string } | Explanation {
   if (text.trim() === "") return { error: "Paste a policy document." };
-  const read = readJson(text);
-  if ("error" in read) return { error: read.error };
-  const doc = read.value as Json;
+  const read = readPolicies(text);
+  if ("error" in read) return read;
+  const { policies, from, loose } = read;
+  const picked = pick < policies.length ? pick : 0;
+  const result = explainDocument(policies[picked].doc, loose);
+  const source = from ? { from, labels: policies.map((policy) => policy.label), picked } : undefined;
+  if ("error" in result) return policies.length > 1 ? { error: `${policies[picked].label}: ${result.error}` } : result;
+  return source ? { ...result, source } : result;
+}
+
+function explainDocument(doc: Json, loose: string | undefined): { error: string } | Explanation {
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { error: "A policy is a JSON object with a Statement." };
 
   // Accept a whole policy, or a bare statement / array of statements.
@@ -219,7 +228,7 @@ export function explainPolicy(text: string): { error: string } | Explanation {
   if (list.length === 0) return { error: "The Statement list is empty." };
 
   const warnings: string[] = [];
-  if (read.loose) warnings.push(`${read.loose}. AWS rejects the policy until you remove it.`);
+  if (loose) warnings.push(`${loose}. AWS rejects the policy until you remove it.`);
   if ("Version" in doc && doc.Version !== "2012-10-17")
     warnings.push(`Version is "${String(doc.Version)}". Use "2012-10-17"; older versions do not support policy variables.`);
   if ("Statement" in doc && !("Version" in doc))

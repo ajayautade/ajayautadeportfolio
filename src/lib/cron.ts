@@ -138,7 +138,7 @@ export interface RateSchedule {
 }
 
 export type Schedule = Cron | RateSchedule;
-export type Parsed = (Schedule & { detected: string }) | { error: string };
+export type Parsed = (Schedule & { detected: string; job?: CronJob }) | { error: string };
 
 /* ------------------------------------------------------------------ */
 /* Field parsing                                                       */
@@ -545,6 +545,11 @@ export function parseAs(input: string, format: CronFormat): Schedule | { error: 
   }
 
   const parts = trimmed.split(/\s+/);
+  const hashed = parts.find((part) => /^H(?:\(\d+-\d+\))?(?:\/\d+)?$/.test(part));
+  if (hashed)
+    return {
+      error: `${hashed} is Jenkins syntax. Jenkins picks the value from the job's name, to spread jobs out, so the exact times cannot be read from the expression. To see an example, write * in place of H in a step (*/15) and a number anywhere else.`,
+    };
   const layout = LAYOUTS[format];
   const ok = format === "quartz" ? parts.length === 6 || parts.length === 7 : parts.length === layout.length;
   if (!ok) return { error: COUNT_HELP[format](parts.length) };
@@ -600,8 +605,73 @@ export function detectFormat(input: string): { format: CronFormat; reason: strin
   return { format: "standard", reason: "5 fields, the standard crontab form." };
 }
 
+/** What stands around the expression when a whole line is pasted from a crontab or a config file. */
+export interface CronJob {
+  /** The command after the five fields. */
+  command?: string;
+  /** The account column of /etc/crontab and /etc/cron.d. */
+  user?: string;
+  /** From a CRON_TZ= or TZ= prefix. */
+  zone?: string;
+}
+
+const CONFIG_KEY = /^(?:-\s*)?["']?(?:cron|schedule|schedule_expression|scheduleExpression|cronExpression|expression)["']?\s*[:=]\s*/i;
+const FIELD_TOKEN = /^(?:[\d*?/,\-LW#]|(?:sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?![a-z]))+$/i;
+
+/**
+ * Takes the expression out of the line it was copied with: a crontab entry with its command, a CRON_TZ= prefix,
+ * or `- cron: "0 2 * * *"` from a workflow, a CronJob or Terraform. Text that is only an expression comes back as it is.
+ */
+export function readCronLine(input: string): { expression: string; job?: CronJob } {
+  let text = input.trim();
+  const scheduled = /@Scheduled\([^)]*?cron\s*=\s*"([^"]+)"/.exec(text);
+  if (scheduled) return { expression: scheduled[1] };
+  if (CONFIG_KEY.test(text)) {
+    text = text.replace(CONFIG_KEY, "");
+    const quoted = /^(["'])(.*?)\1/.exec(text);
+    text = quoted ? quoted[2] : text.replace(/\s+#.*$/, "").replace(/,$/, "");
+  } else {
+    const quoted = /^(["'])(.*)\1$/.exec(text);
+    if (quoted) text = quoted[2];
+  }
+  text = text.trim();
+
+  const job: CronJob = {};
+  const zone = /^(?:CRON_)?TZ=(\S+)\s+/.exec(text);
+  if (zone) {
+    job.zone = zone[1];
+    text = text.slice(zone[0].length);
+  }
+
+  // Five fields (or a macro) and then something that cannot be a sixth field: the rest is the command.
+  const line = /^(@\w+|(?:\S+\s+){4}\S+)\s+(\S[\s\S]*)$/.exec(text);
+  const rest = line?.[2] ?? "";
+  if (line && !/^(?:cron|rate)\(/i.test(text) && !FIELD_TOKEN.test(rest.split(/\s+/)[0]) && !line[1].split(/\s+/).some((field) => !field.startsWith("@") && !FIELD_TOKEN.test(field))) {
+    text = line[1];
+    // In /etc/crontab a plain word comes before the command, which is then nearly always a path.
+    const user = /^([a-z_][\w-]*)\s+(\/[\s\S]*)$/i.exec(rest);
+    if (user) job.user = user[1];
+    job.command = user ? user[2] : rest;
+  }
+  return Object.keys(job).length > 0 ? { expression: text, job } : { expression: text };
+}
+
+/** In a crontab, an unescaped % ends the command: the rest is sent to it as input. */
+const hasBarePercent = (command: string) => /(?:^|[^\\])%/.test(command);
+
 /** Parse with a chosen format, or work it out from the expression when the choice is "auto". */
 export function parseSchedule(input: string, choice: FormatChoice = "auto"): Parsed {
+  const { expression, job } = readCronLine(input);
+  const result = parseExpression(expression, choice);
+  if ("error" in result || !job) return result;
+  const warnings = [...result.warnings];
+  if (job.command && hasBarePercent(job.command))
+    warnings.push("The command has a % that is not escaped. In a crontab, % ends the command and the rest is sent to it as input. Write \\% instead, as in date +\\%F.");
+  if (job.zone && !isTimeZone(job.zone)) warnings.push(`"${job.zone}" is not a time zone this browser knows, so the times below use the zone picked there.`);
+  return { ...result, warnings, job };
+}
+
+function parseExpression(input: string, choice: FormatChoice): Parsed {
   if (choice !== "auto") {
     const result = parseAs(input, choice);
     return "error" in result ? result : { ...result, detected: `Read as ${formatLabel(choice)}, as selected.` };
