@@ -20,6 +20,56 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "chrome-p-256-ca-certificates-march-2027": {
+    title: "Which key in the chain counts",
+    kind: "parts",
+    icons: [Globe, FileKey, RefreshCw],
+    nodes: [
+      ["Your certificate", "not-affected", "A P-256 key here is fine. Chrome doesn't look at this one."],
+      ["The CAs above it", "check-one", "One P-256 key among the intermediates or the root and Chrome shows a full-page warning from March 15."],
+      ["A new certificate", "replace", "Get a new one now, then look at the chain again. It can come from the same intermediate."],
+    ],
+  },
+  "hashicorp-breach-terraform-checklist": {
+    title: "Three things to look at after the breach",
+    kind: "branch",
+    icons: [LockKeyhole, KeyRound, Database],
+    nodes: [
+      ["Lock file", "lock-file", "Keep it in git and make init read-only in CI, so a changed provider fails the job."],
+      ["Tokens", "tokens", "Delete the ones nobody can explain. Give the rest an end date and one project."],
+      ["State copy", "state-copy", "HCP Terraform was away for six days. A copy of the state lets you carry on somewhere else."],
+    ],
+  },
+  "nodejs-json-parse-cve-2026-143945": {
+    title: "From a version number to a safe server",
+    kind: "flow",
+    icons: [TestTube, Search, Container],
+    nodes: [
+      ["Check", "check", "One command in its own process. false 3 means broken, true 10001 means fine."],
+      ["Find", "find-it", "Look in the code, in the images and in the running pods. Tags without a number can be Node 26 too."],
+      ["Replace", "fix", "Upgrade to 26.15.1, rebuild with a fresh base image and restart every process."],
+    ],
+  },
+  "kubernetes-cpu-pressure-psi": {
+    title: "What a waiting pod tells you",
+    kind: "branch",
+    icons: [Gauge, Hourglass, ChartSpline],
+    nodes: [
+      ["Used or waiting", "same-usage", "Usage was 2.0 CPUs in both tests. Pressure was 0% in one and 99% in the other."],
+      ["Limit or full node", "what-to-do", "Waiting on a quiet node points to the pod's own limit. Waiting on a full node means too much work."],
+      ["Over time", "prometheus", "Graph it for a week before you pick a number for the alert."],
+    ],
+  },
+  "kubectl-kuberc-confirm-delete": {
+    title: "What the kuberc file changes",
+    kind: "parts",
+    icons: [Trash2, ShieldCheck, FileCode2],
+    nodes: [
+      ["Deletes", "delete", "kubectl shows what it will remove and waits for your answer."],
+      ["Login plugins", "plugins", "Only the programs you list may start when a kubeconfig asks for one."],
+      ["Scripts", "scripts", "Set KUBERC=off there. A script has nobody to answer the question."],
+    ],
+  },
   "alb-502-bad-gateway-keep-alive": {
     title: "What to check when a 502 shows up",
     kind: "branch",

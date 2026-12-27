@@ -64,6 +64,11 @@ import { meta as dependabotPaused } from "@/content/posts/dependabot-alerts-paus
 import { meta as secretsInLogs } from "@/content/posts/github-actions-secrets-in-logs";
 import { meta as aiAgentAccess } from "@/content/posts/ai-agent-kubernetes-read-only-access";
 import { meta as alb502 } from "@/content/posts/alb-502-bad-gateway-keep-alive";
+import { meta as chromeP256 } from "@/content/posts/chrome-p-256-ca-certificates-march-2027";
+import { meta as hashicorpBreach } from "@/content/posts/hashicorp-breach-terraform-checklist";
+import { meta as nodeJsonParse } from "@/content/posts/nodejs-json-parse-cve-2026-143945";
+import { meta as cpuPressure } from "@/content/posts/kubernetes-cpu-pressure-psi";
+import { meta as kubercDelete } from "@/content/posts/kubectl-kuberc-confirm-delete";
 
 export interface PostMeta {
   slug: string;
@@ -160,6 +165,11 @@ export const posts: PostMeta[] = [
   helm3End,
   dependabotPaused,
   pgRepack,
+  chromeP256,
+  hashicorpBreach,
+  nodeJsonParse,
+  cpuPressure,
+  kubercDelete,
 ].sort((a, b) => b.date.localeCompare(a.date));
 
 export const getPost = (slug: string): PostMeta | undefined => posts.find((post) => post.slug === slug);
