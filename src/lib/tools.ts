@@ -23,10 +23,18 @@ export const toolCategories: { id: ToolCategoryId; title: string; blurb: string 
   { id: "aws", title: "AWS and cost", blurb: "Price, secure and lay out AWS resources." },
   { id: "delivery", title: "CI/CD and infrastructure as code", blurb: "Pipelines, Terraform plans and schedules." },
   { id: "ai", title: "AI assistants", blurb: "Check what your coding assistant is allowed to run and read." },
-  { id: "reliability", title: "Monitoring and reliability", blurb: "Alerts, certificates, uptime targets and a quick health check." },
+  { id: "reliability", title: "Web servers, monitoring and reliability", blurb: "nginx, certificates, alerts, uptime targets and a quick health check." },
 ];
 
 export const tools: Tool[] = [
+  {
+    slug: "nginx-config-checker",
+    updated: "2026-12-27",
+    category: "reliability",
+    title: "Nginx config checker",
+    short: "Nginx checker",
+    summary: "Paste an nginx configuration to find missing semicolons, proxy_pass slashes that break URLs, lost headers, WebSocket and HTTPS mistakes and folders left open. You get the line, a corrected file, and a tester that shows which location answers any URL and where it leads.",
+  },
   {
     slug: "kubernetes-pod-troubleshooter",
     updated: "2026-12-27",
@@ -251,6 +259,11 @@ export const toolSearchDocs = (): SearchDoc[] =>
  * Each text says what the other tool does for them, in one line.
  */
 export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
+  "nginx-config-checker": [
+    { slug: "ssl-certificate-decoder", text: "Check the names, dates and chain of the certificate this server uses." },
+    { slug: "ingress-to-gateway-api", text: "On Kubernetes? Turn your ingress-nginx rules into Gateway API." },
+    { slug: "prometheus-alert-rule-builder", text: "Build an alert for the next burst of 5xx errors." },
+  ],
   "kubernetes-pod-troubleshooter": [
     { slug: "kubernetes-manifest-checker", text: "Check the Deployment for missing probes, limits and root containers before the next release." },
     { slug: "kubernetes-resource-calculator", text: "Pick requests and limits after an OOMKilled, and see how many pods fit on a node." },
@@ -364,6 +377,7 @@ export const toolNextSteps: Record<string, { slug: string; text: string }[]> = {
  * Checked against the published posts in tools.test.ts.
  */
 export const toolGuides: Record<string, string[]> = {
+  "nginx-config-checker": ["alb-502-bad-gateway-keep-alive", "socketio-chat-app-nginx-docker-kubernetes", "django-react-docker-compose-production", "ingress-nginx-retirement-gateway-api-migration", "tls-certificate-lifetime-47-days"],
   "kubernetes-pod-troubleshooter": ["kubernetes-crashloopbackoff", "kubernetes-oomkilled-exit-code-137", "kubernetes-imagepullbackoff", "kubernetes-pod-pending-failedscheduling", "kubernetes-liveness-readiness-startup-probes"],
   "mcp-config-checker": ["mcp-server-security-config", "ai-agent-kubernetes-read-only-access"],
   "ssl-certificate-decoder": ["tls-certificate-lifetime-47-days", "chrome-p-256-ca-certificates-march-2027"],
