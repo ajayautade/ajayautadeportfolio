@@ -7,7 +7,7 @@ import PageHero from "@/components/site/PageHero";
 import ContactForm, { ContactFormFromQuery } from "@/components/site/ContactForm";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
-import TrackedLink from "@/components/site/TrackedLink";
+import WhatsAppButton, { WhatsAppNote } from "@/components/site/WhatsAppButton";
 import Availability from "@/components/site/Availability";
 import IntroVideo from "@/components/site/IntroVideo";
 import WorkingHours from "@/components/site/WorkingHours";
@@ -46,7 +46,10 @@ export default function ContactPage() {
           title="Let's talk about your infrastructure."
           lead={`For project inquiries, roles, or a question about something I wrote. The form goes straight to my inbox, and I reply within ${site.replyTime}.`}
           crumbs={[{ name: "Contact", path: "/contact" }]}
-        />
+        >
+          <WhatsAppButton source="contact-hero" className="btn-primary" />
+          <WhatsAppNote />
+        </PageHero>
 
         <section className="py-16 sm:py-24">
           <div className="section-container grid gap-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-20">
@@ -69,9 +72,7 @@ export default function ContactPage() {
               </p>
               <div className="mt-4 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
                 <BookCallButton source="contact" />
-                <TrackedLink href={site.whatsappHref} event="whatsapp_click" props={{ source: "contact" }} className="btn-outline">
-                  Message on WhatsApp
-                </TrackedLink>
+                <WhatsAppButton source="contact" />
               </div>
               <Availability className="mt-4" />
               <IntroVideo className="mt-8" />
@@ -86,6 +87,7 @@ export default function ContactPage() {
                   <a href={site.phoneHref} className="tap text-text-primary hover:text-primary transition-colors">
                     {site.phone}
                   </a>
+                  <span className="block text-sm font-normal text-text-secondary">Phone and WhatsApp</span>
                 </li>
                 <li>
                   <a href={site.linkedin} target="_blank" rel="noopener noreferrer" className="tap text-text-primary hover:text-primary transition-colors">

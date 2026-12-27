@@ -10,7 +10,7 @@ import PipelineTour from "@/components/site/PipelineTour";
 import PipelineArt, { PipelineArtCompact } from "@/components/site/PipelineArt";
 import ContactForm from "@/components/site/ContactForm";
 import BookCallButton from "@/components/site/BookCallButton";
-import TrackedLink from "@/components/site/TrackedLink";
+import WhatsAppButton from "@/components/site/WhatsAppButton";
 import Availability from "@/components/site/Availability";
 import IntroVideo from "@/components/site/IntroVideo";
 import Testimonials from "@/components/site/Testimonials";
@@ -317,9 +317,7 @@ export default function Home() {
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <BookCallButton source="home-contact" className="btn-outline" />
-                <TrackedLink href={site.whatsappHref} event="whatsapp_click" props={{ source: "home-contact" }} className="btn-outline">
-                  Message on WhatsApp
-                </TrackedLink>
+                <WhatsAppButton source="home-contact" />
               </div>
               <dl className="mt-10 space-y-5">
                 <div>
@@ -327,6 +325,14 @@ export default function Home() {
                   <dd className="mt-1.5">
                     <a href={`mailto:${site.email}`} className="tap text-lg font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
                       {site.email}
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="type-eyebrow text-text-tertiary">Phone and WhatsApp</dt>
+                  <dd className="mt-1.5">
+                    <a href={site.phoneHref} className="tap text-lg font-medium text-text-primary hover:text-primary transition-colors">
+                      {site.phone}
                     </a>
                   </dd>
                 </div>

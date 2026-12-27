@@ -40,8 +40,10 @@ export const site = {
   github: "https://github.com/ajayautade",
   linkedin: "https://www.linkedin.com/in/ajayautadepatil",
   education: "B.Tech in Computer Science and Engineering",
-  /** WhatsApp chat for the phone number above (confirmed by the owner to be on WhatsApp). */
-  whatsappHref: `https://wa.me/919545034120?text=${encodeURIComponent("Hi Ajay, I found your website and would like to talk about ")}`,
+  /** WhatsApp chat for the phone number above (confirmed by the owner to be on WhatsApp). Visitors edit the message before sending. */
+  whatsappHref: `https://wa.me/919545034120?text=${encodeURIComponent(
+    "Hi Ajay, I found your website.\n\nI'm looking for: (full-time role / part-time role / project / freelance work)\n\nDetails: "
+  )}`,
   /** How soon contact-form messages get an answer. A public promise: keep it true. Booking and policy emails use legal.replyWorkingDays. */
   replyTime: "one working day",
   /**

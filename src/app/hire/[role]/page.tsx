@@ -9,13 +9,13 @@ import CtaBand from "@/components/site/CtaBand";
 import MobileCtaBar from "@/components/site/MobileCtaBar";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
-import TrackedLink from "@/components/site/TrackedLink";
+import WhatsAppButton from "@/components/site/WhatsAppButton";
 import PostRow from "@/components/blog/PostRow";
 import { getHireRole, hirePath, hireRoles, projectContactHref, roleContactHref, startingPrice } from "@/lib/hire";
 import { getPost } from "@/lib/posts";
 import { getProject } from "@/lib/projects";
 import { getService } from "@/lib/services";
-import { absoluteUrl, site } from "@/lib/site";
+import { absoluteUrl } from "@/lib/site";
 import { getTool, toolPath } from "@/lib/tools";
 
 type Params = { params: Promise<{ role: string }> };
@@ -83,15 +83,7 @@ export default async function HireRolePage({ params }: Params) {
         >
           <div className="flex flex-col gap-3 sm:flex-row">
             <BookCallButton source={`hire-${role.id}`} label="Book a free 30-minute call" />
-            {role.rupees ? (
-              <TrackedLink href={site.whatsappHref} event="whatsapp_click" props={{ source: `hire-${role.id}` }} className="btn-outline">
-                Message on WhatsApp
-              </TrackedLink>
-            ) : (
-              <Link href={projectContactHref} className="btn-outline">
-                Describe your project
-              </Link>
-            )}
+            <WhatsAppButton source={`hire-${role.id}`} />
           </div>
         </PageHero>
 

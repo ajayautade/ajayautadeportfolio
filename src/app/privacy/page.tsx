@@ -38,8 +38,8 @@ export default function PrivacyPage() {
           zone, and any note you add.
         </li>
         <li>
-          <strong>Email and calls.</strong> Anything you send me directly, including your phone number if you share
-          it.
+          <strong>Email, calls and WhatsApp.</strong> Anything you send me directly, including your phone number if you
+          share it. A WhatsApp message always shows me your number.
         </li>
         <li>
           <strong>Payments.</strong> When you pay for a call or a project, I receive your name, email, phone number,
@@ -90,6 +90,10 @@ export default function PrivacyPage() {
           </li>
         ))}
         <li>My email provider stores the messages we exchange.</li>
+        <li>
+          <strong>WhatsApp</strong> carries the chat if you message me there, and handles your data under{" "}
+          <A href="https://www.whatsapp.com/legal">its own terms and privacy policy</A>.
+        </li>
         {site.newsletterUsername && (
           <li>
             <strong>Buttondown</strong> stores newsletter subscribers&rsquo; email addresses and sends the newsletter.

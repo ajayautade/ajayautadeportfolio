@@ -9,6 +9,7 @@ import CtaBand from "@/components/site/CtaBand";
 import MobileCtaBar from "@/components/site/MobileCtaBar";
 import JsonLd, { personLd } from "@/components/site/JsonLd";
 import BookCallButton from "@/components/site/BookCallButton";
+import WhatsAppButton, { WhatsAppNote } from "@/components/site/WhatsAppButton";
 import { employerFacts, hireFaqs, roleContactHref } from "@/lib/hire";
 import { absoluteUrl, site } from "@/lib/site";
 
@@ -34,7 +35,11 @@ export default function HirePage() {
           lead={`I'm ${site.name}. I take on fixed-scope projects for small teams and I'm open to engineering roles, both remote. Tell me which one you have in mind.`}
           crumbs={[{ name: "Hire me", path: "/hire" }]}
         >
-          <BookCallButton source="hire" />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <BookCallButton source="hire" />
+            <WhatsAppButton source="hire" />
+          </div>
+          <WhatsAppNote />
         </PageHero>
 
         <section aria-label="Project or role" className="py-16 sm:py-24">
@@ -52,9 +57,12 @@ export default function HirePage() {
               <p className="mt-4 text-text-secondary">
                 The short version, so you can tell quickly whether it is worth a conversation.
               </p>
-              <Link href={roleContactHref} className="btn-primary mt-6">
-                Send a job description
-              </Link>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-start">
+                <Link href={roleContactHref} className="btn-primary">
+                  Send a job description
+                </Link>
+                <WhatsAppButton source="hire-role" />
+              </div>
             </div>
             <div>
               <dl className="border-t border-text-primary">

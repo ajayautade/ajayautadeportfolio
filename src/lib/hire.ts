@@ -386,8 +386,8 @@ export const employerFacts: { title: string; text: string }[] = [
 
 export const hireFaqs: Faq[] = [
   {
-    q: "Are you available for full-time roles as well as projects?",
-    a: "Yes, both. Choose the role option on this page and send the job description, or choose the project option and describe the work.",
+    q: "Are you available for full-time and part-time roles as well as projects?",
+    a: "Yes, all of them. Choose the role option on this page and send the job description, choose the project option and describe the work, or tell me on WhatsApp.",
   },
   {
     q: "How quickly do you reply?",

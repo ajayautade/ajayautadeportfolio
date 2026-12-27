@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import BookCallButton from "@/components/site/BookCallButton";
-import TrackedLink from "@/components/site/TrackedLink";
-import { site } from "@/lib/site";
+import WhatsAppButton from "@/components/site/WhatsAppButton";
 
 /**
  * "Book a call / WhatsApp" at the bottom of the screen on phones, for the pages where people decide to hire.
@@ -33,9 +32,7 @@ export default function MobileCtaBar({ source }: { source: string }) {
     >
       <div className="section-container grid grid-cols-2 gap-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <BookCallButton source={`${source}-bar`} label="Book a call" />
-        <TrackedLink href={site.whatsappHref} event="whatsapp_click" props={{ source: `${source}-bar` }} className="btn-outline">
-          WhatsApp
-        </TrackedLink>
+        <WhatsAppButton source={`${source}-bar`} label="WhatsApp" />
       </div>
     </div>
   );
