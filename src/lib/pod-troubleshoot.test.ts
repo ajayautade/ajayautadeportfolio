@@ -312,3 +312,14 @@ describe("output", () => {
     expect([1, 95, 3600, 3700, 200_000].map(duration)).toEqual(["1 second", "1 minute 35 seconds", "1 hour", "1 hour 1 minute", "2 days"]);
   });
 });
+
+it("reads the start errors a container leaves in its own log", () => {
+  const first = (text: string) => {
+    const r = troubleshoot(text);
+    if ("error" in r) throw new Error(r.error);
+    return r.reports[0].findings[0];
+  };
+  expect(first("exec /docker-entrypoint.sh: no such file or directory")).toMatchObject({ id: "command-not-found", title: '"/docker-entrypoint.sh" is not in the image' });
+  expect(first("exec /app/run.sh: permission denied").id).toBe("not-executable");
+  expect(first("standard_init_linux.go:228: exec user process caused: exec format error").id).toBe("exec-format");
+});

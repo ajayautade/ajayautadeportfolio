@@ -9,6 +9,7 @@ import FaqSection from "@/components/site/FaqSection";
 import JsonLd, { personRef } from "@/components/site/JsonLd";
 import { absoluteUrl } from "@/lib/site";
 import { getPost } from "@/lib/posts";
+import { formatPostDate } from "@/components/blog/date";
 import { getTool, toolGuides, toolNextSteps, toolPath, toolsByCategory } from "@/lib/tools";
 import type { Faq } from "@/lib/faq";
 
@@ -53,7 +54,10 @@ export default function ToolShell({ slug, lead, description, children, notes, no
           ]}
         >
           <p className="max-w-xl text-sm text-text-tertiary">
-            {privacy ?? "Runs entirely in your browser. Nothing you type is stored or sent anywhere."}
+            {privacy ?? "Runs entirely in your browser. Nothing you type is stored or sent anywhere."}{" "}
+            <span className="whitespace-nowrap">
+              Updated <time dateTime={tool.updated}>{formatPostDate(tool.updated)}</time>.
+            </span>
           </p>
         </PageHero>
 
@@ -178,6 +182,7 @@ export default function ToolShell({ slug, lead, description, children, notes, no
           operatingSystem: "Any",
           browserRequirements: "Requires JavaScript",
           isAccessibleForFree: true,
+          dateModified: tool.updated,
           offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
           author: personRef,
         }}

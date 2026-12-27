@@ -276,14 +276,14 @@ export default function ManifestChecker() {
 
               {result.skipped.length > 0 && (
                 <>
-                  <h3 className="mt-8 type-eyebrow text-text-tertiary">Only the API version checked</h3>
+                  <h3 className="mt-8 type-eyebrow text-text-tertiary">Other objects: API version checked</h3>
                   <ul className="mt-3 space-y-1.5 text-sm text-text-secondary">
                     {result.skipped.map((s) => (
                       <li key={`${s.kind}-${s.name}-${s.line}`}>
                         <span className="font-mono text-text-primary">
                           {s.kind}/{s.name}
                         </span>{" "}
-                        <span className="text-text-tertiary">(line {s.line}): not a workload</span>
+                        <span className="text-text-tertiary">(line {s.line}): {s.kind === "Service" ? "also compared with the workloads here" : "not a workload"}</span>
                       </li>
                     ))}
                   </ul>

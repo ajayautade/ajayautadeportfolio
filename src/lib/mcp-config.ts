@@ -315,6 +315,8 @@ export const MAX_SERVERS = 60;
 
 export function checkMcpConfig(text: string): McpResult {
   if (text.trim() === "") return { error: "Paste an MCP configuration, such as .mcp.json or .cursor/mcp.json." };
+  if (/^\s*\[\s*(?:mcp_servers|mcp\.servers)\b/m.test(text)) return { error: "This is a TOML file, as Codex uses in config.toml. This tool reads JSON only. Check the same servers from the JSON file of another client, or paste them as { \"mcpServers\": { ... } }." };
+  if (/^\s*(?:mcpServers|servers|extensions)\s*:/m.test(text)) return { error: "This is YAML. This tool reads JSON only, such as .mcp.json, .cursor/mcp.json or .vscode/mcp.json." };
   let doc;
   try {
     doc = parseJsonc(text);

@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import PlanExplainer from "@/components/tools/PlanExplainer";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "Terraform Plan Explainer: What Gets Replaced";
 const description =
   "Free Terraform plan explainer: paste terraform plan output, as text or JSON, to see what is created, changed, replaced or destroyed, risky changes first.";
 const path = "/tools/terraform-plan-explainer";
+
+const faqs: Faq[] = [
+  {
+    q: "How do I get a Terraform plan as JSON?",
+    a: "Run terraform plan -out=tfplan, then terraform show -json tfplan. The JSON has every attribute, and the plain text that terraform plan prints works here as well.",
+  },
+  {
+    q: "What does -/+ mean in a Terraform plan?",
+    a: "The resource is replaced: destroyed first, then created again. +/- is a replacement that creates the new one first. ~ is a change in place, + creates and - destroys.",
+  },
+  {
+    q: "Is it safe to paste a plan here?",
+    a: "The plan is read in your browser and is not sent or stored. Be careful with plan files elsewhere: the JSON form holds sensitive values in plain text, even those the terminal shows as (sensitive value).",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +38,7 @@ export default function TerraformPlanExplainerPage() {
       slug="terraform-plan-explainer"
       lead="Paste a Terraform plan, straight from the terminal or a CI log, to see what it creates, changes, replaces and destroys, which attributes change, and the risky changes at the top."
       description={description}
+      faqs={faqs}
       notesHeading="Reading a plan, briefly"
       notes={[
         {

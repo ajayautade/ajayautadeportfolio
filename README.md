@@ -39,6 +39,7 @@ Requires Node.js 20 or newer. A `Dockerfile` builds the standalone output for co
 | `/about`, `/contact`, `/certifications`, `/deep-dives` | Background and contact |
 | `/privacy`, `/terms`, `/refund-policy`, `/shipping-policy` | Policies |
 | `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` | Generated from the data files for search engines and AI assistants |
+| `/api/indexnow` | Called once a day by Vercel (`vercel.json`) to tell Bing and others which pages changed. Production only |
 
 ## Where content lives
 
@@ -50,6 +51,8 @@ Requires Node.js 20 or newer. A `Dockerfile` builds the standalone output for co
 | `src/lib/services.ts` | The six services, process steps and FAQ |
 | `src/lib/projects.ts` | Project case studies |
 | `src/lib/posts.ts`, `src/content/posts/*.tsx` | Blog articles |
+| `src/lib/tools.ts` | The free tools. Set `updated` when a tool changes: it is shown on the page and used in the sitemap |
+| `src/lib/topics.ts` | Titles and introductions of the larger topic pages |
 | `src/lib/checkup.ts` | Checkup questions |
 | `src/lib/booking.ts` | Days and hours offered in the "Book a call" calendar |
 | `src/lib/data.ts` | Skills, experience, certifications |

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import CopyButton from "@/components/site/CopyButton";
-import { type Cidr, COPY_LIMIT, describeCidr, parseCidr, splitCidr, subnetList } from "@/lib/cidr";
+import { type Cidr, COPY_LIMIT, describeCidr, rangeToCidrs, readBlock, splitCidr, subnetList, toIp } from "@/lib/cidr";
 import {
   type Cidr6,
   describeCidr6,
@@ -95,13 +95,13 @@ export default function CidrCalculator() {
 }
 
 /** Reads either family; IPv6 is anything with a colon in it. */
-function parseAny(input: string): { family: 4; cidr: Cidr } | { family: 6; cidr: Cidr6 } | { error: string } {
+function parseAny(input: string): { family: 4; cidr: Cidr; note?: string } | { family: 6; cidr: Cidr6 } | { range: { start: number; end: number } } | { error: string } {
   if (looksLikeIpv6(input)) {
     const cidr = parseCidr6(input);
     return "error" in cidr ? cidr : { family: 6, cidr };
   }
-  const cidr = parseCidr(input);
-  return "error" in cidr ? cidr : { family: 4, cidr };
+  const block = readBlock(input);
+  return "cidr" in block ? { family: 4, ...block } : block;
 }
 
 function SplitView({ initial }: { initial: URLSearchParams | null }) {
@@ -125,7 +125,7 @@ function SplitView({ initial }: { initial: URLSearchParams | null }) {
 
   return (
     <div>
-      <FieldLabel htmlFor="cidr-input" hint="IPv4 or IPv6">
+      <FieldLabel htmlFor="cidr-input" hint="IPv4 or IPv6. A subnet mask or a range such as 10.0.0.1 - 10.0.0.50 works too">
         CIDR block
       </FieldLabel>
       <input
@@ -141,7 +141,7 @@ function SplitView({ initial }: { initial: URLSearchParams | null }) {
         className={`${inputClass} max-w-xl text-lg`}
       />
       <Examples
-        items={["10.0.0.0/16", "172.31.0.0/20", "192.168.1.0/24", "2001:db8:1234:1a00::/56", "fd00::/48"]}
+        items={["10.0.0.0/16", "172.31.0.0/20", "192.168.1.0 255.255.255.0", "10.0.0.1 - 10.0.0.50", "2001:db8:1234:1a00::/56", "fd00::/48"]}
         onPick={change}
       />
 
@@ -149,12 +149,55 @@ function SplitView({ initial }: { initial: URLSearchParams | null }) {
         <p id="cidr-error" role="alert" className="mt-6 text-primary">
           {parsed.error}
         </p>
+      ) : "range" in parsed ? (
+        <RangeBlocks {...parsed.range} input={input} />
       ) : parsed.family === 4 ? (
-        <Split4 cidr={parsed.cidr} input={input} newPrefix={newPrefix} onPrefix={setNewPrefix} />
+        <>
+          {parsed.note && <p className="mt-6 text-text-secondary">{parsed.note}</p>}
+          <Split4 cidr={parsed.cidr} input={input} newPrefix={newPrefix} onPrefix={setNewPrefix} />
+        </>
       ) : (
         <Split6 cidr={parsed.cidr} input={input} newPrefix={newPrefix} onPrefix={setNewPrefix} />
       )}
     </div>
+  );
+}
+
+/** The blocks that cover a range exactly, for a firewall or security group that takes CIDR only. */
+function RangeBlocks({ start, end, input }: { start: number; end: number; input: string }) {
+  const cidrs = rangeToCidrs(start, end);
+  const total = end - start + 1;
+  // The smallest single block around the range, for when a few extra addresses do no harm.
+  let around = describeCidr({ ip: start, prefix: 32 });
+  for (let prefix = 32; describeCidr({ ip: end, prefix }).network !== around.network; prefix--) around = describeCidr({ ip: start, prefix: prefix - 1 });
+  const headline = `${number(total)} ${total === 1 ? "address" : "addresses"} in ${number(cidrs.length)} CIDR ${cidrs.length === 1 ? "block" : "blocks"}`;
+  return (
+    <section aria-labelledby="cidr-result" className="panel mt-10 p-6 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <h2 id="cidr-result" className="type-card-title text-text-primary">
+          {headline}
+        </h2>
+        <CopyButton text={cidrs.join("\n")} label="Copy all" />
+      </div>
+      <p className="mt-2 max-w-2xl text-text-secondary">
+        These cover {toIp(start)} to {toIp(end)} exactly.
+        {cidrs.length > 1 && ` The smallest single block around them is ${around.cidr}, which also holds ${number(around.total - total)} other addresses.`}
+      </p>
+      <ul className="mt-5 grid gap-x-8 border-t border-text-primary sm:grid-cols-2">
+        {cidrs.map((cidr) => (
+          <li key={cidr} className="border-b border-border py-2.5 font-mono text-text-primary">
+            {cidr}
+          </li>
+        ))}
+      </ul>
+      <ResultActions
+        tool="cidr"
+        title="IP range as CIDR blocks"
+        params={() => ({ view: "split", cidr: input.trim() })}
+        topic="Cloud infrastructure on AWS"
+        summary={`${toIp(start)} to ${toIp(end)}: ${headline}. ${cidrs.join(", ")}`}
+      />
+    </section>
   );
 }
 

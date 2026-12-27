@@ -243,3 +243,8 @@ describe("input that is not a configuration", () => {
     for (let i = 0; i <= text.length; i++) expect(() => checkMcpConfig(text.slice(0, i))).not.toThrow();
   });
 });
+
+it("names the format when the configuration is TOML or YAML", () => {
+  expect(checkMcpConfig('[mcp_servers.github]\ncommand = "npx"')).toEqual({ error: expect.stringContaining("TOML") });
+  expect(checkMcpConfig("mcpServers:\n  a:\n    command: npx")).toEqual({ error: expect.stringContaining("YAML") });
+});

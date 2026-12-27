@@ -4,6 +4,7 @@ import {
   checkOverlaps,
   COPY_LIMIT,
   describeCidr,
+  readBlock,
   parseCidr,
   parseCidrList,
   planVpc,
@@ -564,5 +565,30 @@ describe("parseCidrList and checkOverlaps", () => {
     const report = parseCidrList(text);
     expect(report.capped).toBe(true);
     expect(report.entries).toHaveLength(500);
+  });
+});
+
+describe("readBlock", () => {
+  it("reads subnet masks and wildcard masks", () => {
+    for (const text of ["10.0.0.0 255.255.0.0", "10.0.0.0/255.255.0.0", "10.0.0.0 mask 255.255.0.0", "10.0.0.0 0.0.255.255"]) expect(readBlock(text), text).toMatchObject({ cidr: { ip: 0x0a000000, prefix: 16 } });
+    expect(readBlock("192.168.1.0 255.255.255.0")).toMatchObject({ cidr: { prefix: 24 }, note: "Subnet mask 255.255.255.0 is /24." });
+    expect(readBlock("0.0.0.0 0.0.0.0")).toMatchObject({ cidr: { prefix: 0 } });
+    expect(readBlock("10.0.0.1 255.255.255.255")).toMatchObject({ cidr: { prefix: 32 } });
+    expect(readBlock("10.0.0.0 255.0.255.0")).toEqual({ error: expect.stringContaining("not a subnet mask") });
+  });
+
+  it("reads a range, which rangeToCidrs then covers exactly", () => {
+    const r = readBlock("10.0.0.1 - 10.0.0.6");
+    expect(r).toEqual({ range: { start: 0x0a000001, end: 0x0a000006 } });
+    expect(rangeToCidrs(0x0a000001, 0x0a000006)).toEqual(["10.0.0.1/32", "10.0.0.2/31", "10.0.0.4/31", "10.0.0.6/32"]);
+    expect(rangeToCidrs(0, 0xffffffff)).toEqual(["0.0.0.0/0"]);
+    expect(readBlock("10.0.0.6-10.0.0.1")).toEqual({ error: expect.stringContaining("after the last") });
+    expect(readBlock("10.0.0.1-10.0.0.300")).toEqual({ error: expect.stringContaining("between 0 and 255") });
+  });
+
+  it("still reads plain CIDR, and says what a bare address lacks", () => {
+    expect(readBlock(" 10.0.0.0/16 ")).toEqual({ cidr: { ip: 0x0a000000, prefix: 16 } });
+    expect(readBlock("10.0.0.5")).toEqual({ error: expect.stringContaining("10.0.0.5/24") });
+    expect(readBlock("x")).toEqual({ error: expect.stringContaining("CIDR form") });
   });
 });

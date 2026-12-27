@@ -925,6 +925,75 @@ function checkWorkload(kind: string, name: string, obj: YNode, add: (f: Finding)
   return { containers: containerLists.length, longRunning };
 }
 
+/** The labels and ports of the pods a workload makes, for checking the Services in the same paste. */
+function podOf(kind: string, obj: YNode) {
+  const template = kind === "Pod" ? obj : kind === "CronJob" ? get(obj, "spec", "jobTemplate", "spec", "template") : get(obj, "spec", "template");
+  const labelNode = get(template, "metadata", "labels");
+  const labels = new Map((labelNode?.kind === "map" ? labelNode.entries : []).map((e) => [e.key, str(e.value) ?? ""]));
+  const spec = get(template, "spec");
+  const containers = [...items(get(spec, "containers")), ...items(get(spec, "initContainers")).filter((c) => str(get(c, "restartPolicy")) === "Always")];
+  return { kind, name: nameOf(obj), namespace: str(get(obj, "metadata", "namespace")), labels, containers };
+}
+type PodInfo = ReturnType<typeof podOf>;
+
+/**
+ * A Service that selects no pod, or sends traffic to a port no container has, is accepted by the API server
+ * and then answers nothing. Only checked against workloads in the same text: the pods can also be elsewhere.
+ * Returns whether there was anything to compare the Service with.
+ */
+function checkService(name: string, obj: YNode, pods: PodInfo[], add: (f: Finding) => void): boolean {
+  const spec = get(obj, "spec");
+  const selector = entry(spec, "selector");
+  const wanted = selector?.value.kind === "map" ? selector.value.entries.map((e) => [e.key, str(e.value) ?? ""] as const) : [];
+  const templated = (text: string) => text.includes("{{") || text.includes("$");
+  if (!selector || wanted.length === 0 || str(get(spec, "type")) === "ExternalName" || wanted.some((pair) => pair.some(templated))) return false;
+  const namespace = str(get(obj, "metadata", "namespace"));
+  const near = pods.filter((pod) => pod.namespace === namespace && ![...pod.labels.values()].some(templated));
+  if (near.length === 0) return false;
+
+  const resource = `Service/${name}`;
+  const matched = near.filter((pod) => wanted.every(([key, value]) => pod.labels.get(key) === value));
+  if (matched.length === 0) {
+    // The same label with another value is most likely a typing mistake; otherwise the pods may be in another file.
+    const close = near.length === 1 ? near[0] : near.find((pod) => pod.name === name);
+    const wrong = close && wanted.find(([key, value]) => close.labels.has(key) && close.labels.get(key) !== value);
+    add({
+      id: "service-selector",
+      severity: wrong ? "high" : "low",
+      line: selector.line,
+      resource,
+      title: "The selector matches no pod here",
+      detail: wrong
+        ? `It asks for ${wrong[0]}: ${wrong[1]}, and the pods of ${close.kind}/${close.name} have ${wrong[0]}: ${close.labels.get(wrong[0])}. A Service with no matching pod is created without an error and then refuses every connection.`
+        : `No workload in this text has the labels ${wanted.map(([key, value]) => `${key}: ${value}`).join(", ")}. If the pods are defined somewhere else, that is fine. If not, the Service has no endpoints.`,
+      fix: close && close.labels.size > 0 ? `spec:\n  selector:\n${[...close.labels].map(([key, value]) => `    ${key}: ${value}`).join("\n")}` : "kubectl get endpointslices -l kubernetes.io/service-name=" + name,
+    });
+    return true;
+  }
+
+  for (const port of items(get(spec, "ports"))) {
+    const target = str(get(port, "targetPort")) ?? str(get(port, "port"));
+    if (!target || templated(target)) continue;
+    const declared = matched.flatMap((pod) => pod.containers.flatMap((c) => items(get(c, "ports")).map((p) => ({ name: str(get(p, "name")), number: str(get(p, "containerPort")) }))));
+    const named = !/^\d+$/.test(target);
+    if (declared.some((p) => (named ? p.name : p.number) === target) || (!named && declared.length === 0)) continue;
+    const line = entry(port, "targetPort")?.line ?? port.line;
+    const list = declared.map((p) => (p.name ? `${p.name} (${p.number})` : p.number)).join(", ");
+    add({
+      id: "service-port",
+      severity: named ? "high" : "medium",
+      line,
+      resource,
+      title: named ? `No container port is named ${target}` : `No container lists port ${target}`,
+      detail: named
+        ? `targetPort uses a name, so a container port with that name has to exist. ${declared.length > 0 ? `The pods list ${list}.` : "The pods list no ports."} Without it the Service has no address to send traffic to.`
+        : `The pods list ${list}. containerPort is only a note, so this works if the app does listen on ${target}. If it does not, every connection is refused.`,
+      fix: `ports:\n  - port: ${str(get(port, "port")) ?? "80"}\n    targetPort: ${declared[0]?.name ?? declared[0]?.number ?? "8080"}`,
+    });
+  }
+  return true;
+}
+
 export function checkManifest(text: string): { error: string } | CheckResult {
   if (text.trim() === "") return { error: "Paste a Kubernetes manifest." };
   const { docs, tabLine } = parseYamlDocuments(text);
@@ -958,6 +1027,8 @@ export function checkManifest(text: string): { error: string } | CheckResult {
   const skipped: ObjectRef[] = [];
   let containers = 0;
   let anyLongRunning = false;
+  const pods = objects.filter((o) => (WORKLOADS as readonly string[]).includes(o.kind)).map((o) => podOf(o.kind, o.node));
+  const services = objects.filter((o) => o.kind === "Service");
 
   for (const o of objects) {
     const ref = { kind: o.kind, name: o.name, line: o.line };
@@ -975,6 +1046,12 @@ export function checkManifest(text: string): { error: string } | CheckResult {
     anyLongRunning ||= r.longRunning && r.containers > 0;
   }
 
+  const servicesCompared = services.filter((service) => checkService(service.name, service.node, pods, add)).length;
+
+  // Rendering decides what a template holds. With no container to look at, "nothing to flag" would be wrong.
+  if (helm && workloads.length > 0 && containers === 0)
+    return { error: "This is a Helm template, and its containers are filled in only when Helm renders it. Run helm template, then paste the output." };
+
   const warnings: string[] = [];
   if (helm) warnings.push("Template syntax ({{ }}) found. Values filled in by Helm are not checked; run helm template and paste the output for a full check.");
   if (workloads.length > 0 && containers === 0) warnings.push("No containers found in the workloads. Check the indentation under spec.");
@@ -990,6 +1067,7 @@ export function checkManifest(text: string): { error: string } | CheckResult {
     if (none("host-namespace", "host-path")) passed.push("No host namespaces or hostPath volumes");
     if (none("plain-secret")) passed.push("No secret-looking env values in plain text");
     if (none("api-removed", "api-deprecated")) passed.push("No removed or deprecated API versions");
+    if (services.length > 0 && servicesCompared === services.length && none("service-selector", "service-port")) passed.push("Services match pods and ports in this text");
   }
 
   const order: Record<Severity, number> = { high: 0, medium: 1, low: 2 };

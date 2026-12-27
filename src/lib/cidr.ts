@@ -36,6 +36,41 @@ export function parseCidr(input: string): Cidr | { error: string } {
   return { ip, prefix };
 }
 
+const parseIp = (text: string): number | null => {
+  const octets = text.split(".").map(Number);
+  return octets.length === 4 && octets.every((o) => o <= 255) ? ((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0 : null;
+};
+
+/** What the calculator's box holds: one block, or the first and last address of a range. */
+export type Block = { cidr: Cidr; note?: string } | { range: { start: number; end: number } } | { error: string };
+
+/**
+ * Reads a block in the forms people copy it in: 10.0.0.0/16, with a subnet mask (10.0.0.0 255.255.0.0 or
+ * 10.0.0.0/255.255.0.0), with a wildcard mask from a router's access list (10.0.0.0 0.0.255.255), or as a
+ * range (10.0.0.1 - 10.0.0.50).
+ */
+export function readBlock(input: string): Block {
+  const IP = String.raw`(\d{1,3}(?:\.\d{1,3}){3})`;
+  const range = new RegExp(String.raw`^\s*${IP}\s*(?:-|–|to)\s*${IP}\s*$`, "i").exec(input);
+  const masked = new RegExp(String.raw`^\s*${IP}(?:\s*/\s*|\s+(?:(?:net)?mask\s+)?)${IP}\s*$`, "i").exec(input);
+  if (range || masked) {
+    const first = parseIp((range ?? masked)![1]);
+    const second = parseIp((range ?? masked)![2]);
+    if (first === null || second === null) return { error: "Each part of the address must be between 0 and 255." };
+    if (range) return first <= second ? { range: { start: first, end: second } } : { error: "The first address of the range is after the last one." };
+    const asMask = Array.from({ length: 33 }, (_, prefix) => prefix).find((prefix) => maskOf(prefix) === second);
+    // 0.0.0.0 and 255.255.255.255 are read as a subnet mask.
+    const asWildcard = asMask === undefined ? Array.from({ length: 33 }, (_, prefix) => prefix).find((prefix) => (~maskOf(prefix) >>> 0) === second) : undefined;
+    const prefix = asMask ?? asWildcard;
+    if (prefix === undefined) return { error: `${masked![2]} is not a subnet mask: its 1 bits have to come first, as in 255.255.240.0.` };
+    return { cidr: { ip: first, prefix }, note: `${asMask === undefined ? "Wildcard" : "Subnet"} mask ${masked![2]} is /${prefix}.` };
+  }
+  const single = new RegExp(String.raw`^\s*${IP}\s*$`).exec(input);
+  if (single && parseIp(single[1]) !== null) return { error: `Add the size of the block: ${single[1]}/24 for 256 addresses, or ${single[1]}/32 for this address alone.` };
+  const cidr = parseCidr(input);
+  return "error" in cidr ? cidr : { cidr };
+}
+
 /**
  * Ranges that are not ordinary public unicast space, from the IANA IPv4 special-purpose address registry plus
  * multicast. More specific ranges come first.

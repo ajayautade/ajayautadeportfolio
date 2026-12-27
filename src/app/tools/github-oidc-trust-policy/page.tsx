@@ -3,11 +3,23 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import OidcTrustGenerator from "@/components/tools/OidcTrustGenerator";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "GitHub OIDC Trust Policy Generator for AWS";
 const description =
   "Free generator for the IAM trust policy that lets GitHub Actions assume an AWS role with OIDC, locked to a repo, branch or environment. JSON, Terraform, CLI.";
 const path = "/tools/github-oidc-trust-policy";
+
+const faqs: Faq[] = [
+  {
+    q: "Do I still need AWS access keys in GitHub secrets?",
+    a: "No. With this trust policy, each job asks GitHub for a short-lived token and exchanges it for temporary AWS credentials. Once the workflow runs with the role, delete the access key.",
+  },
+  {
+    q: "Why do I get Not authorized to perform sts:AssumeRoleWithWebIdentity?",
+    a: "The token's subject does not match the policy. Check the repository name and its upper and lower case, whether the job uses an environment, which changes the subject, and whether the job has permissions: id-token: write.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -22,6 +34,7 @@ export default function OidcTrustPage() {
       slug="github-oidc-trust-policy"
       lead="Pick the repository and the runs that may deploy. Get a trust policy locked to exactly those, in JSON, Terraform or CLI form."
       description={description}
+      faqs={faqs}
       notesHeading="OIDC trust policies, briefly"
       notes={[
         {

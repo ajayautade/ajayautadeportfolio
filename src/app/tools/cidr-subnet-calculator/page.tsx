@@ -7,7 +7,7 @@ import type { Faq } from "@/lib/faq";
 
 const title = "AWS Subnet Calculator (CIDR, IPv4 and IPv6)";
 const description =
-  "Free CIDR and AWS VPC subnet calculator: IP range, mask and usable IPs, subnet splits, dual-stack VPC plans with Terraform and overlap checks.";
+  "Free CIDR and AWS VPC subnet calculator: IP range to CIDR, subnet mask to prefix, usable IPs, subnet splits, VPC plans with Terraform and overlap checks.";
 const path = "/tools/cidr-subnet-calculator";
 
 export const metadata: Metadata = {
@@ -33,6 +33,14 @@ const faqs: Faq[] = [
   {
     q: "How do I get the subnet mask from a CIDR prefix?",
     a: "The prefix is the number of 1 bits at the start of the mask. /24 is 255.255.255.0, /20 is 255.255.240.0 and /16 is 255.255.0.0. The calculator shows the mask for any prefix you enter.",
+  },
+  {
+    q: "How do I convert an IP range to CIDR?",
+    a: "Type the first and last address with a dash between them, such as 10.0.0.1 - 10.0.0.50. The calculator lists the fewest blocks that cover exactly those addresses, ready to copy into a firewall or security group, and the smallest single block around them.",
+  },
+  {
+    q: "Can I use a subnet mask or a wildcard mask instead of a prefix?",
+    a: "Yes. 10.0.0.0 255.255.0.0 and 10.0.0.0/255.255.0.0 are both read as 10.0.0.0/16, and so is 10.0.0.0 0.0.255.255, the wildcard form from a router's access list.",
   },
   {
     q: "Can I change a VPC's CIDR block after creating it?",
@@ -72,7 +80,7 @@ export default function CidrPage() {
   return (
     <ToolShell
       slug="cidr-subnet-calculator"
-      lead="Enter a CIDR block such as 10.0.0.0/16 to see its range and size and split it into subnets. The other tabs plan an AWS VPC, find the subnet for a number of hosts, and check ranges for overlaps."
+      lead="Enter a CIDR block such as 10.0.0.0/16, a subnet mask or an IP range to see its range and size and split it into subnets. The other tabs plan an AWS VPC, find the subnet for a number of hosts, and check ranges for overlaps."
       description={description}
       notesHeading="Reading CIDR notation"
       faqs={faqs}

@@ -7,10 +7,18 @@ import { site } from "@/lib/site";
 
 const title = "IAM Policy Explainer, in Plain English";
 const description =
-  "Free IAM policy explainer: read IAM, S3 bucket and trust policies in plain English, expand wildcards, catch misspelt actions and spot privilege escalation.";
+  "Free IAM policy explainer: paste JSON, AWS CLI output, CloudFormation or Terraform to read each statement in plain English and spot risky access.";
 const path = "/tools/iam-policy-explainer";
 
 const faqs: Faq[] = [
+  {
+    q: "Can it read a policy from Terraform or CloudFormation?",
+    a: "Yes. It reads aws_iam_policy_document data sources, jsonencode({ ... }) and JSON between <<EOF markers in Terraform, and any PolicyDocument in a CloudFormation template, as YAML or JSON. When a file holds several policies, you pick one. Values that are only known when you deploy, such as a bucket's ARN, stay as ${...}.",
+  },
+  {
+    q: "How do I get a role's policy from the AWS CLI?",
+    a: "aws iam get-role shows the trust policy and aws iam get-role-policy shows an inline policy. For a managed policy, use aws iam get-policy-version with its ARN and version. Paste the whole answer: the policy inside it is found for you.",
+  },
   {
     q: "Which actions does a wildcard like s3:Put* include?",
     a: "Every action of that service whose name matches, ignoring case: * stands for any run of characters and ? for one. The explainer lists them from the AWS Service Authorization Reference, grouped by access level, and says when a wildcard includes permissions-management actions such as s3:PutBucketPolicy.",
@@ -40,7 +48,7 @@ export default function IamPolicyPage() {
   return (
     <ToolShell
       slug="iam-policy-explainer"
-      lead="Paste an IAM, S3 bucket or trust policy to read what each statement allows or denies, every action its wildcards grant, and what looks risky."
+      lead="Paste an IAM, S3 bucket or trust policy, or the CLI output, CloudFormation or Terraform that holds it, to read what each statement allows or denies, every action its wildcards grant, and what looks risky."
       description={description}
       faqs={faqs}
       notesHeading="Reading a policy, briefly"

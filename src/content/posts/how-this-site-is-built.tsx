@@ -10,7 +10,7 @@ export const meta: PostMeta = {
   description:
     "The CI pipeline, security headers, tests and privacy choices behind this site, with the files they live in, so you can check each one yourself.",
   date: "2026-11-30",
-  updated: "2026-12-26",
+  updated: "2026-12-27",
   tags: ["CI/CD", "GitHub Actions", "Security"],
   readingMinutes: 7,
   service: "ci-cd-automation",
@@ -180,7 +180,8 @@ export default function Article() {
       <CodeBlock lang="yaml" title=".github/workflows/indexnow.yml (excerpt)" code={indexnow} />
       <p>
         The script checks that the key file is live on the site before it sends anything, and has a{" "}
-        <code>--dry-run</code> flag that prints the list without sending it.
+        <code>--dry-run</code> flag that prints the list without sending it. Vercel also calls a small route once a day
+        that sends the same list, so new pages are announced even when no workflow runs.
       </p>
       <p>
         Both workflow files pass the site&apos;s own{" "}

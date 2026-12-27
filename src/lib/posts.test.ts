@@ -125,7 +125,7 @@ describe("tags", () => {
     for (const t of tags) {
       expect(t.posts.length).toBe(posts.filter((p) => p.tags.includes(t.name)).length);
       expect(getTag(t.slug)).toBe(t);
-      expect(isIndexableTag(t)).toBe(t.posts.length >= 2);
+      expect(isIndexableTag(t)).toBe(t.posts.length >= 3);
     }
     for (let i = 1; i < tags.length; i++) expect(tags[i - 1].posts.length).toBeGreaterThanOrEqual(tags[i].posts.length);
   });

@@ -10,6 +10,8 @@ import ToolSearch from "@/components/tools/ToolSearch";
 import JsonLd from "@/components/site/JsonLd";
 import { absoluteUrl, site } from "@/lib/site";
 import { toolPath, tools, toolsByCategory } from "@/lib/tools";
+import { SHEET_PATH } from "@/lib/cidr-sheet";
+import { targetPath, UPTIME_TARGETS } from "@/lib/uptime-targets";
 
 const title = "Free DevOps Tools: AWS, Kubernetes and CI/CD";
 const description =
@@ -85,6 +87,26 @@ export default function ToolsPage() {
                 </ul>
               </section>
             ))}
+            <section aria-labelledby="reference-heading" className="mt-16">
+              <h3 id="reference-heading" className="type-display-md text-text-primary text-balance">
+                Look it up
+              </h3>
+              <p className="mt-2 text-text-secondary">Answers that need no input.</p>
+              <ul className="mt-6 flex flex-wrap gap-2">
+                <li>
+                  <Link href={SHEET_PATH} className="tech-pill min-h-11 hover:text-text-primary transition-colors">
+                    CIDR and subnet mask cheat sheet
+                  </Link>
+                </li>
+                {UPTIME_TARGETS.map((target) => (
+                  <li key={target}>
+                    <Link href={targetPath(target)} className="tech-pill min-h-11 hover:text-text-primary transition-colors">
+                      {target}% uptime in minutes
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
             </ToolSearch>
           </div>
         </section>

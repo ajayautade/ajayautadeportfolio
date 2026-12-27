@@ -24,6 +24,7 @@ import { getProject } from "@/lib/projects";
 import { services } from "@/lib/services";
 import { formatUsd, priceForService } from "@/lib/pricing";
 import { absoluteUrl, site } from "@/lib/site";
+import { toolPath, toolsForPost } from "@/lib/tools";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -71,6 +72,7 @@ export default async function BlogPostPage({ params }: Params) {
   const service = services.find((s) => s.id === post.service);
   const servicePrice = service ? priceForService(service.id) : undefined;
   if (!service) throw new Error(`Post ${post.slug} names an unknown service: ${post.service}`);
+  const freeTools = toolsForPost(post.slug);
   const project = post.project ? getProject(post.project) : undefined;
 
   const articleLd = {
@@ -164,6 +166,23 @@ export default async function BlogPostPage({ params }: Params) {
                 <TocDisclosure headings={headings} />
                 <ArticleDiagram slug={post.slug} />
                 <Body />
+                {freeTools.length > 0 && (
+                  <aside aria-labelledby="article-tools-heading" className="mt-14 max-w-[68ch] bg-surface p-5 sm:p-6">
+                    <h2 id="article-tools-heading" className="type-eyebrow text-text-tertiary">
+                      {freeTools.length === 1 ? "Free tool for this" : "Free tools for this"}
+                    </h2>
+                    <ul className="mt-3 divide-y divide-border">
+                      {freeTools.map((tool) => (
+                        <li key={tool.slug} className="py-3 last:pb-0">
+                          <Link href={toolPath(tool.slug)} className="tap type-card-title text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+                            {tool.title}
+                          </Link>
+                          <p className="mt-1 text-sm text-text-secondary text-pretty">{tool.summary}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </aside>
+                )}
                 {post.faqs && <FaqSection faqs={post.faqs} className="mt-16 max-w-[68ch]" />}
                 <ShareArticle url={absoluteUrl(path)} title={post.title} slug={post.slug} className="mt-16 max-w-[68ch]" />
                 <aside aria-labelledby="service-cta-heading" className="mt-16 max-w-[68ch] border-t-2 border-text-primary pt-6">

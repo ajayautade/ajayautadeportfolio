@@ -190,8 +190,11 @@ export const tags: TagInfo[] = [...new Set(posts.flatMap((post) => post.tags))]
 
 export const getTag = (slug: string): TagInfo | undefined => tags.find((tag) => tag.slug === slug);
 
-/** A tag page is only worth indexing once it lists more than one article. */
-export const isIndexableTag = (tag: TagInfo) => tag.posts.length >= 2;
+/**
+ * A tag page is only worth indexing once it is more than a pointer to an article or two: a search result
+ * that leads to a near-empty list helps nobody, and it competes with the articles themselves.
+ */
+export const isIndexableTag = (tag: TagInfo) => tag.posts.length >= 3;
 
 /**
  * Articles to read next: built from the same project or leading to the same service count most,

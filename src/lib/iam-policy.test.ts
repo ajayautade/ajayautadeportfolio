@@ -301,7 +301,7 @@ describe("invalid input", () => {
   it("reports a JSON syntax error", () => {
     expect(errorOf('{"Statement": [')).toBe("Line 1: A [ is never closed.");
     expect(errorOf('{\n  "Version": "2012-10-17"\n  "Statement": []\n}')).toBe("Line 2: Expected a comma after “Version”, found “\"”.");
-    expect(errorOf("arn:aws:s3:::x")).toBe("This is not JSON. It should start with {.");
+    expect(errorOf("arn:aws:s3:::x")).toContain("does not look like a policy");
   });
 
   it("reads a policy with a trailing comma, and says AWS will not", () => {

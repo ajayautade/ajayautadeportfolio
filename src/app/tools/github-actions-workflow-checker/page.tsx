@@ -3,11 +3,27 @@ import Link from "next/link";
 import ToolShell from "@/components/tools/ToolShell";
 import WorkflowChecker from "@/components/tools/WorkflowChecker";
 import { site } from "@/lib/site";
+import type { Faq } from "@/lib/faq";
 
 const title = "GitHub Actions Workflow Checker and Fixer";
 const description =
   "Paste a GitHub Actions workflow, get a corrected one back: actions pinned to commits, script injection closed, read-only token, timeouts and current versions.";
 const path = "/tools/github-actions-workflow-checker";
+
+const faqs: Faq[] = [
+  {
+    q: "How do I check a workflow without pushing it?",
+    a: "Paste it here for security problems, old actions and missing timeouts. For syntax and expression errors, run actionlint on your machine. To run the jobs themselves without a push, act starts them in Docker, with some differences from GitHub's runners.",
+  },
+  {
+    q: "What permissions should GITHUB_TOKEN have?",
+    a: "As few as the job needs. Set permissions: contents: read at the top of the workflow, then add a write permission only to the job that needs it, such as packages: write to push an image or id-token: write for OIDC.",
+  },
+  {
+    q: "Should I pin GitHub's own actions to a commit as well?",
+    a: "It is the same risk in smaller size: a tag can be moved to other code, a commit cannot. Pinning everything also keeps one rule for the whole repository. Let Dependabot update the commits, so pinning does not leave you on old versions.",
+  },
+];
 
 export const metadata: Metadata = {
   title,
@@ -23,6 +39,7 @@ export default function WorkflowCheckerPage() {
       lead="Paste a GitHub Actions workflow to find what could leak your secrets, run code you did not review or hang for six hours, and get a corrected file back."
       privacy="Your workflow is checked in your browser and never sent anywhere. Only if you press “Pin actions” does your browser ask GitHub for the commits, with the names and tags of the actions."
       description={description}
+      faqs={faqs}
       notesHeading="What the checks look for"
       notes={[
         {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ActionData, type ActionIndex, countNotAction, type Expansion, expandAction, indexActions } from "@/lib/iam-actions";
 import type { EscalationFinding } from "@/lib/iam-escalation";
-import { type ExplainedStatement, explainPolicy } from "@/lib/iam-policy";
+import { type ExplainedStatement, type Explanation, explainPolicy } from "@/lib/iam-policy";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { Row } from "./fields";
@@ -93,7 +93,23 @@ const KIND_LABEL = {
 
 const pretty = (o: object) => JSON.stringify(o, null, 2);
 
-const POLICY_EXAMPLES = EXAMPLES.map((example) => ({ label: example.label, text: pretty(example.policy) }));
+const TERRAFORM_EXAMPLE = `data "aws_iam_policy_document" "deploy" {
+  statement {
+    sid       = "Upload"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["\${aws_s3_bucket.site.arn}/*"]
+  }
+
+  statement {
+    actions   = ["cloudfront:CreateInvalidation"]
+    resources = ["*"]
+  }
+}`;
+
+const POLICY_EXAMPLES = [
+  ...EXAMPLES.map((example) => ({ label: example.label, text: pretty(example.policy) })),
+  { label: "Terraform", text: TERRAFORM_EXAMPLE },
+];
 
 const SHARE_KEYS = ["policy"];
 
@@ -292,10 +308,39 @@ function Escalations({ findings }: { findings: EscalationFinding[] }) {
   );
 }
 
+/** Says where the policy was found, and lets the reader switch when there are several. */
+function PolicySource({ source, onPick }: { source: NonNullable<Explanation["source"]>; onPick: (index: number) => void }) {
+  const { from, labels, picked } = source;
+  return (
+    <div className="mt-3">
+      <p className="text-text-secondary">
+        {labels.length > 1 ? `Found ${labels.length} policies in ${from}. Pick one:` : `Read from ${from}${labels[0] ? ` (${labels[0]})` : ""}.`}
+      </p>
+      {labels.length > 1 && (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Policies found">
+          {labels.map((label, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={i === picked}
+              onClick={() => onPick(i)}
+              className="tech-pill min-h-11 max-w-full font-mono normal-case tracking-normal transition-colors [overflow-wrap:anywhere] hover:text-text-primary aria-pressed:bg-text-primary aria-pressed:text-bg sm:min-h-8"
+            >
+              {label || `Policy ${i + 1}`}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function IamPolicyExplainer() {
   const [input, setInput] = useState(POLICY_EXAMPLES[0].text);
+  /** Which policy to explain when the text holds several. */
+  const [pick, setPick] = useState(0);
   const used = useRef(false);
-  const result = useMemo(() => explainPolicy(input), [input]);
+  const result = useMemo(() => explainPolicy(input, pick), [input, pick]);
   const actions = useActionIndex();
 
   useHandOff("iam-policy-explainer", "policy-input", change);
@@ -319,6 +364,7 @@ export default function IamPolicyExplainer() {
 
   function change(value: string) {
     setInput(value);
+    setPick(0);
     if (!used.current) {
       used.current = true;
       trackEvent("tool_used", { tool: "iam-policy" });
@@ -331,13 +377,13 @@ export default function IamPolicyExplainer() {
         <PasteBox
           id="policy-input"
           tool="iam-policy-explainer"
-          label="Policy JSON"
-          hint="IAM, S3 bucket or trust policy"
-          placeholder="Paste your policy JSON here"
+          label="Policy"
+          hint="JSON, AWS CLI output, CloudFormation or Terraform"
+          placeholder="Paste a policy here: its JSON, what an aws iam command printed, or the CloudFormation or Terraform that holds it"
           value={input}
           onChange={change}
           examples={POLICY_EXAMPLES}
-          accept=".json"
+          accept=".json,.yaml,.yml,.tf,.template,.txt"
           rows={20}
           error={"error" in result ? result.error : undefined}
           resultId="policy-result"
@@ -353,6 +399,7 @@ export default function IamPolicyExplainer() {
           <InputProblem id="policy-input-error" tool="iam-policy-explainer" text={input} error={result.error} className="max-lg:hidden" />
         ) : (
           <>
+            {result.source && <PolicySource source={result.source} onPick={setPick} />}
             <p className="mt-3 text-text-secondary">{KIND_LABEL[result.kind]}</p>
             <p className="mt-1 text-sm text-text-tertiary">
               {actions.status === "ready"

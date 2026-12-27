@@ -12,7 +12,7 @@ export default function PostRow({ post, headingLevel = "h2", grid = false }: {
   const Title = headingLevel;
   return (
     <article className={`group relative min-w-0 ${grid ? "flex flex-col" : "grid grid-cols-[6rem_minmax(0,1fr)] gap-4 border-t border-border py-6 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-7 sm:py-8"}`}>
-      <div className="relative self-start overflow-hidden bg-surface">
+      <div className={`relative self-start overflow-hidden bg-surface ${grid ? "w-full" : ""}`}>
         <PostCover slug={post.slug} className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 motion-safe:group-focus-within:scale-105" />
       </div>
       <div className={grid ? "mt-5 flex flex-1 flex-col" : ""}>
