@@ -22,6 +22,7 @@ import { cleanInt } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 type NumberField = "count" | "volumeGB" | "natGateways" | "natDataGB" | "loadBalancers" | "lbZones" | "publicInstances";
 
@@ -216,6 +217,7 @@ export default function AwsCostEstimator() {
             <span>Compare with Savings Plans (1 and 3 years, no upfront)</span>
           </label>
         </fieldset>
+        <ResultBar href="#cost-result" text={`${formatUsd(result.total)} a month`} />
       </div>
 
       <section aria-labelledby="cost-result" aria-live="polite" className="panel self-start p-6 sm:p-8">

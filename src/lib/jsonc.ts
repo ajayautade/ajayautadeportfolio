@@ -182,3 +182,28 @@ export function toValue(node: JsonNode, replace: (node: JsonNode & { kind: "stri
       return node.value;
   }
 }
+
+/**
+ * Strict JSON for the tools that read a machine-made or cloud document. A failure names the line and what
+ * is wrong there. Comments and trailing commas are read anyway, and `loose` says what the real parser rejects.
+ */
+export function readJson(text: string): { value: unknown; loose?: string } | { error: string } {
+  try {
+    return { value: JSON.parse(text) as unknown };
+  } catch {
+    // Read again below, by the parser that knows the line.
+  }
+  if (!/^[\s\ufeff]*(?:[{["]|\/[/*])/.test(text)) return { error: "This is not JSON. It should start with {." };
+  try {
+    const doc = parseJsonc(text);
+    const loose = doc.trailingCommaLine
+      ? `Line ${doc.trailingCommaLine} has a comma with nothing after it`
+      : doc.commentLine
+        ? `Line ${doc.commentLine} has a comment`
+        : undefined;
+    return { value: toValue(doc.root), loose };
+  } catch (error) {
+    if (error instanceof JsonError) return { error: `Line ${error.line}: ${error.message}.` };
+    return { error: "This is not valid JSON." };
+  }
+}

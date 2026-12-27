@@ -8,7 +8,9 @@ import { createTar, downloadName } from "@/lib/download";
 import { convertToHelm, MAX_INPUT } from "@/lib/k8s-helm";
 import { cleanText, fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import { FieldLabel, inputClass } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 /** Packs the chart as chartname-version.tgz, the layout helm package writes and helm install reads. */
@@ -185,6 +187,8 @@ export default function HelmConverter() {
     }
   }
 
+  useHandOff("kubernetes-yaml-to-helm-chart", "helm-input", setInput);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("manifest");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -209,31 +213,21 @@ export default function HelmConverter() {
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <div className="min-w-0 space-y-6">
         <div>
-          <FieldLabel htmlFor="helm-input" hint="one or more, separated by ---">
-            Kubernetes YAML
-          </FieldLabel>
-          <textarea
+          <PasteBox
             id="helm-input"
+            tool="kubernetes-yaml-to-helm-chart"
+            label="Kubernetes YAML"
+            hint="one or more, separated by ---"
+            placeholder="Paste your Kubernetes YAML here"
             value={input}
-            onChange={(event) => {
-              touch();
-              setInput(event.target.value);
-            }}
-            spellCheck={false}
-            autoComplete="off"
+            onChange={(text) => { touch(); setInput(text); }}
+            examples={EXAMPLES}
+            accept=".yaml,.yml"
             rows={24}
-            aria-invalid={"error" in result}
-            aria-describedby={"error" in result ? "helm-error" : undefined}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
+            error={"error" in result ? result.error : undefined}
+            resultId="helm-result"
+            resultText="See the chart"
           />
-          <InputActions
-          examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => { touch(); setInput(example.text); } }))}
-          onPick={(text) => { touch(); setInput(text); }}
-          onClear={() => { touch(); setInput(""); }}
-          accept=".yaml,.yml"
-          canClear={input.length > 0}
-        />
         </div>
         <div>
           <FieldLabel htmlFor="helm-chart" hint="optional">
@@ -260,9 +254,7 @@ export default function HelmConverter() {
           Result
         </h2>
         {"error" in result ? (
-          <p id="helm-error" role="alert" className="mt-4 text-primary">
-            {result.error}
-          </p>
+          <InputProblem id="helm-input-error" tool="kubernetes-yaml-to-helm-chart" text={input} error={result.error} className="max-lg:hidden" />
         ) : (
           <>
             <p className="mt-3 type-display-md text-text-primary break-words">{result.chartName}/</p>

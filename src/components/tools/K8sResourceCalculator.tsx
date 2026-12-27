@@ -6,6 +6,7 @@ import { calculate, formatCpu, formatMem, type PodLimit, parseCpu, parseMemory }
 import { trackEvent } from "@/lib/track";
 import { FieldLabel, inputClass, Row } from "./fields";
 import ResultActions, { useSharedHash } from "./ResultActions";
+import ResultBar from "./ResultBar";
 
 type Values = Record<string, string>;
 
@@ -153,6 +154,7 @@ export default function K8sResourceCalculator() {
         <button type="button" onClick={() => setValues(DEFAULTS)} className="btn-ghost">
           Reset to the example
         </button>
+        <ResultBar href="#k8s-result" text={result ? `QoS class: ${result.qos}` : `Check ${invalid[0]?.label ?? "the numbers"}`} />
       </div>
 
       <section aria-labelledby="k8s-result" aria-live="polite" className="panel self-start p-6 sm:p-8">

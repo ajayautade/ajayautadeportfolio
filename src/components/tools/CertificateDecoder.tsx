@@ -27,7 +27,9 @@ import {
 } from "@/lib/x509";
 import { exampleCerts } from "@/lib/x509-examples";
 import CopyButton from "@/components/site/CopyButton";
-import { FieldLabel, inputClass, InputActions, Row } from "./fields";
+import { FieldLabel, inputClass, Row } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES = [
@@ -80,6 +82,8 @@ export default function CertificateDecoder() {
     setInput(value);
   }
 
+  useHandOff("ssl-certificate-decoder", "cert-input", change);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("pem");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -117,27 +121,19 @@ export default function CertificateDecoder() {
     <div className="space-y-16">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <FieldLabel htmlFor="cert-input" hint="PEM, one or a whole chain">
-            Certificate or CSR
-          </FieldLabel>
-          <textarea
+          <PasteBox
             id="cert-input"
+            tool="ssl-certificate-decoder"
+            label="Certificate or CSR"
+            hint="PEM, one or a whole chain"
+            placeholder="-----BEGIN CERTIFICATE-----"
             value={input}
-            onChange={(event) => change(event.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-            rows={16}
-            aria-invalid={"error" in parsed}
-            aria-describedby={"error" in parsed ? "cert-error" : undefined}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-          />
-          <InputActions
-            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-            onPick={change}
-            onClear={() => change("")}
+            onChange={change}
+            examples={EXAMPLES}
             accept=".pem,.crt,.cer,.csr,.txt"
-            canClear={input.length > 0}
+            rows={16}
+            error={"error" in parsed ? parsed.error : undefined}
+            resultId="cert-result"
           />
           <div className="mt-6">
             <FieldLabel htmlFor="cert-host" hint="optional">
@@ -181,9 +177,7 @@ export default function CertificateDecoder() {
             </p>
           )}
           {"error" in parsed ? (
-            <p id="cert-error" role="alert" className="mt-4 text-primary">
-              {parsed.error}
-            </p>
+            <InputProblem id="cert-input-error" tool="ssl-certificate-decoder" text={input} error={parsed.error} className="max-lg:hidden" />
           ) : (
             <>
               <p className="mt-3 type-display-md text-text-primary">{headline}</p>

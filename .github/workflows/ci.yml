@@ -1,11 +1,14 @@
-# Runs on every pull request and every push to main. Nothing here deploys: it only checks.
+# Runs once per push to a pull request, or by hand from the Actions tab (Run workflow).
+# It does not run again on main: a merged pull request was just checked, and Vercel type-checks and
+# builds main itself and keeps the old version live if that fails. To check main on every push again,
+# add "push: { branches: [main] }" under "on". To switch the checks off, press Disable workflow in the Actions tab.
+# Nothing here deploys: it only checks.
 # Actions are pinned to commit SHAs (the tag is in the comment); update both together.
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # The job only reads the repository.
 permissions:

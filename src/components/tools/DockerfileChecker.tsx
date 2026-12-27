@@ -6,8 +6,10 @@ import { applyFixes, planFixes } from "@/lib/fixes";
 import { DOCKERFILE_FIXES, dockerfileFindingIds } from "@/lib/dockerfile-fix";
 import { fromBase64Url, toBase64Url } from "@/lib/share";
 import { trackEvent } from "@/lib/track";
+import CopyButton from "@/components/site/CopyButton";
 import CorrectedFile, { CorrectedFileLink } from "./CorrectedFile";
-import { FieldLabel, inputClass, InputActions } from "./fields";
+import InputProblem from "./InputProblem";
+import PasteBox, { LineLink, replaceInBox, thingsToLookAt, useHandOff } from "./PasteBox";
 import ResultActions, { useSharedHash } from "./ResultActions";
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -78,6 +80,8 @@ export default function DockerfileChecker() {
     }
   }
 
+  useHandOff("dockerfile-checker", "dockerfile-input", change);
+
   useSharedHash(SHARE_KEYS, (params) => {
     const encoded = params.get("dockerfile");
     const text = encoded === null ? null : fromBase64Url(encoded);
@@ -102,25 +106,19 @@ export default function DockerfileChecker() {
     <>
       <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <FieldLabel htmlFor="dockerfile-input">Dockerfile</FieldLabel>
-          <textarea
+          <PasteBox
             id="dockerfile-input"
+            tool="dockerfile-checker"
+            label="Dockerfile"
+            placeholder="Paste your Dockerfile here"
             value={input}
-            onChange={(event) => change(event.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-            rows={20}
-            aria-invalid={"error" in result}
-            aria-describedby={"error" in result ? "dockerfile-error" : undefined}
-            wrap="off"
-            className={`${inputClass} resize-y sm:text-[13px] leading-[1.6]`}
-          />
-          <InputActions
-            examples={EXAMPLES.map((example) => ({ label: example.label, onPick: () => change(example.text) }))}
-            onPick={change}
-            onClear={() => change("")}
+            onChange={change}
+            examples={EXAMPLES}
             accept="Dockerfile,.dockerfile,.txt"
-            canClear={input.length > 0}
+            rows={20}
+            error={"error" in result ? result.error : undefined}
+            resultId="dockerfile-result"
+            resultText={counts && !("error" in result) ? thingsToLookAt(result.findings.length) : undefined}
           />
         </div>
 
@@ -129,9 +127,7 @@ export default function DockerfileChecker() {
             Result
           </h2>
           {"error" in result || !counts ? (
-            <p id="dockerfile-error" role="alert" className="mt-4 text-primary">
-              {"error" in result ? result.error : ""}
-            </p>
+            <InputProblem id="dockerfile-input-error" tool="dockerfile-checker" text={input} error={"error" in result ? result.error : ""} className="max-lg:hidden" />
           ) : (
             <>
               <p className="mt-3 type-display-md text-text-primary">
@@ -151,7 +147,7 @@ export default function DockerfileChecker() {
                     <li key={`${f.id}-${f.line ?? i}`} className="border-b border-border py-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`tech-pill ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
-                        {f.line && <span className="font-mono text-xs text-text-tertiary">line {f.line}</span>}
+                        {f.line && <LineLink inputId="dockerfile-input" line={f.line} />}
                       </div>
                       <p className="mt-2 type-card-title text-text-primary">{f.title}</p>
                       <p className="mt-1 text-sm text-text-secondary">{f.detail}</p>
@@ -176,12 +172,19 @@ export default function DockerfileChecker() {
                 </>
               )}
 
+              {result.findings.length > 0 && (
+                <p className="mt-6">
+                  <CopyButton text={summary} label="Copy the findings" />
+                </p>
+              )}
+
               <ResultActions
                 tool="dockerfile"
                 title="Dockerfile check"
                 params={() => ({ dockerfile: toBase64Url(input) })}
                 topic="Docker & Kubernetes"
                 summary={summary}
+                shareWarning={result.findings.some((f) => f.id === "secret") ? "The link holds the whole Dockerfile, with the possible secret in it." : undefined}
               />
             </>
           )}
@@ -197,10 +200,7 @@ export default function DockerfileChecker() {
           countFindings={countFindings}
           lang="dockerfile"
           fileName="Dockerfile"
-          onUse={(text) => {
-            change(text);
-            document.getElementById("dockerfile-input")?.focus();
-          }}
+          onUse={(text) => replaceInBox("dockerfile-input", text)}
         />
       )}
     </>

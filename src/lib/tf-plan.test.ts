@@ -347,28 +347,25 @@ describe("explainPlan: input that is not a plan", () => {
   };
 
   it("asks for input when empty", () => {
-    expect(err("")).toBe("Paste the JSON from terraform show -json plan.out.");
-    expect(err("   \n")).toBe("Paste the JSON from terraform show -json plan.out.");
+    expect(err("")).toBe("Paste what terraform plan printed, or the JSON from terraform show -json plan.out.");
+    expect(err("   \n")).toBe(err(""));
   });
 
-  it("reports invalid JSON", () => {
-    expect(err("{not json")).toMatch(/^This is not valid JSON: /);
-    expect(err('{"resource_changes": [}')).toMatch(/^This is not valid JSON: /);
+  it("reports invalid JSON with the line", () => {
+    expect(err("{not json")).toBe("Line 1: Expected a string in double quotes, found “n”.");
+    expect(err('{\n"resource_changes": [}')).toMatch(/^Line 2: /);
+    expect(err("resource \"aws_vpc\" \"a\" {}")).toMatch(/^This is not a Terraform plan\./);
   });
 
-  it("recognises the text output of terraform plan", () => {
+  it("asks for the whole text when only a piece of a text plan is there", () => {
     for (const text of [
       "Terraform used the selected providers to generate the following execution plan.",
       "Plan: 1 to add, 0 to change, 0 to destroy.",
-      "  # aws_instance.web will be created",
       "+ resource \"aws_instance\" \"web\" {",
-      "No changes. Your infrastructure matches the configuration.",
-      // Terraform 1.15.5, import blocks: the text starts with the import progress lines.
-      'terraform_data.a: Preparing import... [id=aaa]\nterraform_data.a: Refreshing state... [id=aaa]\n\n  # terraform_data.a will be imported\n\nPlan: 1 to import, 0 to add, 0 to change, 0 to destroy.',
       "aws_instance.web: Refreshing state... [id=i-0123]\n\nNote: Objects have changed outside of Terraform",
       "Note: Objects have changed outside of Terraform",
     ]) {
-      expect(err(text)).toMatch(/^This looks like the text output of terraform plan/);
+      expect(err(text)).toMatch(/^This is the start of a plan/);
     }
   });
 
