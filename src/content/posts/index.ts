@@ -63,9 +63,19 @@ import DependabotPaused, { headings as dependabotPausedHeadings } from "./depend
 import SecretsInLogs, { headings as secretsInLogsHeadings } from "./github-actions-secrets-in-logs";
 import AiAgentAccess, { headings as aiAgentAccessHeadings } from "./ai-agent-kubernetes-read-only-access";
 import Alb502, { headings as alb502Headings } from "./alb-502-bad-gateway-keep-alive";
+import ChromeP256, { headings as chromeP256Headings } from "./chrome-p-256-ca-certificates-march-2027";
+import HashicorpBreach, { headings as hashicorpBreachHeadings } from "./hashicorp-breach-terraform-checklist";
+import NodeJsonParse, { headings as nodeJsonParseHeadings } from "./nodejs-json-parse-cve-2026-143945";
+import CpuPressure, { headings as cpuPressureHeadings } from "./kubernetes-cpu-pressure-psi";
+import KubercDelete, { headings as kubercDeleteHeadings } from "./kubectl-kuberc-confirm-delete";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "chrome-p-256-ca-certificates-march-2027": { Body: ChromeP256, headings: chromeP256Headings },
+  "hashicorp-breach-terraform-checklist": { Body: HashicorpBreach, headings: hashicorpBreachHeadings },
+  "nodejs-json-parse-cve-2026-143945": { Body: NodeJsonParse, headings: nodeJsonParseHeadings },
+  "kubernetes-cpu-pressure-psi": { Body: CpuPressure, headings: cpuPressureHeadings },
+  "kubectl-kuberc-confirm-delete": { Body: KubercDelete, headings: kubercDeleteHeadings },
   "docker-permission-denied-non-root-user": { Body: DockerNonRoot, headings: dockerNonRootHeadings },
   "npm-trusted-publishing-token-deadline": { Body: NpmTrusted, headings: npmTrustedHeadings },
   "rds-postgresql-14-extended-support-cost": { Body: RdsPg14, headings: rdsPg14Headings },
