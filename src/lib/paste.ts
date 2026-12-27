@@ -75,6 +75,9 @@ export function detectFile(input: string): Detected | null {
   if (/^\s*# \S.* (?:will be (?:created|destroyed|updated in-place|read during apply)|must be replaced)\s*$/m.test(text) || /(?:^|\s)Plan: (?:\d+ to import, )?\d+ to add, \d+ to change/.test(text))
     return found("terraform-plan-explainer", "a Terraform plan");
 
+  if (/^[ \t]*(?:server|http|events|upstream[ \t]+[\w.-]+|location[ \t]+[^\n{]+)[ \t]*\{?[ \t]*$/m.test(text) && /^[ \t]*(?:listen|server_name|proxy_pass|fastcgi_pass|root|try_files|worker_connections|include|return|alias|server|location)[ \t][^\n:=]*[;{]/m.test(text) && !/^[ \t]{0,2}[\w.-]+:[ \t]*(?:[|>][+-]?)?$/m.test(text))
+    return found("nginx-config-checker", "an nginx configuration");
+
   if (/^jobs:/m.test(text) && /^\s+(?:- )?(?:runs-on|uses|steps):/m.test(text)) return found("github-actions-workflow-checker", "a GitHub Actions workflow");
   if (/^services:/m.test(text) && /^\s+(?:image|build|ports|volumes|environment):/m.test(text)) return found("docker-compose-to-kubernetes", "a Compose file");
   if (/^groups:/m.test(text) && /^\s+(?:- )?(?:alert|record|expr):/m.test(text)) return found("prometheus-alert-rule-builder", "a Prometheus rule file");

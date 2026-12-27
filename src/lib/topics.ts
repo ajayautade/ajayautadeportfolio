@@ -49,7 +49,7 @@ export const topics: Record<string, Topic> = {
     title: "Docker guides: smaller, safer images and Compose",
     description: "Docker guides on multi-stage builds, permission denied with a non-root user, secrets left in image layers, and running Docker Compose in production.",
     intro: "Images that are too big, run as root or carry a secret in a layer, and how to fix each one. There are also complete Compose setups for a web app, a chat server and a monitoring stack.",
-    tools: ["dockerfile-checker", "docker-compose-to-kubernetes"],
+    tools: ["dockerfile-checker", "docker-compose-to-kubernetes", "nginx-config-checker"],
     service: "docker-kubernetes",
   },
   "github-actions": {

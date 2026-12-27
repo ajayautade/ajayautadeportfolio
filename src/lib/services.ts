@@ -218,7 +218,7 @@ export const services: Service[] = [
   {
     id: "cloud-optimization-reliability",
     heading: "AWS cost and reliability review",
-    freeTools: ["aws-cost-estimator", "uptime-error-budget-calculator"],
+    freeTools: ["aws-cost-estimator", "nginx-config-checker", "uptime-error-budget-calculator"],
     seoTitle: "AWS Cost and Reliability Review, with Backups",
     seoDescription:
       "A written review of an existing AWS setup: unused resources, weak points and missing backups, ordered by impact, with fixes implemented on request.",
