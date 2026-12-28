@@ -29,8 +29,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.5.1",
-    "playwright-core": "^1.56.1",
+    "eslint-config-next": "^16.5.3",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.1.2"
