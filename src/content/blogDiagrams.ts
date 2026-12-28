@@ -20,6 +20,56 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "openssh-10-7-ssh-keygen-default": {
+    title: "What to do about the new default",
+    kind: "flow",
+    icons: [FileKey, Search, Server],
+    nodes: [
+      ["Name the key", "scripts", "Add -t ed25519 and -f to every call, so the type and the file name stay what your script expects."],
+      ["Find the rest", "find", "One grep lists the ssh-keygen lines that don't say a type."],
+      ["Test a server", "next-release", "Switch off the two older methods on a test server and see which clients can't connect."],
+    ],
+  },
+  "linux-cve-2026-98432-reboot": {
+    title: "From an installed fix to a running one",
+    kind: "flow",
+    icons: [Search, ListChecks, ShieldCheck],
+    nodes: [
+      ["Running kernel", "running", "uname -r shows the kernel in memory. The files in /boot show what an update left on disk."],
+      ["Fixed version", "versions", "Compare it with the first fixed version for your distribution. If it's older, reboot."],
+      ["Can't reboot yet", "firewall", "A small firewall rule drops the packets an attacker needs. Remove it after the reboot."],
+    ],
+  },
+  "docker-hub-incorrect-username-or-password-github-actions": {
+    title: "Where your images can come from",
+    kind: "branch",
+    icons: [Container, Globe, Package],
+    nodes: [
+      ["Docker Hub today", "find", "Any image name without a registry in front comes from there. So does BuildKit in setup-buildx."],
+      ["Official images", "official", "Take them from public.ecr.aws/docker/library. No AWS account needed."],
+      ["The others", "rest", "Use your own Docker Hub token, or keep a copy in your own registry."],
+    ],
+  },
+  "github-app-token-without-private-key": {
+    title: "Three steps to a workflow without the key",
+    kind: "flow",
+    icons: [UserCheck, Workflow, Trash2],
+    nodes: [
+      ["Trust", "policy", "The app gets a policy: this repository, this workflow file, this branch and only these events."],
+      ["Use", "workflow", "The workflow asks for a token with a client ID and the few permissions it needs."],
+      ["Delete", "delete", "Remove the secret and the key. Old copies work until the key is gone from the app."],
+    ],
+  },
+  "github-cli-expiring-tokens": {
+    title: "One login, and the copies of it",
+    kind: "parts",
+    icons: [Files, KeyRound, RefreshCw],
+    nodes: [
+      ["Copies", "copies", "A token in a shell profile, .npmrc or .env doesn't renew. It stops within hours."],
+      ["gh auth token", "ask", "Renews the token if needed and prints it. Call it each time you need one."],
+      ["Old logins", "switch", "They stay as they are until you sign out and in again. Signing out revokes the old token."],
+    ],
+  },
   "chrome-p-256-ca-certificates-march-2027": {
     title: "Which key in the chain counts",
     kind: "parts",

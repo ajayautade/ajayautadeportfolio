@@ -68,9 +68,19 @@ import HashicorpBreach, { headings as hashicorpBreachHeadings } from "./hashicor
 import NodeJsonParse, { headings as nodeJsonParseHeadings } from "./nodejs-json-parse-cve-2026-143945";
 import CpuPressure, { headings as cpuPressureHeadings } from "./kubernetes-cpu-pressure-psi";
 import KubercDelete, { headings as kubercDeleteHeadings } from "./kubectl-kuberc-confirm-delete";
+import OpensshKeygen, { headings as opensshKeygenHeadings } from "./openssh-10-7-ssh-keygen-default";
+import KernelReboot, { headings as kernelRebootHeadings } from "./linux-cve-2026-98432-reboot";
+import DockerHubLogin, { headings as dockerHubLoginHeadings } from "./docker-hub-incorrect-username-or-password-github-actions";
+import GithubAppKeyless, { headings as githubAppKeylessHeadings } from "./github-app-token-without-private-key";
+import GhExpiringTokens, { headings as ghExpiringTokensHeadings } from "./github-cli-expiring-tokens";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "openssh-10-7-ssh-keygen-default": { Body: OpensshKeygen, headings: opensshKeygenHeadings },
+  "linux-cve-2026-98432-reboot": { Body: KernelReboot, headings: kernelRebootHeadings },
+  "docker-hub-incorrect-username-or-password-github-actions": { Body: DockerHubLogin, headings: dockerHubLoginHeadings },
+  "github-app-token-without-private-key": { Body: GithubAppKeyless, headings: githubAppKeylessHeadings },
+  "github-cli-expiring-tokens": { Body: GhExpiringTokens, headings: ghExpiringTokensHeadings },
   "chrome-p-256-ca-certificates-march-2027": { Body: ChromeP256, headings: chromeP256Headings },
   "hashicorp-breach-terraform-checklist": { Body: HashicorpBreach, headings: hashicorpBreachHeadings },
   "nodejs-json-parse-cve-2026-143945": { Body: NodeJsonParse, headings: nodeJsonParseHeadings },
