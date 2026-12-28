@@ -9,7 +9,8 @@
  * - Removed groups: https://kubernetes.io/docs/reference/using-api/deprecation-guide/
  */
 import { K8S_GROUPS } from "./k8s-api-resources";
-import { parseYamlDocuments, type Severity, type YNode } from "./k8s-manifest";
+import type { Severity } from "./k8s-manifest";
+import { parseYamlDocuments, type YNode } from "./yaml-reader";
 import { groupLabel, KNOWN_RESOURCES, RBAC_GROUP, splitResource } from "./k8s-rbac";
 import { unreadLines, unreadWarning } from "./yaml-unread";
 

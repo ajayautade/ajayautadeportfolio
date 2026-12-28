@@ -1,14 +1,14 @@
 /**
  * Shared YAML helpers for the tools.
  *
- * Reading uses the indentation-aware reader in k8s-manifest.ts (block maps and sequences, flow
+ * Reading uses the indentation-aware reader in yaml-reader.ts (block maps and sequences, flow
  * collections, block scalars, anchors, aliases and merge keys, multiple documents). This file adds
  * two things on top of it:
  * - toPlain: turn the reader's nodes into plain JS values (scalars stay strings, so nothing
  *   quoted like "8080" is silently turned into a number).
  * - toYaml: write plain JS values back out as block-style YAML, quoting only where needed.
  */
-import { parseYamlDocuments, type YNode } from "./k8s-manifest";
+import { parseYamlDocuments, type YNode } from "./yaml-reader";
 
 export { parseYamlDocuments, type YNode };
 

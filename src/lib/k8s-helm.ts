@@ -245,6 +245,15 @@ const sp = (n: number) => " ".repeat(n);
 /** `{{- toYaml .Values.x | nindent N }}` on its own line, the usual Helm idiom. */
 const toYamlLine = (ref: string) => (indent: number) => [`${sp(indent)}{{- toYaml ${ref} | nindent ${indent} }}`];
 
+/**
+ * Braces that belong to the manifest, such as {{ $labels.instance }} in a Prometheus rule or a Go template in
+ * an argument. Helm would try to run them, and stop at the first one it does not know.
+ */
+const escapeBraces = (yaml: string) =>
+  yaml.replace(/\{\{[^`\n]*?\}\}|\{\{|\}\}/g, (braces) => `{{\`${braces}\`}}`);
+/** Input that is a Helm template already, where the braces are Helm's own. */
+const HELM_BRACES = /\{\{-?\s*(?:\.(?:Values|Release|Chart|Capabilities|Template|Files)\b|include\s|template\s|(?:if|with|range|else|end|define)\b)/;
+
 /* ------------------------------------------------------------------ */
 /* Kinds                                                               */
 /* ------------------------------------------------------------------ */
@@ -321,6 +330,8 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
   if ("error" in parsed) return { error: parsed.error };
 
   const warnings: string[] = [];
+  const fromHelm = HELM_BRACES.test(text);
+  if (fromHelm) warnings.push("This looks like a Helm template already. Its {{ }} are kept as they are, and may point at values this chart does not have. Run helm template and paste the output instead.");
   const templated: string[] = [];
   const objects: ChartObject[] = [];
   const items: Parsed[] = [];
@@ -483,6 +494,7 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
         });
         const containers = asList(pod.containers).filter(isMap);
         const single = containers.length === 1;
+        const imageRefs = new Map<string, string>();
         containers.forEach((c) => {
           const cName = asStr(c.name) ?? "container";
           const cKey = single ? null : valuesKey(cName);
@@ -509,6 +521,7 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
               c.imagePullPolicy = ph.inline(`{{ ${valuesRef([...cPath, "image", "pullPolicy"])} }}`);
             }
             cv.image = imgValues;
+            imageRefs.set(image, c.image as string);
             did.push(single ? "image" : `${cName} image`);
           }
 
@@ -540,6 +553,27 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
             did.push(single ? "env values" : `${cName} env values`);
           }
         });
+        // Init containers follow the app's image when they use the same one. A migration that stayed on the
+        // old tag after an upgrade would run the old code.
+        for (const c of asList(pod.initContainers).filter(isMap)) {
+          const image = asStr(c.image);
+          if (!image) continue;
+          const cName = asStr(c.name) ?? "init";
+          const same = imageRefs.get(image);
+          if (same) {
+            c.image = same;
+            did.push(`${cName} image (the app's own)`);
+            continue;
+          }
+          const parts = splitImage(image);
+          if (parts.digest) continue;
+          const cKey = valuesKey(cName);
+          if (cKey in v) continue;
+          section(v, cKey).image = { repository: parts.repository, tag: parts.tag || "latest" };
+          c.image = ph.inline(`"{{ ${valuesRef([key, cKey, "image", "repository"])} }}:{{ ${valuesRef([key, cKey, "image", "tag"])} }}"`);
+          imageRefs.set(image, c.image as string);
+          did.push(`${cName} image`);
+        }
       }
     }
 
@@ -664,7 +698,10 @@ export function convertToHelm(text: string, options: { chartName?: string } = {}
     for (let n = 2; usedFiles.has(path); n++) path = base.replace(/\.yaml$/, `-${n}.yaml`);
     usedFiles.add(path);
 
-    let content = ph.apply(toYaml(obj));
+    const yaml = toYaml(obj);
+    const foreign = !fromHelm && yaml.includes("{{");
+    let content = ph.apply(foreign ? escapeBraces(yaml) : yaml);
+    if (foreign) warnings.push(`${kind}/${name}: it has {{ }} of its own, which Helm would try to run. They are written as {{\`...\`}}, so Helm copies them out unchanged.`);
     if (wrapIngress) content = `{{- if ${valuesRef([key, "ingress", "enabled"])} }}\n${content}{{- end }}\n`;
     if (autoscalingSwitch) content = `{{- if ${autoscalingSwitch} }}\n${content}{{- end }}\n`;
     files.push({ path, content, lang: "yaml" });

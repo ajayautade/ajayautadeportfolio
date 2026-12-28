@@ -79,6 +79,7 @@ describe("checkWorkflow: a clean workflow", () => {
       "No long-lived AWS keys from secrets",
       "Every job has a timeout",
       "Runs are grouped with concurrency",
+      "Jobs, steps, conditions and outputs refer to things that exist",
     ]);
   });
 
@@ -555,6 +556,7 @@ describe("checkWorkflow: overall", () => {
         "      - run: echo ${{ github.event.pull_request.title }} || true", // 14
         "        continue-on-error: true", // 15
         "      - run: echo \"::set-output name=sha::abc\"", // 16
+        "        if: github.ref == 'main'", // 17
       ),
     );
     expect(ids(r)).toEqual(
@@ -568,6 +570,7 @@ describe("checkWorkflow: overall", () => {
         "outdated-action",
         "permissions",
         "prt-checkout",
+        "ref-compare",
         "timeout",
         "unpinned",
       ].sort(),

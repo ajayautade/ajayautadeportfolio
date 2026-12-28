@@ -65,6 +65,16 @@ export default function HelmConverterPage() {
           ),
         },
         {
+          title: "Text that looks like a template",
+          body: (
+            <>
+              Alert rules and dashboards often hold their own <code>{"{{ }}"}</code>, such as{" "}
+              <code>{"{{ $labels.pod }}"}</code>. Helm would try to fill them in and fail, so they are escaped and reach the
+              cluster unchanged. If what you paste is already a Helm template, the page says so and leaves it alone.
+            </>
+          ),
+        },
+        {
           title: "Selectors stay as they were",
           body: (
             <>

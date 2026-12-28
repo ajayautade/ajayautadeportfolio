@@ -10,9 +10,11 @@
  * - ValidateSecret() in pkg/apis/core/validation/validation.go (keys each type requires)
  * - Go encoding/base64: StdEncoding skips \r and \n, and rejects spaces, missing padding, - and _
  */
-import { parseYamlDocuments, type YEntry, type YNode } from "./k8s-manifest";
+import { parseYamlDocuments, type YEntry, type YNode } from "./yaml-reader";
 import { needsQuotes, toYaml, type PlainMap } from "./yaml";
 import { unreadLines, unreadWarning } from "./yaml-unread";
+
+export { parseEnv, type EnvLine } from "./env-file";
 
 export const MAX_SECRET_BYTES = 1024 * 1024;
 
@@ -394,6 +396,11 @@ function fromJson(o: Record<string, unknown>): RawSecret {
   return { name: text(meta.name) ?? "", namespace: text(meta.namespace), type: text(o.type), annotations: isObject(meta.annotations) ? Object.keys(meta.annotations) : [], data: values("data"), stringData: values("stringData") };
 }
 
+/** Whether these are the entries of a Secret's data on their own: only text, and all of it base64. */
+const isBareData = (values: (string | null | undefined)[]) =>
+  values.length > 0 && values.every((v) => typeof v === "string" && (v === "" || decodeBase64(v).ok)) && values.some((v) => v !== "");
+const BARE_DATA = { name: "Only the data", type: "pasted without the rest of the Secret", annotations: [], stringData: [] };
+
 export function decodeSecrets(input: string): DecodeResult | { error: string } {
   if (!input.trim()) return { error: "Paste a Secret manifest, or one base64 value." };
   const result: DecodeResult = { secrets: [], skipped: [], warnings: [] };
@@ -416,10 +423,16 @@ export function decodeSecrets(input: string): DecodeResult | { error: string } {
       else if (kind === undefined && isObject(v.auths)) {
         const docker = readDockerConfig(JSON.stringify(v));
         result.secrets.push({ name: "Docker config", type: "pasted directly, not in a Secret", warnings: [], entries: [{ key: "config.json", source: "stringData", size: utf8Bytes(input).length, text: input, overridden: false, warnings: docker.warnings, registries: docker.registries }] });
-      } else take(kind, isObject(v.metadata) ? String(v.metadata.name ?? "") : "", () => fromJson(v));
+      } else if (kind === undefined && !isObject(v.data) && isBareData(Object.values(v) as (string | null)[])) {
+        // kubectl get secret NAME -o jsonpath='{.data}'
+        result.secrets.push(decodeSecret({ ...BARE_DATA, data: Object.entries(v).map(([key, value]) => ({ key, value: value as string })) }));
+      } else if (kind === undefined && (isObject(v.data) || isObject(v.stringData))) take("Secret", "", () => fromJson(v));
+      else take(kind, isObject(v.metadata) ? String(v.metadata.name ?? "") : "", () => fromJson(v));
     };
     (Array.isArray(parsed) ? parsed : [parsed]).forEach(visit);
   } else {
+    if (/^Name:\s+\S/m.test(input) && /^Data\s*\n=+\s*$/m.test(input))
+      return { error: `kubectl describe shows the size of each value and not the value. Run kubectl get secret ${input.match(/^Name:\s+(\S+)/m)![1]} -o yaml and paste that.` };
     // One bare value, such as the output of -o jsonpath='{.data.password}'.
     const bare = input.trim();
     if (/^[A-Za-z0-9+/_=\r\n-]+$/.test(bare) && !bare.startsWith("---")) {
@@ -447,6 +460,10 @@ export function decodeSecrets(input: string): DecodeResult | { error: string } {
         result.warnings.push("There is no kind in this manifest, so it is read as a Secret. kubectl needs kind: Secret and apiVersion: v1.");
         return take("Secret", "", () => fromYaml(n, lines));
       }
+      if (kind === undefined && !child(n, "metadata") && !child(n, "apiVersion") && isBareData(n.entries.map((e) => str(e.value)))) {
+        // The lines under data:, copied without it
+        return void result.secrets.push(decodeSecret({ ...BARE_DATA, line: n.line, data: n.entries.map((e) => yamlValue(e, lines)) }));
+      }
       take(kind, str(child(child(n, "metadata"), "name")) ?? "", () => fromYaml(n, lines));
     };
     nodes.forEach(visit);
@@ -461,73 +478,6 @@ export function decodeSecrets(input: string): DecodeResult | { error: string } {
 /* ------------------------------------------------------------------ */
 /* Encoding                                                            */
 /* ------------------------------------------------------------------ */
-
-export interface EnvLine {
-  key: string;
-  value: string;
-}
-
-/**
- * Reads KEY=value lines: comments, `export`, and values in single or double quotes, which may run
- * over several lines. Quotes are removed, as Docker Compose does. kubectl --from-env-file keeps them.
- */
-export function parseEnv(input: string): { pairs: EnvLine[]; problems: string[]; unquoted: string[] } {
-  const lines = input.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n").split("\n");
-  const pairs: EnvLine[] = [];
-  const problems: string[] = [];
-  const unquoted: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const start = i + 1;
-    const line = lines[i].trimStart();
-    if (line.trim() === "" || line.startsWith("#")) continue;
-    const m = line.match(/^(?:export\s+)?([^\s=]+)\s*=(.*)$/);
-    if (!m) {
-      problems.push(`Line ${start} has no = sign and was left out.`);
-      continue;
-    }
-    const key = m[1];
-    let value = m[2].trim();
-    const quote = value[0];
-    if (quote === '"' || quote === "'") {
-      const closed = (s: string) => {
-        for (let j = 1; j < s.length; j++) {
-          if (s[j] === "\\" && quote === '"') j++;
-          else if (s[j] === quote) return j;
-        }
-        return -1;
-      };
-      let whole = m[2].trimStart();
-      let end = closed(whole);
-      let j = i;
-      while (end < 0 && j + 1 < lines.length) {
-        whole += `\n${lines[++j]}`;
-        end = closed(whole);
-      }
-      if (end < 0) {
-        problems.push(`Line ${start}: the quote around ${key} is never closed, so it was read as it stands.`);
-      } else {
-        i = j;
-        const tail = whole.slice(end + 1).trim();
-        if (tail !== "" && !tail.startsWith("#")) problems.push(`Line ${j + 1}: the text after the closing quote of ${key} was left out.`);
-        value = whole.slice(1, end);
-        if (quote === '"') value = value.replace(/\\([nrt"\\$])/g, (_, c: string) => ({ n: "\n", r: "\r", t: "\t" })[c] ?? c);
-        unquoted.push(key);
-      }
-    } else {
-      const comment = value.search(/\s#/);
-      if (comment >= 0) {
-        value = value.slice(0, comment).trimEnd();
-        problems.push(`Line ${start}: the text after # was read as a comment. Put the value of ${key} in quotes if the # belongs to it.`);
-      }
-    }
-    const existing = pairs.find((p) => p.key === key);
-    if (existing) {
-      problems.push(`${key} appears twice. The last value is used.`);
-      existing.value = value;
-    } else pairs.push({ key, value });
-  }
-  return { pairs, problems, unquoted };
-}
 
 export const SECRET_TYPES = ["Opaque", "kubernetes.io/tls", "kubernetes.io/dockerconfigjson", "kubernetes.io/basic-auth", "kubernetes.io/ssh-auth"] as const;
 export type SecretType = (typeof SECRET_TYPES)[number];

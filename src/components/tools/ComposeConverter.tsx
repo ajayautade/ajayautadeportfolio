@@ -142,13 +142,14 @@ function NoteList({ notes }: { notes: Note[] }) {
 export default function ComposeConverter() {
   const [input, setInput] = useState(EXAMPLES[0].text);
   const [namespace, setNamespace] = useState("");
+  const [env, setEnv] = useState("");
   const [exposure, setExposure] = useState<Exposure>("ClusterIP");
   const [statefulSets, setStatefulSets] = useState(true);
   const used = useRef(false);
 
   const result = useMemo(
-    () => convertCompose(input, { namespace, exposure, statefulSets }),
-    [input, namespace, exposure, statefulSets],
+    () => convertCompose(input, { namespace, exposure, statefulSets, env }),
+    [input, namespace, exposure, statefulSets, env],
   );
 
   function touch() {
@@ -204,6 +205,29 @@ export default function ComposeConverter() {
             resultId="compose-result"
             resultText="See the Kubernetes YAML"
           />
+        </div>
+
+        <div>
+          <FieldLabel htmlFor="compose-env" hint="optional; never part of a share link">
+            .env file
+          </FieldLabel>
+          <textarea
+            id="compose-env"
+            value={env}
+            placeholder={"TAG=1.4.0\nPOSTGRES_PASSWORD=..."}
+            onChange={(event) => {
+              touch();
+              setEnv(event.target.value);
+            }}
+            spellCheck={false}
+            autoComplete="off"
+            rows={3}
+            className={`${inputClass} text-base lg:text-sm`}
+          />
+          <p className="mt-2 text-sm text-text-tertiary">
+            Fills in variables such as <code className="font-mono text-text-secondary">{"${TAG}"}</code>. It stays in this
+            page.
+          </p>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
@@ -276,10 +300,16 @@ export default function ComposeConverter() {
               {plural(result.resources.length, "object", "objects")} from {plural(result.services.length, "service", "services")}
             </p>
             <p className="mt-2 font-mono text-sm text-text-tertiary">
-              {plural(count("Deployment"), "Deployment", "Deployments")} ·{" "}
-              {count("StatefulSet") > 0 && <>{plural(count("StatefulSet"), "StatefulSet", "StatefulSets")} · </>}
-              {plural(count("Service"), "Service", "Services")} ·{" "}
-              {plural(count("PersistentVolumeClaim") + claimTemplates, "claim", "claims")} · {plural(count("Secret"), "Secret", "Secrets")}
+              {[
+                plural(count("Deployment"), "Deployment", "Deployments"),
+                count("StatefulSet") > 0 && plural(count("StatefulSet"), "StatefulSet", "StatefulSets"),
+                count("Job") > 0 && plural(count("Job"), "Job", "Jobs"),
+                plural(count("Service"), "Service", "Services"),
+                plural(count("PersistentVolumeClaim") + claimTemplates, "claim", "claims"),
+                plural(count("Secret"), "Secret", "Secrets"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
 
             <CodeBlock code={result.yaml} lang="yaml" title="kubernetes.yaml" download="kubernetes.yaml" />

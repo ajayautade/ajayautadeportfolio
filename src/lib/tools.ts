@@ -37,7 +37,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "kubernetes-pod-troubleshooter",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "kubernetes",
     title: "Kubernetes pod troubleshooter",
     short: "Pod troubleshooter",
@@ -69,7 +69,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "github-repository-checkup",
-    updated: "2026-12-26",
+    updated: "2026-12-28",
     category: "delivery",
     title: "GitHub repository checkup",
     short: "Repository checkup",
@@ -125,11 +125,11 @@ export const tools: Tool[] = [
   },
   {
     slug: "dockerfile-checker",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "kubernetes",
     title: "Dockerfile checker",
     short: "Dockerfile checker",
-    summary: "Paste a Dockerfile to find unpinned images, root users, secrets in ENV, cache-busting COPY order, pipes without pipefail and broken stage references. You get the fix for each, and a corrected Dockerfile to copy or download.",
+    summary: "Paste a Dockerfile to find lines that break the build, base images past support, root users, secrets in ENV and slow COPY order. You get the fix for each, and a corrected Dockerfile to copy or download.",
   },
   {
     slug: "aws-cost-estimator",
@@ -149,19 +149,19 @@ export const tools: Tool[] = [
   },
   {
     slug: "github-actions-workflow-checker",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "delivery",
     title: "GitHub Actions workflow checker",
     short: "Workflow checker",
-    summary: "Paste a workflow file to find unpinned or outdated actions, deprecated commands like set-output, missing permissions, script injection, long-lived cloud keys and jobs with no timeout. You get a corrected workflow back, and can pin every action to its commit with one button.",
+    summary: "Paste a workflow file to find jobs and outputs that don't exist, conditions that are always true, retired runners, unpinned or outdated actions, script injection, long-lived cloud keys and jobs with no timeout. You get a corrected workflow back, and can pin every action to its commit with one button.",
   },
   {
     slug: "kubernetes-manifest-checker",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "kubernetes",
     title: "Kubernetes manifest checker",
     short: "Manifest checker",
-    summary: "Paste Kubernetes YAML to find removed API versions, selectors and Service ports that don't match, latest image tags, missing requests, limits and probes, and containers running as root. You get corrected YAML back: probes, limits, security settings, Secrets and old Ingress objects rewritten.",
+    summary: "Paste Kubernetes YAML to find what the cluster would refuse: misspelled fields, wrong types, removed API versions, selectors that don't match. It also finds missing requests, limits and probes, and containers running as root. You get corrected YAML back.",
   },
   {
     slug: "terraform-plan-explainer",
@@ -173,15 +173,15 @@ export const tools: Tool[] = [
   },
   {
     slug: "docker-compose-to-kubernetes",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "kubernetes",
     title: "Docker Compose to Kubernetes converter",
     short: "Compose to K8s",
-    summary: "Paste a docker-compose.yml to get Deployments, StatefulSets for databases, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML, with a list of what didn't carry over (start order, bind mounts, env files) and why.",
+    summary: "Paste a docker-compose.yml to get Deployments, StatefulSets for databases, Jobs, Services, PersistentVolumeClaims and Secrets as Kubernetes YAML. Add your .env to fill in the variables, and see what didn't carry over and why.",
   },
   {
     slug: "kubernetes-yaml-to-helm-chart",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "kubernetes",
     title: "Kubernetes YAML to Helm chart converter",
     short: "YAML to Helm",
@@ -197,7 +197,7 @@ export const tools: Tool[] = [
   },
   {
     slug: "kubernetes-secret-decoder",
-    updated: "2026-12-27",
+    updated: "2026-12-28",
     category: "kubernetes",
     title: "Kubernetes Secret decoder and encoder",
     short: "K8s Secrets",

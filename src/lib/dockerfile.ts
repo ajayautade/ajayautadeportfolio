@@ -3,6 +3,8 @@
  * with image size, security and build caching. It does not build the image or run hadolint.
  */
 
+import { checkDockerfileRejects } from "./dockerfile-rejects";
+
 export type Severity = "high" | "medium" | "low";
 
 export interface Finding {
@@ -139,7 +141,7 @@ const selfCopy = (line: number, from: string): Finding => ({
   detail: "A stage cannot read from itself, so the build stops with a circular dependency error. Point --from at an earlier stage, or copy from the build context without --from.",
 });
 
-export function checkDockerfile(text: string): { error: string } | CheckResult {
+export function checkDockerfile(text: string, now = Date.now()): { error: string } | CheckResult {
   if (text.trim() === "") return { error: "Paste a Dockerfile." };
   const instructions = parseDockerfile(text);
   if (!instructions.some((i) => i.op === "FROM")) return { error: "No FROM instruction found. Every Dockerfile starts from a base image." };
@@ -352,7 +354,12 @@ export function checkDockerfile(text: string): { error: string } | CheckResult {
     add({ id: "no-cmd", severity: "low", title: "No CMD or ENTRYPOINT in the final stage", detail: "The image inherits the base image's command, which is rarely your app." });
   for (const s of shellForm)
     add({ id: "shell-form", severity: "medium", line: s.line, title: `${s.op} in shell form`, detail: `Shell form runs your app under /bin/sh -c, so it does not receive SIGTERM and Kubernetes has to kill it after the grace period. Use the exec form: ${s.op} ["executable", "arg"].` });
-  if (hasCmd && shellForm.length === 0) passed.push("CMD / ENTRYPOINT in exec form");
+
+  checkDockerfileRejects(instructions, add, now);
+  // How to write the apt-get line better does not matter on an image that has no apt-get.
+  const noApt = new Set(findings.filter((f) => f.id === "wrong-package-tool").map((f) => f.line));
+  if (noApt.size > 0) findings.splice(0, findings.length, ...findings.filter((f) => !(/^apt-/.test(f.id) && noApt.has(f.line))));
+  if (hasCmd && shellForm.length === 0 && !findings.some((f) => f.id === "json-form")) passed.push("CMD / ENTRYPOINT in exec form");
 
   const maintainer = instructions.find((i) => i.op === "MAINTAINER");
   if (maintainer)

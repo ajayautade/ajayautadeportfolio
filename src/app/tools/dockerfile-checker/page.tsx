@@ -7,7 +7,7 @@ import type { Faq } from "@/lib/faq";
 
 const title = "Dockerfile Checker and Fixer";
 const description =
-  "Paste a Dockerfile, get a corrected one back: non-root user, cache order, exec form, smaller apt and pip layers, plus a list of what only you can fix.";
+  "Paste a Dockerfile to find build errors, base images past support, root users and slow layer order. Get a corrected file and a list of what only you can fix.";
 const path = "/tools/dockerfile-checker";
 
 const faqs: Faq[] = [
@@ -36,7 +36,7 @@ export default function DockerfilePage() {
   return (
     <ToolShell
       slug="dockerfile-checker"
-      lead="Paste a Dockerfile to find what makes the image bigger, slower to build or less safe than it needs to be, and get a corrected file back."
+      lead="Paste a Dockerfile to find what breaks the build, and what makes the image bigger, slower to build or less safe than it needs to be, and get a corrected file back."
       description={description}
       faqs={faqs}
       notesHeading="What the checks look for"
@@ -61,6 +61,28 @@ export default function DockerfilePage() {
               <code>python:latest</code> and an untagged <code>python</code> both move. Pin a version such as{" "}
               <code>python:3.12-slim</code>, and add a digest (<code>@sha256:...</code>) if you need the same bytes on
               every build.
+            </>
+          ),
+        },
+        {
+          title: "Base images past support",
+          body: (
+            <>
+              An image such as <code>node:18</code> or <code>debian:buster</code> still builds, but nobody fixes its security
+              holes any more. The checker knows the end dates of Node.js, Python, Debian, Ubuntu and Alpine versions and
+              compares them with today. Dates were last checked on 28 December 2026.
+            </>
+          ),
+        },
+        {
+          title: "Lines that build and then fail",
+          body: (
+            <>
+              <code>CMD [&apos;node&apos;, &apos;app.js&apos;]</code> with single quotes is not JSON, so Docker runs it as a
+              shell command and the container stops at once. The checker also finds <code>apt-get</code> on Alpine, an install
+              after <code>USER</code>, a <code>cd</code> or <code>export</code> that is lost on the next line, a{" "}
+              <code>COPY</code> from outside the build folder, a second <code>CMD</code>, and a health check that calls{" "}
+              <code>curl</code> in an image without it.
             </>
           ),
         },

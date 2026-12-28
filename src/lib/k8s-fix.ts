@@ -18,6 +18,7 @@ import {
   type YMap,
   type YNode,
 } from "./k8s-manifest";
+import { selectorLabels } from "./k8s-rejects";
 
 export const manifestFindingIds: FindingIds = (text) => {
   const result = checkManifest(text);
@@ -339,7 +340,135 @@ function secretCommand(text: string): string | undefined {
   return bySecret.size ? [...bySecret].map(([start, keys]) => [start, ...keys].join(" \\\n  ")).join("\n") : undefined;
 }
 
+/* ------------------------------------------------------------------ */
+/* What the API server refuses                                         */
+/* ------------------------------------------------------------------ */
+
+const VALUE_LINE = /^(\s*(?:-\s+)*(?:["']?[\w./-]+["']?\s*:\s+)?)("[^"]*"|'[^']*'|[^\s#[{|>&*!"'][^#]*?)(\s*(?:#.*)?)$/;
+const KEY_LINE = /^(\s*(?:-\s+)*)["']?[\w./-]+["']?(\s*:(?:\s.*)?)$/;
+
+/** Makes the one-line corrections that the findings with this id carry. */
+const changeLines = (id: string) => (text: string) => {
+  const result = checkManifest(text);
+  if ("error" in result) return text;
+  return edit(text, (lines) =>
+    result.findings.flatMap((f): LineEdit[] => {
+      if (f.id !== id || !f.change || f.line === undefined) return [];
+      const line = lines[f.line - 1];
+      const { change } = f;
+      const next = "value" in change ? line.replace(VALUE_LINE, (_, start: string, _old: string, end: string) => start + change.value + end) : line.replace(KEY_LINE, (_, start: string, end: string) => start + change.key + end);
+      return next === line ? [] : [{ at: f.line - 1, remove: 1, insert: [next] }];
+    }),
+  );
+};
+
+function addSelector(text: string): string {
+  return edit(text, (lines, objs) =>
+    objs.flatMap((o): LineEdit[] => {
+      const spec = entry(o.node, "spec");
+      const labels = get(spec?.value, "template", "metadata", "labels");
+      const template = entry(spec?.value, "template");
+      const col = columnOf(lines, spec?.value);
+      const labelCol = columnOf(lines, labels);
+      if (!["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet"].includes(o.kind) || str(get(o.node, "apiVersion")) !== "apps/v1") return [];
+      if (!template || entry(spec?.value, "selector") || labels?.kind !== "map" || col === null || labelCol === null) return [];
+      const rows = selectorLabels(labels).map((l) => spaces(col + 4) + lines[l.line - 1].slice(labelCol).replace(/\s+#.*$/, ""));
+      return [{ at: template.line - 1, insert: [`${spaces(col)}selector:`, `${spaces(col + 2)}matchLabels:`, ...rows] }];
+    }),
+  );
+}
+
+function addJobRestart(text: string): string {
+  return edit(text, (lines, objs) =>
+    objs.flatMap((o): LineEdit[] => {
+      const spec = podSpecOf(o.kind, o.node);
+      const col = columnOf(lines, spec);
+      if (!["Job", "CronJob"].includes(o.kind) || spec?.kind !== "map" || col === null) return [];
+      const policy = entry(spec, "restartPolicy");
+      if (!policy) return [{ at: spec.line - 1, insert: [`${spaces(col)}restartPolicy: OnFailure`] }];
+      return str(policy.value) === "Always" ? [{ at: policy.line - 1, remove: 1, insert: [setValue(lines[policy.line - 1], "OnFailure")] }] : [];
+    }),
+  );
+}
+
+/** pathType and the port block on Ingress objects that already have the current version. */
+function completeIngress(text: string): string {
+  return edit(text, (lines, objs) =>
+    objs.flatMap((o) => {
+      if (o.kind !== "Ingress" || str(get(o.node, "apiVersion")) !== "networking.k8s.io/v1") return [];
+      return items(get(o.node, "spec", "rules")).flatMap((rule) =>
+        items(get(rule, "http", "paths")).flatMap((path): LineEdit[] => {
+          const col = columnOf(lines, path);
+          if (path.kind !== "map" || col === null) return [];
+          const edits: LineEdit[] = [];
+          const port = entry(get(path, "backend", "service"), "port");
+          const value = str(port?.value);
+          if (port && value && VALUE_LINE.test(lines[port.line - 1])) {
+            const at = indentOf(lines[port.line - 1]);
+            edits.push({ at: port.line - 1, remove: 1, insert: [`${spaces(at)}port:`, `${spaces(at + 2)}${/^\d+$/.test(value) ? "number" : "name"}: ${value}`] });
+          }
+          if (!entry(path, "pathType")) edits.push({ at: entry(path, "path")?.line ?? endOfMap(lines, path, col), insert: [`${spaces(col)}pathType: Prefix`] });
+          return edits;
+        }),
+      );
+    }),
+  );
+}
+
 export const MANIFEST_FIXES: Fix[] = [
+  {
+    id: "field-name",
+    title: "Correct misspelled field names",
+    targets: ["unknown-field"],
+    reveals: ["string-type", "number-type", "list-type", "bad-quantity", "limit-below-request", "volume-missing", "port-name", "plain-secret", "no-requests", "no-memory-limit"],
+    apply: changeLines("unknown-field"),
+  },
+  {
+    id: "string-type",
+    title: "Put quotes around numbers and true/false where text is needed",
+    targets: ["string-type"],
+    apply: changeLines("string-type"),
+  },
+  {
+    id: "number-type",
+    title: "Remove quotes from fields that take a number",
+    targets: ["number-type"],
+    apply: changeLines("number-type"),
+  },
+  {
+    id: "list-type",
+    title: "Write command and args as lists",
+    targets: ["list-type"],
+    apply: changeLines("list-type"),
+  },
+  {
+    id: "bad-quantity",
+    title: "Write memory amounts with Mi or Gi",
+    check: "512m, 512MB and a bare 512 all become 512Mi. Check that megabytes is what you meant.",
+    targets: ["bad-quantity"],
+    reveals: ["limit-below-request"],
+    apply: changeLines("bad-quantity"),
+  },
+  {
+    id: "no-selector",
+    title: "Add the selector that apps/v1 needs",
+    targets: ["no-selector"],
+    apply: addSelector,
+  },
+  {
+    id: "restart-policy",
+    title: "Set restartPolicy: OnFailure on Jobs",
+    check: "OnFailure restarts the container in the same pod. Use Never to keep the log of every failed try.",
+    targets: ["restart-policy"],
+    apply: addJobRestart,
+  },
+  {
+    id: "ingress-path",
+    title: "Add pathType and write the Service port as a block",
+    check: "Paths get pathType: Prefix, which also matches everything below them. Use Exact where only the path itself should match.",
+    targets: ["ingress-path"],
+    apply: completeIngress,
+  },
   {
     id: "api-version",
     title: "Move removed API versions to the current one",

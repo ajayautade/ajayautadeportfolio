@@ -1062,7 +1062,7 @@ function diagnose(pod: Pod): PodReport {
   const notes: string[] = [];
   const has = (reason: string) => pod.events.some((e) => e.reason === reason);
   const started = pod.containers.some((c) => c.state?.kind === "Running" || c.state?.kind === "Terminated" || c.restarts > 0) || has("Started");
-  const placed = pod.node !== "" || pod.conditions.PodScheduled === "True" || started || (has("Scheduled") && pod.containers.length === 0);
+  const placed = pod.node !== "" || pod.conditions.PodScheduled === "True" || started || (pod.containers.length === 0 && ["Scheduled", "FailedMount", "FailedAttachVolume", "FailedCreatePodSandBox", "NetworkNotReady"].some(has));
   const failedForGood = pod.status === "Failed" && pod.reason !== "";
 
   if (!placed) findings.push(...scheduling(pod));
@@ -1256,10 +1256,19 @@ function fromMessage(text: string): PodReport | undefined {
   if (isScheduling(text)) return report(scheduling(pod));
   if (isSandbox(text)) return report([make(sandboxAdvice(text))]);
   if (isMount(text)) return report([make(mountAdvice(text, pod))]);
-  if (/^Error creating: |exceeded quota|violates PodSecurity/.test(text)) return report([make(createAdvice(text))]);
+  if (/unbound immediate PersistentVolumeClaims?|persistentvolumeclaim "[^"]+" not found/i.test(text)) return report(scheduling({ ...pod, events: [{ ...pod.events[0], message: `0/1 nodes are available: ${text}` }] }).map((f) => ({ ...f, title: "The pod waits for its volume claim", detail: "The scheduler does not place the pod until every claim it mounts is there and bound to a volume.", nodes: undefined, evidence: quote(text) })));
+  if (/low on resource: |exceeded its local ephemeral storage limit|ephemeral local storage usage exceeds/i.test(text)) return report(podLevel({ ...pod, reason: "Evicted", message: text }));
+  if (/^Error creating: |exceeded quota|violates PodSecurity|service ?account "[^"]+" not found/i.test(text)) return report([make(createAdvice(text))]);
   // A status on its own, as kubectl get pods shows it, says less than an error message.
   const found = /^[\w:/]+$/.test(text) ? [] : fromEvents(pod);
   if (found.length > 0) return report(found);
+  const code = text.length < 120 ? /\bexit(?:ed)?(?: with)?(?: (?:code|status))?[ :=(]*(\d{1,3})\b/i.exec(text)?.[1] : undefined;
+  if (code !== undefined && +code < 256) {
+    if (/OOMKilled/.test(text)) return report([{ id: "status", severity: "medium", title: "Out of memory (OOMKilled)", detail: "The container went over its memory limit, or the node ran out of memory.", fix: "Paste the output of kubectl describe pod, which shows the limit and how long it ran.", commands: "kubectl describe pod POD", guide: GUIDES.oom }]);
+    const { commands, ...advice } = exitAdvice(+code, { kind: "Terminated", reason: "", message: "" }, { name: "", kind: "main", image: "", ports: [], restarts: 1, limits: {}, requests: {}, probes: {} });
+    if (+code === 137) Object.assign(advice, { title: "Something killed the container (SIGKILL), most often for using too much memory", detail: "Exit code 137 only says that it was killed. If Last State shows OOMKilled, it reached its memory limit. If not, look for a failed liveness probe, or a shutdown that took longer than the grace period.", fix: "Read the Reason next to the exit code in kubectl describe pod. Pasting that whole output here gives the exact cause." });
+    return report([{ ...advice, severity: "high", evidence: quote(text), commands: [logsCommand(pod, undefined), describeCommand(pod), ...(commands ?? [])].join("\n"), guide: +code === 137 ? GUIDES.oom : GUIDES.crash }]);
+  }
   const known = text.length < 80 ? STATUSES.find(([re]) => re.test(text)) : undefined;
   if (known) return report([{ id: "status", severity: "medium", title: text.length < 40 ? text : "A pod status", detail: known[1], fix: "Paste the output of kubectl describe pod for the exact cause.", commands: "kubectl describe pod POD", guide: known[2] }]);
   return undefined;

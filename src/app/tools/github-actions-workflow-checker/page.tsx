@@ -7,13 +7,13 @@ import type { Faq } from "@/lib/faq";
 
 const title = "GitHub Actions Workflow Checker and Fixer";
 const description =
-  "Paste a GitHub Actions workflow, get a corrected one back: actions pinned to commits, script injection closed, read-only token, timeouts and current versions.";
+  "Paste a GitHub Actions workflow to find what breaks it and what leaks secrets: missing outputs, wrong conditions, unpinned actions. Get a corrected file.";
 const path = "/tools/github-actions-workflow-checker";
 
 const faqs: Faq[] = [
   {
     q: "How do I check a workflow without pushing it?",
-    a: "Paste it here for security problems, old actions and missing timeouts. For syntax and expression errors, run actionlint on your machine. To run the jobs themselves without a push, act starts them in Docker, with some differences from GitHub's runners.",
+    a: "Paste it here for jobs and outputs that do not exist, conditions that are always true, retired runners, security problems and old actions. For a full check of every expression, run actionlint on your machine. To run the jobs themselves without a push, act starts them in Docker, with some differences from GitHub's runners.",
   },
   {
     q: "What permissions should GITHUB_TOKEN have?",
@@ -36,7 +36,7 @@ export default function WorkflowCheckerPage() {
   return (
     <ToolShell
       slug="github-actions-workflow-checker"
-      lead="Paste a GitHub Actions workflow to find what could leak your secrets, run code you did not review or hang for six hours, and get a corrected file back."
+      lead="Paste a GitHub Actions workflow to find what stops it from running, what could leak your secrets and what may hang for six hours, and get a corrected file back."
       privacy="Your workflow is checked in your browser and never sent anywhere. Only if you press “Pin actions” does your browser ask GitHub for the commits, with the names and tags of the actions."
       description={description}
       faqs={faqs}
@@ -51,6 +51,18 @@ export default function WorkflowCheckerPage() {
               deploy at a time and newer action versions wait for your tick, because they can change what a run does. If the
               file shows a job that pushes, publishes or comments, the read-only token isn&apos;t offered. Scripts for
               PowerShell or Python are left as they are.
+            </>
+          ),
+        },
+        {
+          title: "Mistakes GitHub reports late, or never",
+          body: (
+            <>
+              A job that <code>needs</code> one that does not exist stops the whole file. Others fail quietly:{" "}
+              <code>if: {"${{ github.ref }}"} == &apos;main&apos;</code> is always true, because text outside the braces
+              makes it a plain string, and <code>github.ref == &apos;main&apos;</code> is never true, because the value is{" "}
+              <code>refs/heads/main</code>. An output that no step sets is empty, and <code>node-version: 3.10</code> without
+              quotes means 3.1. A job on a runner image that GitHub has retired waits and then fails.
             </>
           ),
         },
@@ -125,8 +137,8 @@ export default function WorkflowCheckerPage() {
           title: "What this tool does not cover",
           body: (
             <>
-              It reads the file line by line. It does not fully parse YAML, evaluate expressions, or open reusable
-              workflows and composite actions, so problems inside those are not shown. Pair it with zizmor or
+              It does not run expressions, check the inputs of each action, or open reusable workflows and composite
+              actions, so problems inside those are not shown. Pair it with zizmor or
               actionlint in CI.
             </>
           ),

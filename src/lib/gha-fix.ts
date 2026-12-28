@@ -18,6 +18,7 @@ import {
   valueOf,
   type Line,
 } from "./gha-workflow";
+import { RETIRED_RUNNERS } from "./gha-rejects";
 
 export const workflowFindingIds: FindingIds = (text) => {
   const result = checkWorkflow(text);
@@ -252,7 +253,57 @@ function bumpActions(text: string): string {
   });
 }
 
+/** Edits the lines a finding points at, the part before a comment only. */
+const onLines = (id: string, change: (line: string) => string) => (text: string) => {
+  const result = checkWorkflow(text);
+  if ("error" in result) return text;
+  const at = new Set(result.findings.filter((f) => f.id === id).map((f) => f.line));
+  return withLines(text, (raw) =>
+    raw.map((line, i) => {
+      if (!at.has(i + 1)) return line;
+      const comment = line.match(/\s#.*$/)?.[0] ?? "";
+      return change(line.slice(0, line.length - comment.length)) + comment;
+    }),
+  );
+};
+
+const moveRunner = (line: string) => line.replace(/(?<![\w.-])(?:ubuntu|windows|macos)-[\w.-]+/g, (label) => (Object.hasOwn(RETIRED_RUNNERS, label) ? RETIRED_RUNNERS[label] : label));
+const quoteVersions = (line: string) => line.replace(/(?<![\w."'-])\d+\.\d*[1-9]0(?![\w."'-])/g, (version) => `"${version}"`);
+const fullRef = (line: string) =>
+  line
+    .replace(/(\bgithub\.ref\s*[=!]=\s*')(?!refs\/)([^']+')/g, "$1refs/heads/$2")
+    .replace(/(\bgithub\.(?:ref_name|base_ref|head_ref)\s*[=!]=\s*')refs\/(?:heads|tags)\//g, "$1");
+const oneExpression = (line: string) => line.replace(/^(\s*(?:-\s+)?if:\s*)(["']?)(.*)\2$/, (_, key: string, quote: string, value: string) => `${key}${quote}\${{ ${value.replace(/\$\{\{\s*|\s*\}\}/g, "").trim()} }}${quote}`);
+
 export const WORKFLOW_FIXES: Fix[] = [
+  {
+    id: "version-number",
+    title: "Put quotes around versions such as 3.10",
+    targets: ["version-number"],
+    apply: onLines("version-number", quoteVersions),
+  },
+  {
+    id: "ref-compare",
+    title: "Compare branches in the form GitHub uses",
+    check: "The step or job never ran before, and now it will on that branch. For a tag, write refs/tags/ in place of refs/heads/.",
+    targets: ["ref-compare"],
+    apply: onLines("ref-compare", fullRef),
+  },
+  {
+    id: "if-always",
+    title: "Put the whole if: inside one ${{ }}",
+    check: "The condition was always true until now, so steps that used to run can be skipped.",
+    targets: ["if-always"],
+    reveals: ["ref-compare"],
+    apply: onLines("if-always", oneExpression),
+  },
+  {
+    id: "runner",
+    title: "Move to a runner image that GitHub still has",
+    check: "The new image has newer versions of most tools. Run the workflow on a branch first.",
+    targets: ["runner"],
+    apply: onLines("runner", moveRunner),
+  },
   {
     id: "injection",
     title: "Move event text out of the script and into env",

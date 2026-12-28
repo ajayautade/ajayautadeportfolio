@@ -1,4 +1,4 @@
-import type { YNode } from "./k8s-manifest";
+import type { YNode } from "./yaml-reader";
 
 /**
  * Line numbers of a YAML text that the reader in k8s-manifest.ts passed over, so a tool can say
