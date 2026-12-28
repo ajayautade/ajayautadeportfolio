@@ -69,6 +69,11 @@ import { meta as hashicorpBreach } from "@/content/posts/hashicorp-breach-terraf
 import { meta as nodeJsonParse } from "@/content/posts/nodejs-json-parse-cve-2026-143945";
 import { meta as cpuPressure } from "@/content/posts/kubernetes-cpu-pressure-psi";
 import { meta as kubercDelete } from "@/content/posts/kubectl-kuberc-confirm-delete";
+import { meta as opensshKeygen } from "@/content/posts/openssh-10-7-ssh-keygen-default";
+import { meta as kernelReboot } from "@/content/posts/linux-cve-2026-98432-reboot";
+import { meta as dockerHubLogin } from "@/content/posts/docker-hub-incorrect-username-or-password-github-actions";
+import { meta as githubAppKeyless } from "@/content/posts/github-app-token-without-private-key";
+import { meta as ghExpiringTokens } from "@/content/posts/github-cli-expiring-tokens";
 
 export interface PostMeta {
   slug: string;
@@ -170,6 +175,11 @@ export const posts: PostMeta[] = [
   nodeJsonParse,
   cpuPressure,
   kubercDelete,
+  opensshKeygen,
+  kernelReboot,
+  dockerHubLogin,
+  githubAppKeyless,
+  ghExpiringTokens,
 ].sort((a, b) => b.date.localeCompare(a.date));
 
 export const getPost = (slug: string): PostMeta | undefined => posts.find((post) => post.slug === slug);
