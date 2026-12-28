@@ -353,7 +353,7 @@ export default function Article() {
         <li>
           <strong>v7</strong> removed the dummy <code>NODE_AUTH_TOKEN</code> it used to export. With{" "}
           <code>registry-url</code> set and no <code>NODE_AUTH_TOKEN</code>, Yarn Classic and older npm versions
-          may fail; npm trusted publishing with OIDC is not affected.
+          may fail; <A href="/blog/npm-trusted-publishing-token-deadline">npm trusted publishing</A> with OIDC is not affected.
         </li>
       </ul>
       <p>
@@ -456,7 +456,7 @@ export default function Article() {
         get one pull request per action.
       </p>
       <p>
-        Dependabot also works with actions pinned to a full commit SHA, which is the safer way to pin because a tag
+        Dependabot also works with actions <A href="/blog/github-actions-pin-commit-sha">pinned to a full commit SHA</A>, which is the safer way to pin because a tag
         can be moved to different code. Keep the version in a comment on the same line, and Dependabot updates the
         comment along with the SHA:
       </p>

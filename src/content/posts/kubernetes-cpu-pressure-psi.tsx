@@ -198,7 +198,7 @@ export default function Article() {
       </p>
       <CodeBlock lang="promql" code={throttle} />
       <p>If both move together, it&rsquo;s the limit. If only the pressure goes up, the pod is competing with its neighbours.</p>
-      <p>And an alert, for the few services where waiting costs you something:</p>
+      <p>And <A href="/tools/prometheus-alert-rule-builder">an alert</A>, for the few services where waiting costs you something:</p>
       <CodeBlock lang="yaml" code={alert} />
       <p>
         The 0.25 is a placeholder. The Kubernetes team says there&rsquo;s no universal threshold, and I agree: a nightly report at 0.9 is doing exactly what it should. Let the

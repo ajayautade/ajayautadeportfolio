@@ -378,7 +378,7 @@ export default function Article() {
       </p>
       <CodeBlock lang="bash" title="plan gate" code={ciGate} />
       <p>
-        Pair it with remote state and locking, covered in{" "}
+        Pair it with remote state and <A href="/blog/terraform-error-acquiring-state-lock">locking</A>, covered in{" "}
         <A href="/blog/terraform-remote-state-s3-locking">Terraform remote state on S3 with locking</A>, so two
         runs never plan against different states.
       </p>

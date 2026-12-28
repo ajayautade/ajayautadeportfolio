@@ -309,7 +309,7 @@ export default function Post() {
       </p>
       <H3>5. Sort out certificates before DNS</H3>
       <p>
-        The Gateway can use the same TLS Secret, so there is nothing to reissue on day one. Renewal needs a look if you
+        The Gateway can use the same TLS Secret, so there is nothing to reissue on day one. <A href="/blog/tls-certificate-lifetime-47-days">Renewal needs a look</A> if you
         use cert-manager. An HTTP-01 challenge is answered wherever DNS points, so the solver has to match the
         controller that gets the traffic. Certificates that cert-manager created from an Ingress annotation are also
         owned by that Ingress and are deleted with it, so set up renewal for the{" "}

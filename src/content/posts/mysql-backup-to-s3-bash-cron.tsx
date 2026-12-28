@@ -262,7 +262,7 @@ export default function Article() {
       <CodeBlock lang="cron" code={cron} />
       <p>
         cron runs jobs with a very small environment, which is why the script sets <code>PATH</code>{" "}
-        itself. Run the script by hand once before trusting the schedule, and check the log the morning
+        itself. Run the script by hand once before trusting <A href="/tools/cron-expression-explainer">the schedule</A>, and check the log the morning
         after the first scheduled run.
       </p>
 

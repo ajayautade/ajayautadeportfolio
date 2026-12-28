@@ -123,7 +123,7 @@ export default function Article() {
       <p>For the npm token you don&rsquo;t even need to unpack the image:</p>
       <CodeBlock lang="bash" code={history} />
       <p>
-        The value is printed next to every <code>RUN</code> that came after it. Moving the <code>ARG</code> to an earlier build stage
+        The value is printed next to every <code>RUN</code> that came after it. Moving the <code>ARG</code> to <A href="/blog/shrink-ml-docker-image-multi-stage-build">an earlier build stage</A>
         takes it out of the final image&rsquo;s history, which is the usual advice. It isn&rsquo;t enough if you
         publish provenance. Attestations at the <code>max</code> level record the values of build arguments, and{" "}
         <code>docker/build-push-action</code> adds those by default when the repository is public. Exported build caches in{" "}

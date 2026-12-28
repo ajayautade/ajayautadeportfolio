@@ -175,7 +175,7 @@ export default function Article() {
       <CodeBlock lang="sql" title="pre-upgrade.sql" code={checks} />
       <p>
         The first and the last are the ones people don&rsquo;t expect. A prepared transaction can sit there for months after some
-        job died halfway, holding locks and blocking vacuum the whole time. And <code>regconfig</code> looks harmless; it turns
+        job died halfway, holding locks and <A href="/blog/postgresql-19-repack-concurrently">blocking vacuum</A> the whole time. And <code>regconfig</code> looks harmless; it turns
         up when somebody stores the text search language per row:
       </p>
       <CodeBlock lang="text" code={found} />

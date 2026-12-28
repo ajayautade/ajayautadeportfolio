@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AnalyticsOptOut from "@/components/site/AnalyticsOptOut";
 import LegalPage from "@/components/site/LegalPage";
 import { A, H2 } from "@/components/blog/Prose";
 import { legal, paymentProcessorNames } from "@/lib/legal";
@@ -127,6 +128,11 @@ export default function PrivacyPage() {
         browser&rsquo;s local storage so the site remembers it; it is not sent anywhere. The payment pages, hosted by{" "}
         {paymentProcessorNames}, may set cookies of their own.
       </p>
+      <p>
+        You can leave the visit counts altogether. The choice is saved in this browser&rsquo;s local storage, so press the
+        button once in each browser you use.
+      </p>
+      <AnalyticsOptOut />
 
       <H2 id="retention">How long I keep it</H2>
       <ul>

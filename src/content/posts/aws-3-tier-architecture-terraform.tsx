@@ -122,13 +122,13 @@ export default function Article() {
 
       <H2 id="the-layout">The layout</H2>
       <p>
-        One VPC, <code>10.0.0.0/16</code>, spread over two availability zones. Each tier gets a pair of subnets,
+        One VPC, <code>10.0.0.0/16</code>, spread over two availability zones. Each tier gets <A href="/tools/cidr-subnet-calculator">a pair of subnets</A>,
         one per zone:
       </p>
       <ul>
         <li>
           <strong>Public</strong>, <code>10.0.1.0/24</code> and <code>10.0.2.0/24</code>: the Application Load
-          Balancer and the NAT gateway. These are the only subnets with a route to the internet gateway.
+          Balancer and the <A href="/blog/aws-nat-gateway-cost">NAT gateway</A>. These are the only subnets with a route to the internet gateway.
         </li>
         <li>
           <strong>Private, application</strong>, <code>10.0.3.0/24</code> and <code>10.0.4.0/24</code>: EC2

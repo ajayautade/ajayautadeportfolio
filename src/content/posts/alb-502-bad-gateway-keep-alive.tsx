@@ -224,7 +224,7 @@ export default function Article() {
         other.
       </p>
       <p>
-        If there&rsquo;s an nginx container between the load balancer and the app, the load balancer talks to nginx. That&rsquo;s the one
+        If there&rsquo;s <A href="/tools/nginx-config-checker">an nginx container</A> between the load balancer and the app, the load balancer talks to nginx. That&rsquo;s the one
         whose timeout counts here.
       </p>
 

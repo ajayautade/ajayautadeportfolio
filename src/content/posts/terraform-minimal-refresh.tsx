@@ -75,7 +75,7 @@ export default function Article() {
       <H2 id="how-it-decides">How it decides</H2>
       <p>
         A normal plan reads every resource from the provider, updates its picture, then compares that with your code. The minimal
-        one turns the order round. It compares your code with the saved state first. If a resource comes out unchanged, Terraform
+        one turns the order round. It compares your code with <A href="/blog/terraform-remote-state-s3-locking">the saved state</A> first. If a resource comes out unchanged, Terraform
         believes the state and moves on. If it comes out changed, Terraform reads that one resource for real and plans it again.
       </p>
       <p>

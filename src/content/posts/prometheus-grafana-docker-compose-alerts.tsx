@@ -296,8 +296,8 @@ export default function Article() {
         </li>
       </ul>
       <p>
-        On Kubernetes, the same project uses the kube-prometheus-stack chart, which ships with dashboards and
-        rules that match the metrics it collects. The check still applies to any rule you add yourself.
+        On Kubernetes, the same project uses the <A href="/blog/kubernetes-prometheus-alert-rules">kube-prometheus-stack chart</A>, which ships with dashboards and
+        rules that match the metrics it collects. The check still applies to <A href="/tools/prometheus-alert-rule-builder">any rule you add yourself</A>.
       </p>
     </Prose>
   );

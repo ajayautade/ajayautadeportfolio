@@ -338,7 +338,7 @@ export default function Article() {
         </li>
         <li>
           <strong>Check the file.</strong> The <A href="/tools/github-actions-workflow-checker">GitHub Actions workflow
-          checker</A> flags risky triggers, missing permissions and unpinned actions in a workflow you paste.
+          checker</A> flags risky triggers, missing permissions and <A href="/blog/github-actions-pin-commit-sha">unpinned actions</A> in a workflow you paste.
         </li>
       </ul>
       <p>

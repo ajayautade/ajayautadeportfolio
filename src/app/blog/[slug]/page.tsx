@@ -19,6 +19,7 @@ import ShareArticle from "@/components/blog/ShareArticle";
 import { TocDisclosure, TocRail } from "@/components/blog/TableOfContents";
 import { formatPostDate } from "@/components/blog/date";
 import { postBodies } from "@/content/posts";
+import { nextStepFor, type NextStep } from "@/lib/next-step";
 import { adjacentPosts, getPost, lastModified, posts, relatedPosts, tagSlug } from "@/lib/posts";
 import { getProject } from "@/lib/projects";
 import { services } from "@/lib/services";
@@ -57,6 +58,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
+/** One link near the top, for readers who already have their answer. */
+function NextStepLine({ step, className }: { step: NextStep; className: string }) {
+  return (
+    <p className={`${className} text-text-secondary`}>
+      {step.intro}{" "}
+      <Link href={step.href} className="tap font-medium text-text-primary underline decoration-primary decoration-2 underline-offset-4">
+        {step.title}
+      </Link>
+    </p>
+  );
+}
+
 export default async function BlogPostPage({ params }: Params) {
   const { slug } = await params;
   const post = getPost(slug);
@@ -73,6 +86,7 @@ export default async function BlogPostPage({ params }: Params) {
   const servicePrice = service ? priceForService(service.id) : undefined;
   if (!service) throw new Error(`Post ${post.slug} names an unknown service: ${post.service}`);
   const freeTools = toolsForPost(post.slug);
+  const nextStep = nextStepFor(post);
   const project = post.project ? getProject(post.project) : undefined;
 
   const articleLd = {
@@ -161,8 +175,10 @@ export default async function BlogPostPage({ params }: Params) {
                       In short
                     </h2>
                     <p className="mt-2 type-body-lg text-text-primary text-pretty">{post.summary}</p>
+                    {nextStep && <NextStepLine step={nextStep} className="mt-4" />}
                   </section>
                 )}
+                {!post.summary && nextStep && <NextStepLine step={nextStep} className="mb-10 max-w-[68ch]" />}
                 <TocDisclosure headings={headings} />
                 <ArticleDiagram slug={post.slug} />
                 <Body />
@@ -214,41 +230,6 @@ export default async function BlogPostPage({ params }: Params) {
             </div>
           </div>
         </article>
-
-        {(newer || older) && (
-          <nav aria-label="Previous and next articles" className="border-t border-border">
-            <div className="section-container grid grid-cols-1 gap-px sm:grid-cols-2">
-              {older ? (
-                <Link href={`/blog/${older.slug}`} prefetch={false} className="group block min-w-0 py-8 sm:pr-8">
-                  <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    Previous article
-                  </span>
-                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
-                    {older.title}
-                  </span>
-                </Link>
-              ) : (
-                <span className="hidden sm:block" />
-              )}
-              {newer && (
-                <Link
-                  href={`/blog/${newer.slug}`}
-                  prefetch={false}
-                  className="group block min-w-0 border-t border-border py-8 sm:border-t-0 sm:pl-8 sm:text-right"
-                >
-                  <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
-                    Next article
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
-                    {newer.title}
-                  </span>
-                </Link>
-              )}
-            </div>
-          </nav>
-        )}
 
         <section aria-labelledby="related-heading" className="border-t border-border py-16 sm:py-20">
           <div className="section-container">
@@ -309,6 +290,41 @@ export default async function BlogPostPage({ params }: Params) {
             </div>
           </div>
         </section>
+
+        {(newer || older) && (
+          <nav aria-label="Previous and next articles" className="border-t border-border">
+            <div className="section-container grid grid-cols-1 gap-px sm:grid-cols-2">
+              {older ? (
+                <Link href={`/blog/${older.slug}`} prefetch={false} className="group block min-w-0 py-8 sm:pr-8">
+                  <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Previous article
+                  </span>
+                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
+                    {older.title}
+                  </span>
+                </Link>
+              ) : (
+                <span className="hidden sm:block" />
+              )}
+              {newer && (
+                <Link
+                  href={`/blog/${newer.slug}`}
+                  prefetch={false}
+                  className="group block min-w-0 border-t border-border py-8 sm:border-t-0 sm:pl-8 sm:text-right"
+                >
+                  <span className="inline-flex items-center gap-2 type-eyebrow text-text-tertiary">
+                    Next article
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="mt-2 block break-words type-card-title text-text-primary text-balance group-hover:underline decoration-2 underline-offset-4">
+                    {newer.title}
+                  </span>
+                </Link>
+              )}
+            </div>
+          </nav>
+        )}
 
         <CtaBand
           title="Want this set up on your infrastructure?"

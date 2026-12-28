@@ -201,7 +201,7 @@ export default function Article() {
       <p>So the risk is not the renewal itself. It is every place where somebody wrote down a number:</p>
       <ul>
         <li>
-          <strong>A cron job every two months.</strong> July 1 to September 1 is 62 days. That works for a 90-day
+          <strong><A href="/tools/cron-expression-explainer">A cron job every two months</A>.</strong> July 1 to September 1 is 62 days. That works for a 90-day
           certificate, leaves 2 days on a 64-day one and is an outage on a 45-day one.
         </li>
         <li>

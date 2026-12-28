@@ -125,7 +125,7 @@ export default function Article() {
       </p>
       <p>
         The first half is where the surprises are. Secrets and container images are the common ones, and both Key Vault and the
-        container registry were affected that night. Pods that were already running could carry on with what they had in memory. Pods that had to be created might not get a secret or an image. So during an incident like this the worst thing you can do is restart things to see if it
+        container registry were affected that night. Pods that were already running could carry on with what they had in memory. Pods that had to be created <A href="/blog/kubernetes-imagepullbackoff">might not get a secret or an image</A>. So during an incident like this the worst thing you can do is restart things to see if it
         helps, and the second worst is letting your liveness probes do it for you.{" "}
         <A href="/blog/kubernetes-liveness-readiness-startup-probes">Don&rsquo;t check a remote dependency in a liveness probe</A>,
         ever.

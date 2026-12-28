@@ -128,7 +128,7 @@ export default function Article() {
       <p>
         Half a million rows in a file that could hold four million. For most tables this is fine, because tomorrow&rsquo;s
         rows fill the holes. It hurts after a one-off: a big cleanup, a migration that touched every row, a job that ran
-        wild for a weekend. Then you keep paying for storage that holds nothing, and every sequential scan reads through it.
+        wild for a weekend. Then you keep <A href="/blog/aws-idle-resources-cost">paying for storage that holds nothing</A>, and every sequential scan reads through it.
         (On RDS the volume itself won&rsquo;t get smaller afterwards. What you win there is room to grow, faster scans and smaller
         restores.)
       </p>

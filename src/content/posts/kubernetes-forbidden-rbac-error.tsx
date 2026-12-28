@@ -336,7 +336,7 @@ export default function Article() {
       </ul>
       <p>
         If you need something broad, start with the built-in ClusterRoles and a RoleBinding in one namespace.{" "}
-        <code>view</code> reads most objects but not Secrets. <code>edit</code> can change workloads, and can read Secrets,
+        <code>view</code> <A href="/blog/ai-agent-kubernetes-read-only-access">reads most objects but not Secrets</A>. <code>edit</code> can change workloads, and can read Secrets,
         so treat it as trusted access.
       </p>
 

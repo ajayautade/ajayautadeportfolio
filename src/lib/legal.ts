@@ -4,7 +4,7 @@
  */
 export const legal = {
   /** ISO date the policies were last changed. Shown on every policy page. */
-  updated: "2026-12-27",
+  updated: "2026-12-28",
   /** Share of a project fee paid before work starts. */
   advancePercent: 50,
   /** Notice needed to cancel or move a consultation call for a full refund. */

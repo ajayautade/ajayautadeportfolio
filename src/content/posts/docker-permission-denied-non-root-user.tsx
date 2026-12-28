@@ -224,7 +224,7 @@ export default function Article() {
 
       <H2 id="kubernetes">What changes on Kubernetes</H2>
       <p>
-        If the pod sets <code>runAsNonRoot: true</code>, the kubelet refuses to start an image that ends in <code>USER app</code>:
+        If the pod sets <code>runAsNonRoot: true</code>, the kubelet <A href="/tools/kubernetes-pod-troubleshooter">refuses to start an image</A> that ends in <code>USER app</code>:
       </p>
       <CodeBlock lang="text" code={kubelet} />
       <p>

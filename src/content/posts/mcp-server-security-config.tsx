@@ -190,7 +190,7 @@ export default function Article() {
         </p>
       </Callout>
       <p>
-        Whatever holds the token, make the token small. For GitHub, that is a fine-grained one limited to the repositories
+        Whatever holds the token, <A href="/blog/ai-agent-kubernetes-read-only-access">make the token small</A>. For GitHub, that is a fine-grained one limited to the repositories
         the assistant works on, read-only if it only reads, and with an end date.
       </p>
 

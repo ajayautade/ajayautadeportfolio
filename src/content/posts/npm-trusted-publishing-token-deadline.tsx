@@ -198,7 +198,7 @@ export default function Article() {
         </p>
       </Callout>
       <p>
-        If other people install what you publish, staging is worth a look even when you don&rsquo;t need it. A stolen CI session
+        If other people install what you publish, staging is worth a look even when you don&rsquo;t need it. A <A href="/blog/github-actions-pull-request-target-blocked">stolen CI session</A>
         can then prepare a bad version, but it can&rsquo;t ship one. For an internal package that releases ten times a day, I
         wouldn&rsquo;t bother.
       </p>

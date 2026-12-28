@@ -1,4 +1,5 @@
 import { track } from "@vercel/analytics";
+import { countsVisit } from "./analytics-choice";
 
 declare global {
   interface Window {
@@ -28,6 +29,7 @@ export type TrackEvent =
   | "article_shared";
 
 export function trackEvent(name: TrackEvent, props?: Record<string, string | number | boolean>) {
+  if (!countsVisit()) return;
   try {
     track(name, props);
   } catch {
