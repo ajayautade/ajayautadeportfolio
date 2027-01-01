@@ -7,13 +7,13 @@ import type { Faq } from "@/lib/faq";
 
 const title = "Kubernetes YAML Checker and Fixer";
 const description =
-  "Paste Kubernetes YAML, get corrected YAML back: requests, limits, probes, non-root settings, Secrets, and old API versions and Ingress objects rewritten.";
+  "Paste Kubernetes YAML to find what the cluster would refuse, from misspelled fields to old API versions, and missing probes or limits. Get corrected YAML.";
 const path = "/tools/kubernetes-manifest-checker";
 
 const faqs: Faq[] = [
   {
     q: "How do I validate Kubernetes YAML without a cluster?",
-    a: "This page finds the settings that cause trouble later: removed API versions, selectors that do not match, missing probes and limits, root containers. It does not check every field name against the Kubernetes schema. kubeconform does that offline, and kubectl apply --dry-run=server does it against your own cluster.",
+    a: "Paste it here. The page finds what the API server refuses or quietly drops, such as a misspelled field, a number where text belongs or a removed API version, and what causes trouble later, such as missing probes and limits. It does not know your custom resources or admission policies. kubectl apply --dry-run=server checks those against your own cluster.",
   },
   {
     q: "Why does my Service have no endpoints?",
@@ -36,7 +36,7 @@ export default function ManifestCheckerPage() {
   return (
     <ToolShell
       slug="kubernetes-manifest-checker"
-      lead="Paste Deployments, StatefulSets, Jobs or any other workload YAML to find what makes it fragile or less safe than it needs to be, and get corrected YAML back."
+      lead="Paste Deployments, Services, Jobs, Ingresses or any other Kubernetes YAML to find what the cluster would refuse and what makes it fragile or less safe, and get corrected YAML back."
       description={description}
       faqs={faqs}
       notesHeading="What the checks look for"
@@ -51,6 +51,19 @@ export default function ManifestCheckerPage() {
               first, so you get the <code>kubectl</code> command for it. An old Ingress is rewritten for{" "}
               <code>networking.k8s.io/v1</code> in full or not at all. Templates, anchors and JSON are checked but not
               corrected.
+            </>
+          ),
+        },
+        {
+          title: "What the cluster would refuse or ignore",
+          body: (
+            <>
+              Env values, labels and annotations must be text, so <code>value: 8080</code> and <code>value: true</code> need
+              quotes. A misspelled or misplaced field, such as <code>livenessprobe</code>, is refused or dropped by the API
+              server depending on how you apply it, so the setting never takes effect. The checker also finds limits below requests, mounts with no
+              volume behind them, key names used twice, cron schedules that cannot run, an autoscaler whose target is not
+              there or has no CPU request, and a PodDisruptionBudget that blocks every node drain. Field names come from the
+              Kubernetes 1.38 API.
             </>
           ),
         },
@@ -118,8 +131,8 @@ export default function ManifestCheckerPage() {
           body: (
             <>
               It reads the YAML text. It does not render Helm templates, apply Kustomize overlays, or know about
-              LimitRanges and admission policies that change the object in the cluster. Services, ConfigMaps and other
-              non-workload objects are only checked for their API version. Run <code>helm template</code> or{" "}
+              LimitRanges and admission policies that change the object in the cluster. Custom
+              resources are only checked as YAML, since their fields are defined in your cluster. Run <code>helm template</code> or{" "}
               <code>kubectl kustomize</code> first and paste the output.
             </>
           ),

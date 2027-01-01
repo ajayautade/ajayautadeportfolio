@@ -281,8 +281,9 @@ describe("convertCompose: the notes app", () => {
     expect(r.notCarried.find((n) => n.service === "nginx" && n.key === "depends_on")?.detail).toMatch(/^Waits for django_app\./);
   });
 
-  it("keeps the db internal: no port means no Service", () => {
-    expect(r.resources.some((x) => x.kind === "Service" && x.name === "db")).toBe(false);
+  it("gives the db a cluster-only Service even without a port, so the name db resolves", () => {
+    expect(get(find(r, "Service", "db"), "spec", "type")).toBeUndefined();
+    expect(get(find(r, "Service", "db"), "spec", "ports", 0, "port")).toBeDefined();
   });
 });
 
@@ -305,7 +306,7 @@ describe("convertCompose: details", () => {
     expect(np.notCarried.some((n) => /host port 8080/.test(n.detail))).toBe(true);
   });
 
-  it("reads long-syntax and UDP ports, skips ranges and names multiple ports", () => {
+  it("reads long-syntax and UDP ports, writes out short ranges, skips long ones and names multiple ports", () => {
     const r = ok(`services:
   dns:
     image: coredns/coredns:1.11.1
@@ -314,11 +315,14 @@ describe("convertCompose: details", () => {
         published: "53"
         protocol: udp
       - "9153:9153"
-      - "6000-6005:6000-6005"
+      - "127.0.0.1:6000-6001:7000-7001/udp"
+      - "9000-9100:9000-9100"
 `);
     expect(get(find(r, "Service", "dns"), "spec", "ports")).toEqual([
       { name: "udp-53", port: "53", targetPort: "53", protocol: "UDP" },
       { name: "tcp-9153", port: "9153", targetPort: "9153" },
+      { name: "udp-7000", port: "7000", targetPort: "7000", protocol: "UDP" },
+      { name: "udp-7001", port: "7001", targetPort: "7001", protocol: "UDP" },
     ]);
     expect(r.notCarried.some((n) => /port range/.test(n.detail))).toBe(true);
   });
@@ -380,42 +384,146 @@ volumes:
       { name: "scratch-1", mountPath: "/cache" },
       { name: "shared", mountPath: "/srv/shared", readOnly: "true" },
       { name: "tmp-2", mountPath: "/run" },
+      { name: "app-config-yml", mountPath: "/etc/app/config.yml", subPath: "config.yml", readOnly: "true" },
     ]);
     expect(get(find(r, "Deployment", "app"), "spec", "template", "spec", "volumes")).toEqual([
       { name: "scratch-1", emptyDir: {} },
       { name: "shared", persistentVolumeClaim: { claimName: "shared" } },
       { name: "tmp-2", emptyDir: { medium: "Memory" } },
+      { name: "app-config-yml", configMap: { name: "app-config-yml" } },
     ]);
     expect(r.resources.filter((x) => x.kind === "PersistentVolumeClaim")).toHaveLength(1);
     expect(r.warnings.some((w) => /shared by app and other/.test(w.detail))).toBe(true);
-    expect(r.notCarried.some((n) => n.service === "app" && /bind mount \.\/config\.yml/.test(n.detail))).toBe(true);
+    expect(r.notCarried.some((n) => n.service === "app" && /kubectl create configmap app-config-yml --from-file=config\.yml=\.\/config\.yml/.test(n.detail))).toBe(true);
     expect(r.notCarried.some((n) => /anonymous volume/.test(n.detail))).toBe(true);
   });
 
   it("notes environment values Compose would fill in", () => {
     const r = ok("services:\n  web:\n    image: web:1\n    environment:\n      - FROM_SHELL\n      - URL=${BASE_URL}/api\n");
     expect(r.notCarried.some((n) => /FROM_SHELL has no value/.test(n.detail))).toBe(true);
-    expect(r.warnings.some((w) => /variable substitution/.test(w.detail))).toBe(true);
+    expect(r.warnings.find((w) => w.key === "environment")?.detail).toMatch(/BASE_URL.* has no value here/);
     expect(container(r, "web").env).toEqual([{ name: "URL", value: "${BASE_URL}/api" }]);
   });
 
-  it("notes disabled healthchecks, restart: no and unknown keys", () => {
+  it("notes disabled healthchecks and unknown keys", () => {
     const r = ok(`services:
-  job:
-    image: job:1
-    restart: "no"
+  app:
+    image: app:1
     healthcheck:
       disable: true
-    platform: linux/amd64
     cap_add: [NET_ADMIN]
+    cpu_shares: 512
+`);
+    expect(r.notCarried.map((n) => n.key)).toEqual(expect.arrayContaining(["healthcheck", "cap_add", "cpu_shares"]));
+    expect(container(r, "app").readinessProbe).toBeUndefined();
+  });
+
+  it("makes a Job of a service that runs once", () => {
+    const r = ok(`services:
+  migrate:
+    image: app:1
+    command: npm run migrate
+    healthcheck: {test: "true"}
+  seed:
+    image: app:1
+    restart: "no"
+  web:
+    image: app:1
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+`);
+    expect(get(find(r, "Job", "migrate"), "spec")).toEqual({
+      backoffLimit: "0",
+      template: { metadata: { labels: { app: "migrate" } }, spec: { containers: [{ name: "migrate", image: "app:1", args: ["npm", "run", "migrate"] }], restartPolicy: "Never" } },
+    });
+    expect(r.resources).toEqual([{ kind: "Job", name: "migrate" }, { kind: "Job", name: "seed" }, { kind: "Deployment", name: "web" }, { kind: "Service", name: "web" }]);
+    expect(r.warnings.find((w) => w.service === "migrate" && w.key === "depends_on")?.detail).toMatch(/kubectl delete job migrate/);
+  });
+
+  it("fills in variables everywhere, from their defaults and from a .env file", () => {
+    const text = `services:
+  web:
+    image: "app:\${TAG:-1}"
+    command: ["sh", "-c", "echo $$HOME && serve --port \${PORT:-3000}"]
+    environment:
+      LEVEL: \${LEVEL-info}
+      URL: https://\${DOMAIN}/x
+      DEBUG: \${DOMAIN:+on}
+    healthcheck:
+      test: ["CMD-SHELL", "check -U $$APP_USER"]
+`;
+    const plain = ok(text);
+    expect(container(plain, "web").args).toEqual(["sh", "-c", "echo $HOME && serve --port 3000"]);
+    expect(get(container(plain, "web"), "readinessProbe", "exec", "command", 2)).toBe("check -U $APP_USER");
+    expect(container(plain, "web").env).toEqual([{ name: "LEVEL", value: "info" }, { name: "URL", value: "https://${DOMAIN}/x" }, { name: "DEBUG", value: "" }]);
+    const filled = ok(text, { env: "TAG=2.0\nDOMAIN='example.com' # live\nLEVEL=\n" });
+    expect(container(filled, "web").image).toBe("app:2.0");
+    expect(container(filled, "web").env).toEqual([{ name: "LEVEL", value: "" }, { name: "URL", value: "https://example.com/x" }, { name: "DEBUG", value: "on" }]);
+    expect(filled.warnings.some((w) => /has no value here/.test(w.detail))).toBe(false);
+  });
+
+  it("mounts config files, keys, and Compose secrets and configs", () => {
+    const r = ok(`services:
+  web:
+    image: nginx:1.27
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs/tls.key:/etc/tls/tls.key
+      - ./src:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      DB_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    configs:
+      - source: app
+        target: /etc/app.ini
 secrets:
   db_password:
     file: ./db_password.txt
+configs:
+  app:
+    content: |
+      debug=\${DEBUG:-off}
 `);
-    const keys = r.notCarried.map((n) => n.key);
-    expect(keys).toEqual(expect.arrayContaining(["restart", "healthcheck", "platform", "cap_add", "secrets"]));
-    expect(r.notCarried.find((n) => n.key === "restart")?.detail).toMatch(/Job/);
-    expect(container(r, "job").readinessProbe).toBeUndefined();
+    expect(container(r, "web").volumeMounts).toEqual([
+      { name: "web-default-conf", mountPath: "/etc/nginx/conf.d/default.conf", subPath: "default.conf", readOnly: "true" },
+      { name: "web-tls-key", mountPath: "/etc/tls/tls.key", subPath: "tls.key", readOnly: "true" },
+      { name: "secret-db-password", mountPath: "/run/secrets/db_password", subPath: "db_password", readOnly: "true" },
+      { name: "config-app", mountPath: "/etc/app.ini", subPath: "app", readOnly: "true" },
+    ]);
+    expect(get(find(r, "ConfigMap", "app"), "data", "app")).toMatch(/^debug=off/);
+    const details = r.notCarried.map((n) => n.detail).join("\n");
+    expect(details).toContain("kubectl create secret generic db-password --from-file=db_password=./db_password.txt");
+    expect(details).toContain("kubectl create secret generic web-tls-key --from-file=tls.key=./certs/tls.key");
+    expect(details).toMatch(/bind mount \.\/src → \/app/);
+    expect(details).toMatch(/Docker socket/);
+  });
+
+  it("carries over security settings, shared memory, hosts and architecture", () => {
+    const r = ok(`services:
+  app:
+    image: app:1
+    read_only: true
+    cap_drop: [CAP_NET_RAW, all]
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 256m
+    platform: linux/arm64
+    group_add: ["2000", video]
+    extra_hosts: ["db.local:10.0.0.5", "host.docker.internal:host-gateway"]
+`);
+    expect(container(r, "app").securityContext).toEqual({ readOnlyRootFilesystem: "true", allowPrivilegeEscalation: "false", capabilities: { drop: ["NET_RAW", "ALL"] } });
+    const pod = get(find(r, "Deployment", "app"), "spec", "template", "spec") as PlainMap;
+    expect(pod.hostAliases).toEqual([{ ip: "10.0.0.5", hostnames: ["db.local"] }]);
+    expect(pod.nodeSelector).toEqual({ "kubernetes.io/arch": "arm64" });
+    expect(pod.securityContext).toEqual({ supplementalGroups: ["2000"] });
+    expect(pod.volumes).toEqual([{ name: "shm", emptyDir: { medium: "Memory", sizeLimit: "256Mi" } }]);
+  });
+
+  it("finds the port of a service that lists none in the settings of another", () => {
+    const r = ok("services:\n  web:\n    image: web:1\n    environment:\n      API: http://api:3000/v1\n  api:\n    image: api:1\n");
+    expect(get(find(r, "Service", "api"), "spec", "ports", 0, "port")).toBe("3000");
+    expect(r.warnings.some((w) => w.service === "api" && /web calls api:3000/.test(w.detail))).toBe(true);
   });
 
   it("produces YAML that parses back into the same number of documents", () => {
@@ -555,7 +663,7 @@ volumes:
       { metadata: { name: "db-data" }, spec: { accessModes: ["ReadWriteOnce"], resources: { requests: { storage: "1Gi" } } } },
     ]);
     expect(get(sts(), "spec", "template", "spec", "volumes")).toBeUndefined();
-    expect(stsContainer.volumeMounts).toEqual([{ name: "db-data", mountPath: "/var/lib/postgresql/data" }]);
+    expect(stsContainer.volumeMounts).toEqual([{ name: "db-data", mountPath: "/var/lib/postgresql/data", subPath: "data" }]);
 
     const headless = find(r, "Service", "db-headless");
     expect(get(headless, "spec", "clusterIP")).toBe("None");
@@ -615,6 +723,7 @@ volumes:
       { kind: "Deployment", name: "web" },
       { kind: "Service", name: "web" },
       { kind: "Deployment", name: "db" },
+      { kind: "Service", name: "db" },
     ]);
     expect(get(find(off, "Deployment", "db"), "spec", "strategy", "type")).toBe("Recreate");
     expect(off.warnings.some((w) => /single-replica Deployment with the Recreate strategy/.test(w.detail))).toBe(true);
@@ -627,7 +736,7 @@ volumes:
     volumes:
       - ./data:/var/lib/mysql
 `);
-    expect(r2.resources).toEqual([{ kind: "Deployment", name: "db" }]);
+    expect(r2.resources).toEqual([{ kind: "Deployment", name: "db" }, { kind: "Service", name: "db" }]);
     expect(r2.notCarried.some((n) => n.service === "db" && n.key === "volumes" && /bind mount \.\/data/.test(n.detail))).toBe(true);
   });
 
@@ -697,4 +806,23 @@ describe("databaseImage", () => {
     ])
       expect(databaseImage(image), image).toBeUndefined();
   });
+});
+
+it("names the security options and groups it cannot carry over", () => {
+  const out = ok(`services:\n  a:\n    image: nginx:1.29\n    security_opt: [no-new-privileges:true, "seccomp:unconfined"]\n    group_add: ["999", docker]`);
+  expect(out.yaml).toContain("allowPrivilegeEscalation: false");
+  expect(out.yaml).toMatch(/supplementalGroups:\s+- 999\b/);
+  expect(out.notCarried.map((n) => n.key)).toEqual(expect.arrayContaining(["security_opt", "group_add"]));
+});
+
+it("tries a one-off service again when it depends on another one", () => {
+  const out = ok(`services:\n  migrate:\n    image: app:1\n    restart: "no"\n    depends_on: [db]\n  db:\n    image: postgres:17`);
+  expect(out.yaml).toContain("backoffLimit: 6");
+  expect(out.warnings.map((w) => w.detail).join()).toContain("tried up to 6 more times");
+});
+
+it("keeps .env values out of the notes", () => {
+  const out = convertCompose(`services:\n  a:\n    image: app:1\n    command: run --key \${API_KEY}\n    environment:\n      API_KEY: \${API_KEY}\n      DB: postgres://u:\${API_KEY}@db/x\n    labels: {k: "\${API_KEY}"}\n    volumes: ["./x:/y"]\n    healthcheck: {test: "check \${API_KEY}"}`, { env: "API_KEY=s3cret-value-1" });
+  if ("error" in out) throw new Error(out.error);
+  expect(JSON.stringify([out.warnings, out.notCarried])).not.toContain("s3cret-value-1");
 });

@@ -178,3 +178,18 @@ describe("buildSecret", () => {
     expect("warnings" in out && out.warnings.join()).toContain("already looks like base64");
   });
 });
+
+describe("only the data", () => {
+  it("reads kubectl's jsonpath output and lines copied from under data", () => {
+    for (const text of [`{"password":"aHVudGVyMg==","user":"YWRtaW4="}`, "  password: aHVudGVyMg==\n  user: YWRtaW4=", "data:\n  password: aHVudGVyMg==\n  user: YWRtaW4="])
+      expect(secrets(text)[0].entries.map((e) => [e.key, e.text]), text).toEqual([["password", "hunter2"], ["user", "admin"]]);
+  });
+
+  it("does not take other settings for a Secret", () => {
+    for (const text of ["replicas: 3\nimage: nginx", `{"name":"abc"}`, "password: hunter2"]) expect(decodeSecrets(text)).toHaveProperty("error");
+  });
+
+  it("says why kubectl describe cannot be decoded", () => {
+    expect(decodeSecrets("Name:         db\nNamespace:    default\n\nType:  Opaque\n\nData\n====\npassword:  8 bytes")).toEqual({ error: expect.stringContaining("kubectl get secret db -o yaml") });
+  });
+});

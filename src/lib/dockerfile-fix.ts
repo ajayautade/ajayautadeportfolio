@@ -3,6 +3,7 @@
  * and layout stay. What needs knowledge the file does not hold (which version to pin, how to split the
  * build into stages, what to do with a secret) is left to the reader.
  */
+import { repairJson } from "./dockerfile-rejects";
 import { checkDockerfile, parseDockerfile, type Instruction } from "./dockerfile";
 import { editLines, withLines, type Fix, type FindingIds, type LineEdit } from "./fixes";
 
@@ -289,6 +290,16 @@ function addUser(text: string): string {
 
 /** Every fix, in the order they are applied: the ones that move whole lines first. */
 export const DOCKERFILE_FIXES: Fix[] = [
+  {
+    id: "json-form",
+    title: "Write the command list as valid JSON",
+    targets: ["json-form"],
+    apply: atFindings("json-form", (own) => {
+      const m = own.length === 1 ? own[0].match(/^(\s*\w+\s+(?:--\S+\s+)*)(\[.*)$/) : null;
+      const list = m && repairJson(m[2].trimEnd());
+      return m && list ? [m[1] + list] : null;
+    }),
+  },
   {
     id: "apt-cli",
     title: "Use apt-get instead of apt",

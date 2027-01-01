@@ -1,8 +1,10 @@
 /**
  * A small static checker for GitHub Actions workflow files. It reads the YAML line by line and
- * flags common security and reliability problems. It does not parse YAML fully, evaluate
- * expressions, or follow reusable workflows and composite actions.
+ * flags common security and reliability problems. Mistakes in the workflow's structure and expressions are
+ * in gha-rejects.ts. It does not follow reusable workflows and composite actions.
  */
+
+import { checkWorkflowRejects } from "./gha-rejects";
 
 export type Severity = "high" | "medium" | "low";
 
@@ -533,6 +535,11 @@ export function checkWorkflow(text: string): { error: string } | CheckResult {
   }
 
   if (hasConcurrency) passed.push("Runs are grouped with concurrency");
+
+  // 9. What GitHub refuses, or runs differently from how it reads.
+  const before = findings.length;
+  checkWorkflowRejects(text, add);
+  if (findings.length === before) passed.push("Jobs, steps, conditions and outputs refer to things that exist");
 
   const order: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
   findings.sort((a, b) => order[a.severity] - order[b.severity] || (a.line ?? 0) - (b.line ?? 0));

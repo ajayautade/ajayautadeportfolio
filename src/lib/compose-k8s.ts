@@ -9,6 +9,7 @@
  *
  * Pure functions, no React, so it can be tested without the UI.
  */
+import { parseEnv } from "./env-file";
 import { isMap, parsePlainDocuments, toYamlDocuments, type Plain, type PlainMap } from "./yaml";
 
 export type Exposure = "ClusterIP" | "LoadBalancer" | "NodePort";
@@ -24,6 +25,8 @@ export interface ConvertOptions {
    * separate claim. On by default.
    */
   statefulSets?: boolean;
+  /** The text of the .env file next to the Compose file, which fills in ${VARIABLES}. */
+  env?: string;
 }
 
 /** Something from the Compose file that was not carried over, or carried over only in part. */
@@ -143,18 +146,23 @@ export function memoryQuantity(raw: string | undefined): string | undefined {
 }
 
 /**
- * Compose variable substitution, filled in as if no variable were set (this tool cannot see
- * your shell or .env): `${VAR:-default}` and `${VAR-default}` become the default, `$$` becomes
- * `$`, and anything with no default (`${VAR}`, `$VAR`, `${VAR:?err}`, `${VAR:+alt}`) becomes
- * empty, as Compose does for an unset variable. Those names are returned in `missing`.
+ * Compose variable substitution with the variables of a .env file: `${VAR:-default}` and
+ * `${VAR-default}` fall back to the default, `${VAR:+alt}` is alt when the variable is set, and `$$` is
+ * a plain `$`. A variable with no value and no default is returned in `missing`; it becomes empty, as in
+ * Compose, or stays as written with `keep`.
  */
-export function interpolate(raw: string): { value: string; missing: string[] } {
+export function interpolate(raw: string, vars: ReadonlyMap<string, string> = new Map(), keep = false): { value: string; missing: string[] } {
   const missing: string[] = [];
   const value = raw.replace(/\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (all, braced?: string, op?: string, arg?: string, bare?: string) => {
     if (all === "$$") return "$";
+    const name = braced ?? bare ?? "";
+    const set = vars.get(name);
+    const known = set !== undefined && (set !== "" || !op?.startsWith(":"));
+    if (op === "+" || op === ":+") return known ? (arg ?? "") : "";
+    if (known) return set;
     if (op === "-" || op === ":-") return arg ?? "";
-    missing.push(braced ?? bare ?? "");
-    return "";
+    missing.push(name);
+    return keep ? all : "";
   });
   return { value, missing };
 }
@@ -224,7 +232,7 @@ function parsePort(entry: Plain, label = str(entry)): PortSpec | { skip: string 
   const raw = str(entry);
   if (raw === undefined) return { skip: "an empty port entry" };
   const [spec, proto] = raw.split("/");
-  if (spec.includes("-")) return { skip: `the port range "${label ?? raw}" (list each port, or use a range of Service ports)` };
+  if (spec.includes("-")) return { skip: `the port range "${label ?? raw}" (list the ports the container really uses)` };
   // [host_ip:][published:]target, where host_ip may be an IPv6 address in brackets.
   const ipv6 = spec.match(/^\[([^\]]+)\]:(.*)$/);
   const hostIp = ipv6 ? ipv6[1] : undefined;
@@ -241,6 +249,28 @@ function parsePort(entry: Plain, label = str(entry)): PortSpec | { skip: string 
     protocol: protocolOf(proto),
   };
 }
+
+/** "8000-8002:9000-9002" → one entry per port. Longer ranges stay as they are, and are reported. */
+function eachPort(entry: Plain): Plain[] {
+  const m = str(entry)?.match(/^((?:\d+\.){3}\d+:|\[[^\]]+\]:)?(?:(\d+)(?:-(\d+))?:)?(\d+)-(\d+)(\/\w+)?$/);
+  if (!m) return [entry];
+  const [, host = "", from, to, first, last, protocol = ""] = m;
+  const size = Number(last) - Number(first);
+  if (size < 1 || size >= 20 || (from && to && Number(to) - Number(from) !== size)) return [entry];
+  return Array.from({ length: size + 1 }, (_, i) => `${host}${from ? `${Number(from) + (to ? i : 0)}:` : ""}${Number(first) + i}${protocol}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Files: bind mounts, configs and secrets                             */
+/* ------------------------------------------------------------------ */
+
+const PRIVATE_FILE = /\.(?:key|pem|p12|pfx|jks)$|(?:^|\/)id_[a-z0-9]+$|secret|password|credential/i;
+const CONFIG_FILE = /\.(?:conf|cnf|cfg|ini|ya?ml|json|toml|properties|env|xml|sql|sh|txt|crt|cer|key|pem|p12|pfx|jks|tmpl|template|tpl|html|rules)$|(?:^|\/)(?:Caddyfile|\.htpasswd)$/i;
+/** Folders an image reads its settings from, which hold a few small files. */
+const CONFIG_FOLDER = /(?:initdb|conf|config|rules|provisioning|entrypoint|cron|sites-enabled|sites-available)\.d\/?$|\/(?:provisioning(?:\/\w+)?|sites-enabled|sites-available|templates)\/?$/;
+const fileName = (path: string) => path.replace(/\/+$/, "").split("/").pop() ?? path;
+/** A ConfigMap or Secret key: letters, digits, dashes, underscores and dots. */
+const dataKey = (name: string) => name.replace(/[^\w.-]+/g, "-");
 
 /* ------------------------------------------------------------------ */
 /* Healthcheck → readiness probe                                       */
@@ -294,6 +324,7 @@ const HANDLED = new Set([
   "healthcheck", "deploy", "volumes", "depends_on", "restart", "networks", "container_name", "hostname",
   "privileged", "cap_add", "cap_drop", "stdin_open", "tty", "stop_grace_period", "mem_limit", "mem_reservation",
   "cpus", "labels", "links", "network_mode", "secrets", "configs", "extra_hosts", "logging", "tmpfs",
+  "read_only", "shm_size", "group_add", "security_opt", "init", "platform", "profiles", "develop", "pull_policy", "scale",
 ]);
 
 /** Fixed explanations for keys with no direct equivalent. */
@@ -309,12 +340,11 @@ const NO_EQUIVALENT: Record<string, string> = {
   build: "Kubernetes cannot build images. Build and push the image to a registry from CI, then set its name in the Deployment.",
   privileged: "Not copied. If the container really needs it, set securityContext.privileged: true deliberately; most clusters' security policies block it.",
   cap_add: "Not copied. Add the capabilities you need under securityContext.capabilities.add, after checking you really need them.",
-  cap_drop: "Not copied. Set securityContext.capabilities.drop (for example [\"ALL\"]) on the container.",
   labels: "Container labels are not copied. Add any you need as pod labels or annotations.",
-  secrets: "Compose secrets are files from your machine. Create a Kubernetes Secret from them and mount it as a volume.",
-  configs: "Compose configs are files from your machine. Create a ConfigMap from them and mount it as a volume.",
   extra_hosts: "Use hostAliases in the pod spec, or better, a proper DNS record.",
   logging: "Kubernetes collects container stdout and stderr itself. Configure log shipping at the cluster level.",
+  profiles: "Kubernetes has no profiles, so it is included here. Delete its objects from the YAML if you only start it now and then.",
+  develop: "develop is for working on your own machine. Nothing in a cluster needs it.",
   hostname: "Pods get their own hostname. Other services should use the Service name.",
 };
 
@@ -372,12 +402,6 @@ function containerEnv(
       });
       continue;
     }
-    if (/\$\{?[A-Za-z_]/.test(value))
-      notes.warnings.push({
-        service: svc,
-        key: "environment",
-        detail: `${name} uses Compose variable substitution (${value}). Kubernetes will not fill it in; replace it with the real value.`,
-      });
     if (looksSecret(name, value)) {
       secretData[name] = value;
       out.push({ name, valueFrom: { secretKeyRef: { name: secretName, key: name } } });
@@ -406,13 +430,15 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
   const notes = { warnings, notCarried };
 
   const topVolumes = isMap(root.volumes) ? root.volumes : {};
-  // Top-level networks are covered per service; secrets and configs need a decision of their own.
-  for (const key of ["secrets", "configs"]) if (root[key] !== undefined) notCarried.push({ service: "", key, detail: NO_EQUIVALENT[key] });
+  const vars = new Map(parseEnv(options.env ?? "").pairs.map((p) => [p.key, p.value]));
   for (const [vol, def] of Object.entries(topVolumes))
     if (isMap(def) && (def.external === "true" || isMap(def.external)))
       warnings.push({ service: "", key: "volumes", detail: `The volume ${vol} is external. The claim below creates a new, empty volume; bind it to your existing storage instead.` });
 
   const secrets: PlainMap[] = [];
+  const configMaps: PlainMap[] = [];
+  /** Objects made from files on your machine, with the command that creates each. */
+  const fromFiles = new Map<string, string>();
   const claims = new Map<string, { name: string; users: string[] }>();
   const workloads: PlainMap[] = [];
   const services: ConvertResult["services"] = [];
@@ -424,6 +450,21 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
   const volumeUsers = new Map<string, number>();
   for (const raw of Object.values(servicesNode))
     for (const claim of new Set(namedVolumes(isMap(raw) ? raw : {}))) volumeUsers.set(claim, (volumeUsers.get(claim) ?? 0) + 1);
+
+  // Services that another one waits for until they have finished: migrations and other one-off work.
+  const finishes = new Set(
+    Object.values(servicesNode).flatMap((raw) =>
+      isMap(raw) && isMap(raw.depends_on) ? Object.entries(raw.depends_on).flatMap(([dep, how]) => (isMap(how) && str(how.condition) === "service_completed_successfully" ? [dep] : [])) : [],
+    ),
+  );
+  // "api:3000" in another service's settings says which port a service that lists none is reached on.
+  const calledOn = new Map<string, { port: number; by: string }>();
+  for (const [by, raw] of Object.entries(servicesNode)) {
+    const settings = isMap(raw) ? [...(isMap(raw.environment) ? Object.values(raw.environment) : list(raw.environment)), ...list(raw.command)] : [];
+    for (const text of settings)
+      for (const [, host, port] of (interpolate(str(text) ?? "", vars).value).matchAll(/(?<![\w.-])([A-Za-z][\w-]*):(\d{2,5})(?!\d)/g))
+        if (host in servicesNode && host !== by && !calledOn.has(host)) calledOn.set(host, { port: Number(port), by });
+  }
 
   for (const [compose, raw] of Object.entries(servicesNode)) {
     const svc = isMap(raw) ? raw : {};
@@ -437,7 +478,8 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     const unsetVars = new Map<string, Set<string>>();
     const fill = (key: string, v: Plain): Plain => {
       if (typeof v === "string") {
-        const r = interpolate(v);
+        // An empty port or image name would break the file, but a setting is better left where you can see it
+        const r = interpolate(v, vars, !["ports", "expose", "image"].includes(key));
         if (r.missing.length) {
           const names = unsetVars.get(key) ?? new Set<string>();
           r.missing.forEach((m) => names.add(m));
@@ -479,8 +521,8 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
 
     // Ports
     const ports: PortSpec[] = [];
-    for (const entry of list(svc.ports)) {
-      const p = parsePort(fill("ports", entry), str(entry));
+    for (const { written, filled } of list(svc.ports).flatMap((written) => eachPort(fill("ports", written)).map((filled) => ({ written, filled })))) {
+      const p = parsePort(filled, str(written));
       if ("skip" in p) notCarried.push({ service: compose, key: "ports", detail: `Skipped ${p.skip}.` });
       else ports.push(p);
     }
@@ -489,20 +531,31 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
       const n = Number(str(entry)?.split("/")[0]);
       if (Number.isInteger(n) && n > 0) ports.push({ target: n, published: false, protocol: protocolOf(str(entry)?.split("/")[1]) });
     }
+    const environment = fill("environment", svc.environment ?? null);
+    const entrypoint = fill("entrypoint", svc.entrypoint ?? null);
+    const command = fill("command", svc.command ?? null);
+    const healthcheck = fill("healthcheck", svc.healthcheck ?? null);
     for (const [key, names] of unsetVars) {
-      const vars = [...names].map((n) => `\${${n}}`).join(", ");
+      const missing = [...names].map((n) => `\${${n}}`).join(", ");
       warnings.push({
         service: compose,
         key,
         detail:
           key === "image"
-            ? `The image uses ${vars} with no default, so Compose takes it from your shell or a .env file. It is left as written; put the real image name in.`
-            : `${vars} has no default, so Compose takes it from your shell or a .env file. It was read as empty here; check the ports below.`,
+            ? `The image uses ${missing} with no default. It is left as written; paste your .env file to fill it in, or put the real image name in.`
+            : key === "ports" || key === "expose"
+              ? `${missing} has no default, so it was read as empty here. Paste your .env file to fill it in, or check the ports below.`
+              : `${missing} has no value here and is left as written. Kubernetes will not fill it in: paste your .env file, or replace it in the YAML.`,
       });
     }
     // Compose containers reach each other on any port, so a database often lists none. Its Service
     // needs one, or a host name such as db:5432 in another service would not resolve.
-    if (stateful && database && ports.length === 0) {
+    const called = calledOn.get(compose);
+    if (ports.length === 0 && !database && called && !finishes.has(compose)) {
+      ports.push({ target: called.port, published: false, protocol: "TCP" });
+      warnings.push({ service: compose, key: "ports", detail: `No port is listed, but ${called.by} calls ${compose}:${called.port}, so the Service uses ${called.port}. Without a Service the name ${compose} would not resolve.` });
+    }
+    if (database && ports.length === 0) {
       ports.push({ target: database.port, published: false, protocol: "TCP" });
       warnings.push({
         service: compose,
@@ -532,7 +585,7 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     // Environment and secrets
     const secretName = `${name}-secrets`;
     const secretData: PlainMap = {};
-    const env = containerEnv(compose, svc.environment, secretName, secretData, notes);
+    const env = containerEnv(compose, environment === null ? undefined : environment, secretName, secretData, notes);
     if (Object.keys(secretData).length > 0) {
       secrets.push({ apiVersion: "v1", kind: "Secret", metadata: meta(secretName), type: "Opaque", stringData: secretData });
       warnings.push({
@@ -556,15 +609,13 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
 
     // Container
     const container: PlainMap = { name, image };
-    const entrypoint = svc.entrypoint;
-    const command = svc.command;
     const toArgs = (v: Plain | undefined): string[] | undefined =>
       typeof v === "string" ? shellSplit(v) : Array.isArray(v) ? v.map((x) => str(x) ?? "") : undefined;
     const cmd = toArgs(entrypoint);
     const args = toArgs(command);
     if (cmd && cmd.length) container.command = cmd;
     if (args && args.length) container.args = args;
-    if (str(svc.working_dir)) container.workingDir = str(svc.working_dir)!;
+    if (str(svc.working_dir)) container.workingDir = str(fill("working_dir", svc.working_dir!))!;
     if (uniquePorts.length)
       container.ports = uniquePorts.map((p) => ({ containerPort: p.target, ...(p.protocol !== "TCP" ? { protocol: p.protocol } : {}) }));
     if (env.length) container.env = env;
@@ -594,14 +645,15 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
       });
 
     // Healthcheck
-    if (isMap(svc.healthcheck)) {
-      const { probe, reason } = probeFrom(svc.healthcheck, uniquePorts.map((p) => p.target));
+    const once = finishes.has(compose) || (str(svc.restart) === "no" && ports.length === 0 && !stateful);
+    if (isMap(healthcheck) && !once) {
+      const { probe, reason } = probeFrom(healthcheck, uniquePorts.map((p) => p.target));
       if (probe) container.readinessProbe = probe;
       else if (reason) notCarried.push({ service: compose, key: "healthcheck", detail: `No probe added: ${reason}.` });
     }
 
     // User
-    const user = str(svc.user);
+    const user = svc.user === undefined ? undefined : str(fill("user", svc.user));
     const security: PlainMap = {};
     if (user) {
       const m = user.match(/^(\d+)(?::(\d+))?$/);
@@ -611,21 +663,50 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
       } else
         notCarried.push({ service: compose, key: "user", detail: `Kubernetes needs a numeric user ID; "${user}" is a name. Look up its ID in the image and set securityContext.runAsUser.` });
     }
+    if (str(svc.read_only) === "true") security.readOnlyRootFilesystem = true;
+    if (list(svc.security_opt).some((o) => /^no-new-privileges(?:[:=]true)?$/.test(str(o) ?? ""))) security.allowPrivilegeEscalation = false;
+    const otherOpts = list(svc.security_opt).map((o) => str(o) ?? "").filter((o) => o && !/^no-new-privileges(?:[:=]true)?$/.test(o));
+    if (otherOpts.length)
+      notCarried.push({ service: compose, key: "security_opt", detail: `${otherOpts.join(", ")} ${otherOpts.length > 1 ? "are" : "is"} not carried over. Kubernetes sets seccomp, AppArmor and SELinux in securityContext, under seccompProfile, appArmorProfile and seLinuxOptions.` });
+    const drop = list(svc.cap_drop).map((c) => (str(c) ?? "").replace(/^CAP_/i, "").toUpperCase()).filter(Boolean);
+    if (drop.length) security.capabilities = { drop };
     if (Object.keys(security).length) container.securityContext = security;
 
     // Volumes
     const volumes: PlainMap[] = [];
     const mounts: PlainMap[] = [];
     let usesClaim = false;
-    const addMount = (volName: string, target: string, readOnly: boolean) => {
-      mounts.push({ name: volName, mountPath: target, ...(readOnly ? { readOnly: true } : {}) });
+    const addMount = (volName: string, target: string, readOnly: boolean, subPath?: string) => {
+      mounts.push({ name: volName, mountPath: target, ...(subPath ? { subPath } : {}), ...(readOnly ? { readOnly: true } : {}) });
+    };
+    // A new cloud disk has a lost+found folder in it, and these databases refuse to start in a folder that
+    // is not empty. A folder inside the disk is.
+    const dataFolder = (target: string) => (/^\/var\/lib\/(?:postgresql\/data|mysql)\/?$/.test(target) ? "data" : undefined);
+    const fileObject = (kind: "ConfigMap" | "Secret", object: string, from: string, what: string) => {
+      const command = `kubectl create ${kind === "Secret" ? "secret generic" : "configmap"} ${object}${namespace ? ` -n ${namespace}` : ""} --from-file=${/[^\w@%+=:,./-]/.test(from) ? `'${from}'` : from}`;
+      if (fromFiles.has(object)) return;
+      fromFiles.set(object, command);
+      notCarried.push({ service: compose, key: "volumes", detail: `${what}. The file is on your machine, so create the ${kind} it is read from before you apply: ${command}` });
     };
     let emptyDirCount = 0;
     const claimTemplates: PlainMap[] = [];
     for (const v of list(svc.volumes)) {
       const { type, source, target, readOnly } = parseVolume(v);
       if (!target) continue;
-      if (type === "bind") {
+      if (type === "bind" && source && /docker\.sock$/.test(source)) {
+        notCarried.push({ service: compose, key: "volumes", detail: "The Docker socket is not there to mount: clusters run containers with containerd. A tool that lists or starts containers needs the Kubernetes API and a ServiceAccount with rights instead." });
+      } else if (type === "bind" && source && (CONFIG_FILE.test(source) || CONFIG_FILE.test(target) || CONFIG_FOLDER.test(target))) {
+        // One file or a folder of settings: small enough for a ConfigMap, or a Secret when it is a key
+        const folder = !CONFIG_FILE.test(source) && !CONFIG_FILE.test(target);
+        const secret = PRIVATE_FILE.test(source);
+        const kind = secret ? "Secret" : "ConfigMap";
+        const key = dataKey(fileName(folder ? target : source));
+        const object = dnsName(`${name}-${folder ? `${fileName(target)}` : fileName(source)}`);
+        const volName = object;
+        if (!volumes.some((x) => x.name === volName)) volumes.push({ name: volName, ...(secret ? { secret: { secretName: object } } : { configMap: { name: object } }) });
+        mounts.push({ name: volName, mountPath: target.replace(/(.)\/$/, "$1"), ...(folder ? {} : { subPath: key }), readOnly: true });
+        fileObject(kind, object, folder ? source : `${key}=${source}`, `${source} is mounted at ${target}`);
+      } else if (type === "bind") {
         notCarried.push({
           service: compose,
           key: "volumes",
@@ -641,14 +722,14 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
           });
           claimTemplateCount++;
         }
-        addMount(claimName, target, readOnly);
+        addMount(claimName, target, readOnly, dataFolder(target));
       } else if (type === "volume" && source) {
         const claimName = dnsName(source);
         const claim = claims.get(claimName) ?? { name: claimName, users: [] };
         claim.users.push(compose);
         claims.set(claimName, claim);
         if (!volumes.some((x) => x.name === claimName)) volumes.push({ name: claimName, persistentVolumeClaim: { claimName } });
-        addMount(claimName, target, readOnly);
+        addMount(claimName, target, readOnly, database && dataFolder(target));
         usesClaim = true;
       } else if (type === "tmpfs") {
         const volName = `tmp-${++emptyDirCount}`;
@@ -668,29 +749,70 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
       volumes.push({ name: volName, emptyDir: { medium: "Memory" } });
       addMount(volName, target, false);
     }
+    // Compose secrets and configs: files at /run/secrets/NAME and /NAME, unless the service says where
+    for (const key of ["secrets", "configs"] as const)
+      for (const use of list(svc[key])) {
+        const source = isMap(use) ? str(use.source) : str(use);
+        if (!source) continue;
+        const kind = key === "secrets" ? "Secret" : "ConfigMap";
+        const all = root[key];
+        const def = isMap(all) && isMap(all[source]) ? all[source] : {};
+        const wanted = isMap(use) ? str(use.target) : undefined;
+        const target = wanted?.startsWith("/") ? wanted : `${key === "secrets" ? "/run/secrets/" : "/"}${wanted ?? source}`;
+        const object = dnsName(str(def.name) ?? source);
+        const item = dataKey(source);
+        const volName = dnsName(`${key === "secrets" ? "secret" : "config"}-${source}`);
+        volumes.push({ name: volName, ...(kind === "Secret" ? { secret: { secretName: object } } : { configMap: { name: object } }) });
+        mounts.push({ name: volName, mountPath: target, subPath: item, readOnly: true });
+        const content = str(def.content);
+        const file = str(def.file);
+        if (content !== undefined) {
+          const data = { [item]: interpolate(content, vars, true).value };
+          const into = kind === "Secret" ? secrets : configMaps;
+          if (!into.some((o) => isMap(o.metadata) && o.metadata.name === object)) into.push({ apiVersion: "v1", kind, metadata: meta(object), ...(kind === "Secret" ? { type: "Opaque", stringData: data } : { data }) });
+        } else fileObject(kind, object, `${item}=${file ?? `./${source}`}`, file ? `${file} is mounted at ${target}` : `${source} is ${def.external === "true" ? "kept outside this file" : "not a file here"} and is mounted at ${target}`);
+      }
+    const shm = memoryQuantity(str(svc.shm_size));
+    if (shm) {
+      volumes.push({ name: "shm", emptyDir: { medium: "Memory", sizeLimit: shm } });
+      mounts.push({ name: "shm", mountPath: "/dev/shm" });
+    }
     if (mounts.length) container.volumeMounts = mounts;
+
+    // Names added to /etc/hosts. host-gateway stands for your own machine, which a cluster does not have.
+    const hosts = (isMap(svc.extra_hosts) ? Object.entries(svc.extra_hosts).map(([h, ip]) => [h, str(ip) ?? ""]) : list(svc.extra_hosts).map((e) => (str(e) ?? "").split(/[:=]([\s\S]*)/).slice(0, 2))) as string[][];
+    const hostAliases = hosts.filter(([, ip]) => /^[\d.]+$|^[0-9a-f:]+$/i.test(ip ?? "")).map(([hostname, ip]) => ({ ip, hostnames: [hostname] }));
 
     // Keys with no equivalent
     for (const key of Object.keys(svc)) {
-      if (key in NO_EQUIVALENT && key !== "build" && key !== "secrets" && key !== "configs") {
+      if (key in NO_EQUIVALENT && key !== "build" && !(key === "extra_hosts" && hostAliases.length > 0)) {
         if (key === "depends_on") {
           const deps = isMap(svc.depends_on) ? Object.keys(svc.depends_on) : list(svc.depends_on).map((d) => str(d) ?? "");
           notCarried.push({ service: compose, key, detail: `Waits for ${deps.filter(Boolean).join(", ")}. ${NO_EQUIVALENT.depends_on}` });
+        } else if (key === "restart" && once) {
+          continue;
         } else if (key === "restart" && str(svc.restart) === "no") {
           notCarried.push({ service: compose, key, detail: "restart: \"no\" means it runs once. A Deployment restarts it forever; use a Job if it is a one-off task." });
         } else notCarried.push({ service: compose, key, detail: NO_EQUIVALENT[key] });
-      } else if (key === "secrets" || key === "configs") notCarried.push({ service: compose, key, detail: NO_EQUIVALENT[key] });
-      else if (!HANDLED.has(key))
+      } else if (!HANDLED.has(key))
         notCarried.push({ service: compose, key, detail: `${key} has no direct Kubernetes equivalent in this converter. Check whether you need it.` });
     }
 
     // Workload
-    const replicas = Number(str(deploy.replicas));
+    const replicas = Number(str(deploy.replicas) ?? str(svc.scale));
     const labels = { app: name };
     const podSpec: PlainMap = { containers: [container] };
     if (volumes.length) podSpec.volumes = volumes;
     const grace = durationSeconds(str(svc.stop_grace_period));
     if (grace !== undefined) podSpec.terminationGracePeriodSeconds = grace;
+    if (hostAliases.length) podSpec.hostAliases = hostAliases;
+    const groups = list(svc.group_add).map((g) => Number(str(g))).filter(Number.isInteger);
+    if (groups.length) podSpec.securityContext = { supplementalGroups: groups };
+    const groupNames = list(svc.group_add).map((g) => str(g) ?? "").filter((g) => g && !Number.isInteger(Number(g)));
+    if (groupNames.length)
+      notCarried.push({ service: compose, key: "group_add", detail: `Kubernetes needs numeric group IDs, and ${groupNames.map((g) => `"${g}"`).join(", ")} ${groupNames.length > 1 ? "are names" : "is a name"}. Look the ID up in the image and add it to supplementalGroups.` });
+    const arch = str(svc.platform)?.match(/^linux\/(amd64|arm64)/)?.[1];
+    if (arch) podSpec.nodeSelector = { "kubernetes.io/arch": arch };
     const headless = dnsName(`${name.slice(0, 54)}-headless`);
     if (stateful) {
       // podManagementPolicy (OrderedReady) and updateStrategy (RollingUpdate) keep their defaults:
@@ -719,6 +841,22 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
           key: "deploy",
           detail: `Compose asks for ${replicas} replicas. The StatefulSet runs 1, because more copies of a database are separate servers with separate data, not a cluster.`,
         });
+    } else if (once) {
+      const retries = str(svc.restart)?.match(/^on-failure(?::(\d+))?/);
+      // In Compose it starts after the database. Here both start together, so the first tries can fail.
+      const waits = (isMap(svc.depends_on) ? Object.keys(svc.depends_on) : list(svc.depends_on)).length > 0;
+      podSpec.restartPolicy = retries ? "OnFailure" : "Never";
+      workloads.push({
+        apiVersion: "batch/v1",
+        kind: "Job",
+        metadata: meta(name, { labels }),
+        spec: { backoffLimit: retries ? Number(retries[1] ?? 6) : waits ? 6 : 0, template: { metadata: { labels }, spec: podSpec } },
+      });
+      warnings.push({
+        service: compose,
+        key: finishes.has(compose) ? "depends_on" : "restart",
+        detail: `${compose} runs once and stops, so it is a Job. A finished Job does not run again when you apply the same file: delete it first with kubectl delete job ${name}, or run it from your deploy pipeline.${waits && !retries ? " It is tried up to 6 more times, because what it depends on may not be up yet." : ""}${finishes.has(compose) ? " The services that waited for it now start at the same time, so they have to cope until it is done." : ""}`,
+      });
     } else {
       const spec: PlainMap = {
         replicas: Number.isInteger(replicas) && replicas >= 0 ? replicas : 1,
@@ -742,7 +880,7 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
     }
 
     // Service
-    if (uniquePorts.length) {
+    if (uniquePorts.length && !once) {
       const type: Exposure = published ? exposure : "ClusterIP";
       const many = uniquePorts.length > 1;
       const servicePorts = uniquePorts.map((p) => ({
@@ -809,7 +947,7 @@ export function convertCompose(text: string, options: ConvertOptions = {}): Conv
 
   const docs: PlainMap[] = [];
   if (namespace) docs.push({ apiVersion: "v1", kind: "Namespace", metadata: { name: namespace } });
-  docs.push(...secrets, ...pvcs, ...workloads);
+  docs.push(...secrets, ...configMaps, ...pvcs, ...workloads);
 
   return {
     yaml: toYamlDocuments(docs),

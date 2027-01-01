@@ -16,14 +16,14 @@ const ids = (findings: Finding[]) => findings.map((f) => f.id);
 /** A multi-stage Node build with none of the problems the checker knows about. */
 const CLEAN = lines(
   "# syntax=docker/dockerfile:1",
-  "FROM node:20-alpine AS build",
+  "FROM node:22-alpine AS build",
   "WORKDIR /app",
   "COPY package.json package-lock.json ./",
   "RUN npm ci",
   "COPY src ./src",
   "RUN npm run build",
   "",
-  "FROM node:20-alpine",
+  "FROM node:22-alpine",
   "WORKDIR /app",
   "COPY --from=build /app/dist ./dist",
   "USER node",
@@ -181,7 +181,7 @@ describe("user", () => {
   });
 
   it("flags a USER only in the build stage", () => {
-    expect(found(lines("FROM node:20 AS b", "USER node", "FROM node:20-slim", "WORKDIR /a", 'CMD ["x"]'), "root")).toEqual([undefined]);
+    expect(found(lines("FROM node:22 AS b", "USER node", "FROM node:22-slim", "WORKDIR /a", 'CMD ["x"]'), "root")).toEqual([undefined]);
   });
 
   it("flags switching back to root on that line", () => {
@@ -224,7 +224,8 @@ describe("RUN checks", () => {
       "RUN --mount=type=cache,target=/root/.cache/pip pip install flask",
       "RUN --mount=type=cache,target=/var/cache/apk apk add curl",
     );
-    expect(ids(check(text).findings)).toEqual(["single-stage"]);
+    // No image has both apt-get and apk; that is reported on its own
+    expect(ids(check(text).findings)).toEqual(["wrong-package-tool", "single-stage"]);
     expect(found(withLines("RUN --mount=type=cache,target=/root/.npm npm ci", "RUN pip install flask"), "pip-cache")).toEqual([4]);
   });
 
@@ -323,7 +324,7 @@ describe("structure", () => {
   });
 
   it("only counts CMD in the final stage", () => {
-    expect(found(lines("FROM node:20 AS b", 'CMD ["x"]', "FROM node:20-slim", "WORKDIR /a", "USER node"), "no-cmd")).toEqual([undefined]);
+    expect(found(lines("FROM node:22 AS b", 'CMD ["x"]', "FROM node:22-slim", "WORKDIR /a", "USER node"), "no-cmd")).toEqual([undefined]);
   });
 
   it("flags shell-form CMD and ENTRYPOINT on their lines", () => {
@@ -449,7 +450,7 @@ describe("multi-stage references", () => {
   });
 
   it("flags duplicate stage names, ignoring case", () => {
-    const text = lines("FROM node:20 AS build", "FROM node:20 AS Build", "FROM alpine:3.20", "COPY --from=build /a /a");
+    const text = lines("FROM node:22 AS build", "FROM node:22 AS Build", "FROM alpine:3.20", "COPY --from=build /a /a");
     expect(found(text, "stage-duplicate")).toEqual([2]);
     expect(found(text, "stage-missing")).toEqual([]);
   });
@@ -461,7 +462,7 @@ describe("multi-stage references", () => {
   });
 
   it("does not flag FROM image AS the same name, or FROM an earlier stage", () => {
-    expect(found(lines("FROM node:20 AS node", "FROM node AS app"), "stage-order")).toEqual([]);
+    expect(found(lines("FROM node:22 AS node", "FROM node AS app"), "stage-order")).toEqual([]);
     expect(found(lines("FROM node AS node"), "stage-order")).toEqual([]);
   });
 

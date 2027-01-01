@@ -323,3 +323,23 @@ it("reads the start errors a container leaves in its own log", () => {
   expect(first("exec /app/run.sh: permission denied").id).toBe("not-executable");
   expect(first("standard_init_linux.go:228: exec user process caused: exec format error").id).toBe("exec-format");
 });
+
+it("reads mount and network events from kubectl get events", () => {
+  const found = reports(`LAST SEEN   TYPE      REASON                   OBJECT          MESSAGE
+2m          Warning   FailedMount              pod/api-1       MountVolume.SetUp failed for volume "cfg" : configmap "app-config" not found
+3m          Warning   FailedCreatePodSandBox   pod/web-1       Failed to create pod sandbox: rpc error: code = Unknown desc = failed to assign an IP address to container
+3m          Warning   FailedAttachVolume       pod/db-0        Multi-Attach error for volume "pvc-1" Volume is already used by pod(s) db-1`);
+  expect(found.map((r) => [r.name, r.findings[0].id])).toEqual([["api-1", "missing-ref"], ["web-1", "no-ip"], ["db-0", "multi-attach"]]);
+});
+
+it("reads a single line about an exit code, a claim, an account or a full node", () => {
+  const id = (text: string) => reports(text)[0].findings[0].id;
+  expect(id("command terminated with exit code 137")).toBe("exit-137");
+  expect(id("Exit Code: 139")).toBe("exit-139");
+  expect(id("exit status 1")).toBe("exit-app");
+  expect(id('serviceaccount "api" not found')).toBe("service-account");
+  expect(id("The node was low on resource: ephemeral-storage.")).toBe("evicted");
+  expect(reports("pod has unbound immediate PersistentVolumeClaims")[0].findings[0].title).toBe("The pod waits for its volume claim");
+  // 137 on its own does not say why
+  expect(reports("exit code 137")[0].findings[0].detail).toContain("If Last State shows OOMKilled");
+});

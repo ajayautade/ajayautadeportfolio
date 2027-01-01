@@ -96,7 +96,7 @@ export default function SecretDecoderPage() {
       faqs={[
         {
           q: "How do I decode a Kubernetes Secret with kubectl?",
-          a: "For one key, run kubectl get secret NAME -o jsonpath='{.data.KEY}' | base64 -d. If the key contains a dot, escape it with a backslash, as in {.data.tls\\.crt}. To see all values at once, paste the output of kubectl get secret NAME -o json into this page.",
+          a: "For one key, run kubectl get secret NAME -o jsonpath='{.data.KEY}' | base64 -d. If the key contains a dot, escape it with a backslash, as in {.data.tls\\.crt}. To see all values at once, paste the output of kubectl get secret NAME -o yaml into this page. The lines under data are enough. kubectl describe secret shows only the size of each value.",
         },
         {
           q: "Are Kubernetes Secrets encrypted?",

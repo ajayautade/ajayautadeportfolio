@@ -17,7 +17,7 @@ const faqs: Faq[] = [
   },
   {
     q: "What happens to depends_on in Kubernetes?",
-    a: "There is no equivalent. Pods start in any order and restart on their own, so the app should retry its connection to the database. Where that is not possible, an init container can wait for the other service.",
+    a: "There is no equivalent. Pods start in any order and restart on their own, so the app should retry its connection to the database. Where that is not possible, an init container can wait for the other service. A service that others wait for with service_completed_successfully, such as a migration, becomes a Job here.",
   },
   {
     q: "How is this different from Kompose?",
@@ -81,7 +81,10 @@ export default function ComposeConverterPage() {
             <>
               Named volumes become PersistentVolumeClaims with a placeholder size, and a Deployment with a claim uses
               the <code>Recreate</code> strategy so two pods never fight over one disk. Bind mounts point at folders on
-              your machine and are not converted: build code into the image, and use a ConfigMap for config files.
+              your machine and are not converted, so build code into the image. A single config file, such as{" "}
+              <code>./nginx.conf</code>, is mounted from a ConfigMap, and the tool gives you the{" "}
+              <code>kubectl create configmap</code> command for it. Postgres and MySQL keep their data in a folder inside the
+              disk, because a new cloud disk has a <code>lost+found</code> folder and they refuse to start next to it.
             </>
           ),
         },
@@ -117,9 +120,9 @@ export default function ComposeConverterPage() {
           title: "What this tool does not cover",
           body: (
             <>
-              It reads the Compose file as text, including anchors and <code>&lt;&lt;</code> merge keys. It cannot see
-              your shell or <code>.env</code>, so in images and ports <code>${"{VAR:-default}"}</code> becomes the
-              default and a variable with no default is flagged. It does not merge override files, read{" "}
+              It reads the Compose file as text, including anchors and <code>&lt;&lt;</code> merge keys. Variables
+              such as <code>{"${TAG}"}</code> take their value from the <code>.env</code> you paste, then from the default in
+              the file, and one with neither is flagged. It does not merge override files, read{" "}
               <code>extends</code> or build images. Check the result with the{" "}
               <Link href="/tools/kubernetes-manifest-checker">Kubernetes manifest checker</Link>, and see{" "}
               <Link href="/blog/socketio-chat-app-nginx-docker-kubernetes">moving a chat app from Compose to Kubernetes</Link>{" "}

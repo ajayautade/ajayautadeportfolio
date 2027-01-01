@@ -699,3 +699,61 @@ spec:
     expect(off.some((d) => d.kind === "HorizontalPodAutoscaler")).toBe(false);
   });
 });
+
+describe("convertToHelm: braces and init containers", () => {
+  const file = (text: string, path: RegExp) => {
+    const r = convertToHelm(text);
+    if ("error" in r) throw new Error(r.error);
+    return { content: r.files.find((f) => path.test(f.path))!.content, warnings: r.warnings, values: r.files.find((f) => f.path === "values.yaml")!.content };
+  };
+
+  it("keeps {{ }} that is not Helm's from being run", () => {
+    const rule = `apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: web
+spec:
+  groups:
+    - name: web
+      rules:
+        - alert: Down
+          expr: up == 0
+          annotations:
+            summary: "{{ $labels.instance }} is down"
+`;
+    const r = file(rule, /prometheusrule/);
+    expect(r.content).toContain('summary: "{{`{{ $labels.instance }}`}} is down"');
+    expect(r.content).toContain('name: {{ include "web.fullname" . }}');
+    expect(r.warnings.some((w) => /of its own/.test(w))).toBe(true);
+  });
+
+  it("leaves a Helm template alone and says so", () => {
+    const r = file("apiVersion: v1\nkind: Service\nmetadata:\n  name: web\n  annotations:\n    a: '{{ .Values.x }}'\nspec:\n  ports:\n    - port: 80\n", /service/);
+    expect(r.content).toContain("{{ .Values.x }}");
+    expect(r.content).not.toContain("`");
+    expect(r.warnings[0]).toMatch(/Helm template already/);
+  });
+
+  it("moves init container images with the app's own", () => {
+    const text = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: migrate
+          image: acme/web:1.4.2
+        - name: wait
+          image: busybox:1.36
+      containers:
+        - name: web
+          image: acme/web:1.4.2
+`;
+    const r = file(text, /deployment/);
+    expect(r.content.match(/image: "\{\{ \.Values\.web\.image\.repository \}\}:\{\{ \.Values\.web\.image\.tag \}\}"/g)).toHaveLength(2);
+    expect(r.content).toContain('image: "{{ .Values.web.wait.image.repository }}:{{ .Values.web.wait.image.tag }}"');
+    expect(r.values).toMatch(/wait:\n {4}image:\n {6}repository: busybox/);
+  });
+});

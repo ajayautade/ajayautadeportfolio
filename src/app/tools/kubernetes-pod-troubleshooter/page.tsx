@@ -52,7 +52,8 @@ export default function PodTroubleshooterPage() {
           body: (
             <>
               Run <code>kubectl describe pod NAME -n NAMESPACE</code> and copy everything from <code>Name</code> to <code>Events</code>. On a Mac,
-              add <code>| pbcopy</code>. If you do not know which pod it is, paste <code>kubectl get pods</code> first.
+              add <code>| pbcopy</code>. If you do not know which pod it is, paste <code>kubectl get pods</code>{" "}
+              first. The output of <code>kubectl get events</code>, or one error line, works too.
             </>
           ),
         },

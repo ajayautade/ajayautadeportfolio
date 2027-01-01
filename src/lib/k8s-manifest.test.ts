@@ -56,6 +56,8 @@ const CLEAN = yaml(
   "                secretKeyRef: {name: db, key: password}", // 29
   "            - name: LOG_LEVEL", // 30
   "              value: info # plain values are fine for non-secrets", // 31
+  "    metadata: {labels: {app: web}}", // 32, last so the line numbers above stay readable
+  "  selector: {matchLabels: {app: web}}", // 33
 );
 
 /** CLEAN with one line swapped. */
@@ -132,6 +134,7 @@ describe("checkManifest: a clean Deployment", () => {
       "No privileged containers or privilege escalation",
       "No host namespaces or hostPath volumes",
       "No secret-looking env values in plain text",
+      "No wrong types, misspelled fields or broken references found",
       "No removed or deprecated API versions",
     ]);
   });
@@ -252,8 +255,8 @@ describe("checkManifest: probes", () => {
 
   it("skips probes for Jobs, CronJobs and run-once Pods", () => {
     const cases = [
-      workload("Job", SAFE_CONTAINER),
-      workload("CronJob", SAFE_CONTAINER),
+      workload("Job", SAFE_CONTAINER, ["restartPolicy: Never"]),
+      workload("CronJob", SAFE_CONTAINER, ["restartPolicy: OnFailure"]),
       workload("Pod", SAFE_CONTAINER, ["restartPolicy: Never"]),
       workload("Pod", SAFE_CONTAINER, ["restartPolicy: OnFailure"]),
     ];
