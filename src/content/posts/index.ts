@@ -73,9 +73,19 @@ import KernelReboot, { headings as kernelRebootHeadings } from "./linux-cve-2026
 import DockerHubLogin, { headings as dockerHubLoginHeadings } from "./docker-hub-incorrect-username-or-password-github-actions";
 import GithubAppKeyless, { headings as githubAppKeylessHeadings } from "./github-app-token-without-private-key";
 import GhExpiringTokens, { headings as ghExpiringTokensHeadings } from "./github-cli-expiring-tokens";
+import ConfusedTcp, { headings as confusedTcpHeadings } from "./linux-confusedtcp-cve-2026-157840";
+import OwnerReference, { headings as ownerReferenceHeadings } from "./kubernetes-owner-reference-cve-2026-126533";
+import DockerLocalhost, { headings as dockerLocalhostHeadings } from "./docker-localhost-registry-http-https-client";
+import AnsibleSudoRs, { headings as ansibleSudoRsHeadings } from "./ansible-ubuntu-26-04-become-timeout";
+import ExecFormat, { headings as execFormatHeadings } from "./docker-exec-format-error-arm64-amd64";
 
 /** Article bodies by slug. Metadata lives in src/lib/posts.ts. */
 export const postBodies: Record<string, { Body: ComponentType; headings: Heading[] }> = {
+  "linux-confusedtcp-cve-2026-157840": { Body: ConfusedTcp, headings: confusedTcpHeadings },
+  "kubernetes-owner-reference-cve-2026-126533": { Body: OwnerReference, headings: ownerReferenceHeadings },
+  "docker-localhost-registry-http-https-client": { Body: DockerLocalhost, headings: dockerLocalhostHeadings },
+  "ansible-ubuntu-26-04-become-timeout": { Body: AnsibleSudoRs, headings: ansibleSudoRsHeadings },
+  "docker-exec-format-error-arm64-amd64": { Body: ExecFormat, headings: execFormatHeadings },
   "openssh-10-7-ssh-keygen-default": { Body: OpensshKeygen, headings: opensshKeygenHeadings },
   "linux-cve-2026-98432-reboot": { Body: KernelReboot, headings: kernelRebootHeadings },
   "docker-hub-incorrect-username-or-password-github-actions": { Body: DockerHubLogin, headings: dockerHubLoginHeadings },

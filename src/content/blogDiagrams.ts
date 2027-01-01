@@ -20,6 +20,56 @@ export interface BlogDiagram {
 
 // Heading IDs point to the existing article sections. Only the current diagram goes to the browser.
 export const blogDiagrams: Record<string, BlogDiagram> = {
+  "linux-confusedtcp-cve-2026-157840": {
+    title: "What to do this week",
+    kind: "flow",
+    icons: [Search, ShieldCheck, RefreshCw],
+    nodes: [
+      ["Check for a fix", "fixed", "Debian has one. Ubuntu and Amazon Linux were still working on theirs on 1 January."],
+      ["Add the rule", "rule", "One iptables rule drops the fake network error the attack needs."],
+      ["Patch and reboot", "after", "Install the fixed kernel, reboot, then take the rule out again."],
+    ],
+  },
+  "kubernetes-owner-reference-cve-2026-126533": {
+    title: "How it works, and how to stop it",
+    kind: "flow",
+    icons: [User, ShieldCheck, RefreshCw],
+    nodes: [
+      ["A user creates an object", "what", "A specially written name in it sends the garbage collector to the user's own pod, token included."],
+      ["Block it today", "policy", "A policy stops that request while you plan the upgrade."],
+      ["Upgrade", "versions", "1.37.4, 1.36.8 and 1.35.12 stop it for good."],
+    ],
+  },
+  "docker-localhost-registry-http-https-client": {
+    title: "Is localhost still allowed to use HTTP?",
+    kind: "branch",
+    icons: [Settings, Laptop, Server],
+    nodes: [
+      ["Your daemon.json", "why", "Docker 29.10 looks at whether you set insecure-registries yourself."],
+      ["Not set", "names", "Localhost and 127.0.0.1 both work over HTTP, as they always did."],
+      ["Set for another registry", "fix", "Your list is the whole list. Add localhost:5000 to it and reload Docker."],
+    ],
+  },
+  "ansible-ubuntu-26-04-become-timeout": {
+    title: "Why Ansible waits for nothing",
+    kind: "flow",
+    icons: [Hourglass, Download, Undo2],
+    nodes: [
+      ["sudo asks in a new way", "cause", "Its question starts with other words, so Ansible misses it and waits until the time runs out."],
+      ["Upgrade Ansible", "upgrade", "Versions from 2 November 2026 know both kinds of sudo."],
+      ["Or use the old sudo", "workaround", "Ubuntu still has it as sudo.ws. One line per group of hosts switches back."],
+    ],
+  },
+  "docker-exec-format-error-arm64-amd64": {
+    title: "Three checks, in this order",
+    kind: "flow",
+    icons: [Scale, FileCode2, ScrollText],
+    nodes: [
+      ["Image and machine", "compare", "One ARM and one x86? Build the image for the machine you have, or for both."],
+      ["The file inside", "label", "Docker's label can be wrong. The file command tells you what's really in there."],
+      ["The start script", "script", "Without #!/bin/sh on the first line you get the same error."],
+    ],
+  },
   "openssh-10-7-ssh-keygen-default": {
     title: "What to do about the new default",
     kind: "flow",

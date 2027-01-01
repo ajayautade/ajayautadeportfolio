@@ -74,6 +74,11 @@ import { meta as kernelReboot } from "@/content/posts/linux-cve-2026-98432-reboo
 import { meta as dockerHubLogin } from "@/content/posts/docker-hub-incorrect-username-or-password-github-actions";
 import { meta as githubAppKeyless } from "@/content/posts/github-app-token-without-private-key";
 import { meta as ghExpiringTokens } from "@/content/posts/github-cli-expiring-tokens";
+import { meta as confusedTcp } from "@/content/posts/linux-confusedtcp-cve-2026-157840";
+import { meta as ownerReference } from "@/content/posts/kubernetes-owner-reference-cve-2026-126533";
+import { meta as dockerLocalhost } from "@/content/posts/docker-localhost-registry-http-https-client";
+import { meta as ansibleSudoRs } from "@/content/posts/ansible-ubuntu-26-04-become-timeout";
+import { meta as execFormat } from "@/content/posts/docker-exec-format-error-arm64-amd64";
 
 export interface PostMeta {
   slug: string;
@@ -180,6 +185,11 @@ export const posts: PostMeta[] = [
   dockerHubLogin,
   githubAppKeyless,
   ghExpiringTokens,
+  confusedTcp,
+  ownerReference,
+  dockerLocalhost,
+  ansibleSudoRs,
+  execFormat,
 ].sort((a, b) => b.date.localeCompare(a.date));
 
 export const getPost = (slug: string): PostMeta | undefined => posts.find((post) => post.slug === slug);
