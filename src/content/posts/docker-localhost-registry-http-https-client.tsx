@@ -11,7 +11,7 @@ export const meta: PostMeta = {
   seoTitle: "localhost:5000: server gave HTTP response to HTTPS client",
   description:
     "Since Docker 29.10, a local registry can fail with “server gave HTTP response to HTTPS client”. Why it only hits some machines, and the one-line fix.",
-  date: "2027-01-01",
+  date: "2027-01-02",
   tags: ["Docker", "CI/CD"],
   readingMinutes: 2,
   service: "docker-kubernetes",

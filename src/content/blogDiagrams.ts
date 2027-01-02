@@ -25,7 +25,7 @@ export const blogDiagrams: Record<string, BlogDiagram> = {
     kind: "flow",
     icons: [Search, ShieldCheck, RefreshCw],
     nodes: [
-      ["Check for a fix", "fixed", "Debian has one. Ubuntu and Amazon Linux were still working on theirs on 1 January."],
+      ["Check for a fix", "fixed", "Debian has one. Ubuntu and Amazon Linux were still working on theirs on 2 January."],
       ["Add the rule", "rule", "One iptables rule drops the fake network error the attack needs."],
       ["Patch and reboot", "after", "Install the fixed kernel, reboot, then take the rule out again."],
     ],

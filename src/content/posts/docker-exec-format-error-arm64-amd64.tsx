@@ -11,7 +11,7 @@ export const meta: PostMeta = {
   seoTitle: "Docker “exec format error”: fix ARM and x86 mix-ups",
   description:
     "“exec format error” usually means the image was built for another kind of processor. How to check, how to build for both, and the case that fools you.",
-  date: "2027-01-01",
+  date: "2027-01-02",
   tags: ["Docker", "Kubernetes", "CI/CD"],
   readingMinutes: 2,
   service: "docker-kubernetes",

@@ -11,7 +11,7 @@ export const meta: PostMeta = {
   seoTitle: "Ansible “waiting for privilege escalation” on Ubuntu 26.04",
   description:
     "Ansible times out waiting for a privilege escalation prompt on Ubuntu 26.04, with the right password. The versions that fix it, and a setting for until then.",
-  date: "2027-01-01",
+  date: "2027-01-02",
   tags: ["Linux", "CI/CD"],
   readingMinutes: 2,
   service: "infrastructure-as-code",
